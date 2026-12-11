@@ -1,0 +1,96 @@
+# Render Blueprint for the Django API. The React client stays on Vercel.
+# Secrets marked `sync: false` are entered once in the Render dashboard and never committed.
+
+envVarGroups:
+  - name: sirmv-shared
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.prod
+      - key: PYTHON_VERSION
+        value: "3.13.1"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DJANGO_ALLOWED_HOSTS # e.g. api.example.com
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS # exact frontend origin, e.g. https://app.example.com
+        sync: false
+      - key: COOKIE_DOMAIN # e.g. .example.com when app and api share a parent domain
+        sync: false
+      - key: COOKIE_SAMESITE # Lax once both share a domain; None while on *.vercel.app and *.onrender.com
+        sync: false
+      - key: DATABASE_URL # Supabase transaction pooler (port 6543)
+        sync: false
+      - key: DB_SSL_MODE
+        value: require
+      - key: LOGIN_RATE
+        value: 10/min
+      - key: R2_ENABLED
+        value: "0" # set to 1 once the R2_* values below are entered
+      - key: R2_BUCKET
+        sync: false
+      - key: R2_ENDPOINT
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_PUBLIC_BASE_URL
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+
+services:
+  - type: keyvalue
+    name: sirmv-redis
+    region: singapore # same region as the Supabase database
+    plan: starter
+    maxmemoryPolicy: noeviction # Celery queues must never be evicted
+    ipAllowList: [] # internal network only
+
+  # Regular-use API, always on.
+  - type: web
+    name: sirmv-api
+    region: singapore
+    runtime: python
+    rootDir: backend
+    plan: standard
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    preDeployCommand: python manage.py migrate --noinput
+    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 3 --threads 4 --timeout 60
+    healthCheckPath: /api/health
+    envVars:
+      - fromGroup: sirmv-shared
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: sirmv-redis, property: connectionString }
+
+  # Peak-session API for exam windows. Scale numInstances to 2 or more before an exam, then back down.
+  - type: web
+    name: sirmv-api-peak
+    region: singapore
+    runtime: python
+    rootDir: backend
+    plan: standard
+    numInstances: 1
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 3 --threads 4 --timeout 60
+    healthCheckPath: /api/health
+    envVars:
+      - fromGroup: sirmv-shared
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: sirmv-redis, property: connectionString }
+
+  # Background jobs: timetable, exam seating and, later, OMR/OCR. Scaled separately from the web services.
+  - type: worker
+    name: sirmv-celery
+    region: singapore
+    runtime: python
+    rootDir: backend
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: celery -A config worker -l info --concurrency 2
+    envVars:
+      - fromGroup: sirmv-shared
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: sirmv-redis, property: connectionString }
