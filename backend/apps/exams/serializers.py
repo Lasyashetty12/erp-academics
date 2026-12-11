@@ -12,9 +12,24 @@ class ExamSerializer(serializers.ModelSerializer):
 
 
 class ExamSubjectSerializer(serializers.ModelSerializer):
+    subject_name = serializers.CharField(source="subject.name", read_only=True)
+    subject_code = serializers.CharField(source="subject.code", read_only=True)
+    school_class = serializers.IntegerField(source="subject.school_class_id", read_only=True)
+
     class Meta:
         model = ExamSubject
-        fields = ["id", "exam", "subject", "max_marks", "passing_marks", "exam_date"]
+        fields = [
+            "id",
+            "exam",
+            "subject",
+            "subject_name",
+            "subject_code",
+            "school_class",
+            "max_marks",
+            "passing_marks",
+            "exam_date",
+        ]
+        read_only_fields = ["subject_name", "subject_code", "school_class"]
 
     def validate(self, attrs):
         if attrs["passing_marks"] > attrs["max_marks"]:

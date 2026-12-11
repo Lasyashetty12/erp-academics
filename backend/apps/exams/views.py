@@ -1,4 +1,3 @@
-from django.db import transaction
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from drf_spectacular.types import OpenApiTypes
@@ -35,9 +34,20 @@ class ExamListCreateView(generics.ListCreateAPIView):
         return [ADMIN_LIKE()]
 
 
-class ExamSubjectCreateView(generics.CreateAPIView):
+class ExamSubjectListCreateView(generics.ListCreateAPIView):
+    """List the subjects of an exam (any signed-in user), or add one (admin and principal)."""
+
     serializer_class = ExamSubjectSerializer
-    permission_classes = [ADMIN_LIKE]
+
+    def get_queryset(self):
+        qs = ExamSubject.objects.select_related("subject").order_by("subject__code")
+        exam_id = self.request.query_params.get("exam")
+        return qs.filter(exam_id=exam_id) if exam_id else qs
+
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [IsAuthenticated()]
+        return [ADMIN_LIKE()]
 
 
 @extend_schema(request=OpenApiTypes.OBJECT, responses=OpenApiTypes.OBJECT)
@@ -66,18 +76,24 @@ class EnterMarksView(APIView):
             raise PermissionDenied("You cannot enter marks for this subject.")
         serializer = EnterMarksSerializer(data=request.data, context={"exam_subject": exam_subject})
         serializer.is_valid(raise_exception=True)
-        with transaction.atomic():
-            for item in serializer.validated_data["marks"]:
-                absent = item["is_absent"]
-                StudentMark.objects.update_or_create(
+        rows = []
+        for item in serializer.validated_data["marks"]:
+            absent = item["is_absent"]
+            rows.append(
+                StudentMark(
                     exam_subject=exam_subject,
                     student_id=item["student"],
-                    defaults={
-                        "marks": None if absent else item.get("marks"),
-                        "is_absent": absent,
-                        "entered_by": request.user,
-                    },
+                    marks=None if absent else item.get("marks"),
+                    is_absent=absent,
+                    entered_by=request.user,
                 )
+            )
+        StudentMark.objects.bulk_create(
+            rows,
+            update_conflicts=True,
+            unique_fields=["exam_subject", "student"],
+            update_fields=["marks", "is_absent", "entered_by", "updated_at"],
+        )
         return Response({"saved": len(serializer.validated_data["marks"])})
 
 

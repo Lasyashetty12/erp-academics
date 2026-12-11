@@ -1,9 +1,8 @@
 # SIR MV Campus ERP (Django backend)
 
 Campus management API for SIR MV PU College, rebuilt on the same stack as the Demo ERP:
-Django 5 and Django REST Framework (`backend/`), Celery with Redis for background jobs, Supabase
-Postgres in production, and Cloudflare R2 for files. The React client (Vite, TypeScript on Vercel)
-is not part of this repository yet.
+Django 5 and Django REST Framework (`backend/`), Supabase Postgres in production, and Celery with Redis
+available when you move off the free tier. The React client (`client/`, Vite and TypeScript on Vercel) talks to it.
 
 This repository covers the first modules in the order of work: project setup, authentication,
 academics (classes, subjects, students, teachers, rooms), timetable with its generator, attendance,
@@ -27,6 +26,22 @@ python manage.py runserver 8000
 With `DATABASE_URL` empty, Django uses a private `dev.sqlite3` file that is never committed. Set
 `DATABASE_URL` only for the Supabase deployment.
 
+## Database setup on Supabase
+
+`schema.sql` in the project root creates all 23 tables on an empty Supabase project. It also records the
+24 Django migrations as applied, so Django sees the schema as up to date.
+
+1. In the Supabase dashboard, open **SQL Editor** on the empty project and paste the whole of `schema.sql`. Run it once.
+2. Check the **Table Editor**: the tables should be there, and each has row-level security enabled.
+3. Put the pooled connection string (port 6543) into `backend/.env` as `DATABASE_URL`, with `DB_SSL_MODE=require`.
+4. Create the first admin with `python manage.py setup_college --username admin --password "..."`.
+
+Do not run `manage.py migrate` against a database created from `schema.sql`. For later model changes, run
+`makemigrations` and `migrate` against the database, or write the new SQL by hand.
+
+Row-level security blocks access through Supabase's public API keys. Django connects as the database owner,
+so it is not affected.
+
 ## Run the tests
 
 ```bash
@@ -46,7 +61,7 @@ Sessions are httpOnly cookies. Every unsafe request (POST, PUT, DELETE) must sen
 3. `GET /api/auth/me` returns the signed-in user and role.
 4. `POST /api/auth/logout` ends the session.
 
-Login is rate-limited (`LOGIN_RATE`, default `10/min`).
+Login is rate-limited per username (`LOGIN_USER_RATE`, default `10/min`) and loosely per IP (`LOGIN_IP_RATE`).
 
 ## Modules
 
@@ -63,26 +78,63 @@ API from the schema.
 
 ## Background jobs
 
-Timetable generation and exam seating run in Celery. In development, with `REDIS_URL` empty, jobs run
-inline so no worker is needed. In production they run in the `sirmv-celery` worker.
+Timetable generation and exam seating run inline in the web service when `REDIS_URL` is empty. This is the
+free-tier setup: Render has no free background worker. When you move to a paid plan, set `REDIS_URL`, add a
+Celery worker (`celery -A config worker`), and the same tasks run there instead.
 
 The timetable engine (`apps/workers/engines/timetable.py`) and the seating engine
 (`apps/workers/engines/exam_allocation.py`) are pure Python with no database access, so they are
 unit-tested directly.
 
-## Deployment
+## Sizing for about 300 students at once (free tier)
 
-`render.yaml` defines the Redis instance, the regular API, the peak API, and the Celery worker, all in
-Singapore beside the Supabase database. Secrets are entered in the Render dashboard, never committed.
+| Limit | Free tier | What the code does about it |
+| --- | --- | --- |
+| Render web service | 512 MB RAM, 0.1 CPU, sleeps after 15 min idle | 2 gunicorn workers with 8 threads, recycled every 1,000 requests. Keep it awake with a 5-minute uptime monitor on `/api/health` |
+| Render instance hours | 750 per month | One service running 24/7 uses about 744 hours. Do not add a second free service |
+| Supabase database | 500 MB, pauses after a week of low activity | Lean schema: no `created_at` on the attendance table, and indexes on every foreign key. The uptime monitor also keeps the database active |
+| Supabase connections | 200 through the pooler | Pooled connections (`DB_CONN_MAX_AGE=60`, health checks on) |
+| Vercel Hobby | Personal, non-commercial use only | A college ERP is probably commercial. Plan for Pro |
 
-Before the first exam:
-- Load test the peak service on staging (`k6`).
-- Scale `sirmv-api-peak` to 2 or more instances for the exam window, then back down.
-- Confirm Supabase backups and test one restore.
+Reads are cheap and short-lived. The timetable is cached for 60 seconds per class, and every list is paginated
+to 25 rows (50 at most). Attendance and marks are saved in one bulk upsert per class, so two staff saving at the
+same moment cannot create duplicate rows. A second lecture for the same class, date and period returns 409 instead
+of a server error.
+
+Login is limited per username (`LOGIN_USER_RATE`, 10 per minute) and loosely per IP (`LOGIN_IP_RATE`, 300 per
+minute). A per-IP limit alone would lock out a whole classroom behind one campus connection. Sessions last 30 days,
+so students log in once per term, not per period.
+
+**The main risk is the first-day login rush.** Password hashing is deliberately slow, and on 0.1 CPU, 300 logins
+at the same moment will queue. Stagger the first logins (for example, by class) and let the sessions last.
+
+## Load test
+
+`k6/students-300.js` simulates 300 students, each logged in as `stuN` and reading the timetable, attendance
+summary and exams every 10 to 20 seconds. It ramps up over a minute, holds for five minutes, and fails the run
+if more than 1% of requests fail or the 95th percentile is over 800 ms.
+
+```bash
+python manage.py seed_load_test --students 300 --password "Load-Test-Pass1"   # on a test database only
+k6 run -e BASE_URL=https://sirmv-api.onrender.com -e LOAD_PASSWORD="Load-Test-Pass1" k6/students-300.js
+```
+
+Run it on a staging copy before exam week, and note the results. Load tests on free hosting show what the free
+tier can take. They do not guarantee no defects, and they do not replace a rehearsal of the real exam day.
+
+## Deployment (free tier)
+
+`render.yaml` defines a single free web service in Singapore, beside the Supabase project. Secrets go in the
+Render dashboard, never in git. Frontend: Vercel with `VITE_API_URL` set to the Render address.
+
+Before the first real use:
+- Apply `schema.sql` to the Supabase project, then run `setup_college` for the admin.
+- Set a 5-minute uptime monitor on `https://<api>/api/health`.
+- Run `python manage.py clearsessions` now and then, so expired sessions do not fill the database.
+- Confirm Supabase backups (on the free tier there are none, so export the data regularly).
 
 ## Not yet ported
 
-These modules from the SIR MV Express code are still to be ported: OMR and OCR (OpenCV, Tesseract or
-PaddleOCR in the worker), face matching (pending the consent decision), hostel and outpass, admissions,
-counselling, discipline, SMS and push notifications, Parent Connect, report cards, and the remaining
-roles (principal, HOD, floor attender, warden, gate staff, parent).
+These modules from the SIR MV Express code are still to be ported: OMR and OCR, face matching (pending the
+consent decision), hostel and outpass, admissions, counselling, discipline, SMS and push notifications, Parent
+Connect, report cards, and the remaining roles (principal, HOD, floor attender, warden, gate staff, parent).

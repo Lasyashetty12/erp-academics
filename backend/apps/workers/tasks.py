@@ -51,6 +51,9 @@ def generate_timetable_task(school_class_id=None):
             ]
         )
 
+    from apps.timetable.views import bump_timetable_version
+
+    bump_timetable_version()
     return {
         "placed": len(result.placements),
         "unplaced": [

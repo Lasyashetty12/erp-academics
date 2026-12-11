@@ -10,6 +10,8 @@ class LectureSessionSerializer(serializers.ModelSerializer):
         model = LectureSession
         fields = ["id", "school_class", "subject", "teacher", "date", "period_number"]
         read_only_fields = ["id", "teacher"]
+        # The database constraint is the single source of truth, so a clash returns 409 (see the view).
+        validators = []
 
 
 class MarkItemSerializer(serializers.Serializer):

@@ -30,10 +30,12 @@ class AttendanceStatus(models.TextChoices):
     ON_LEAVE = "ON_LEAVE", "On leave"
 
 
-class AttendanceRecord(TimeStampedModel):
+# High-volume table: one row per student per lecture. Only updated_at is kept to save space.
+class AttendanceRecord(models.Model):
     session = models.ForeignKey(LectureSession, on_delete=models.CASCADE, related_name="records")
     student = models.ForeignKey(StudentProfile, on_delete=models.CASCADE, related_name="attendance")
     status = models.CharField(max_length=16, choices=AttendanceStatus.choices)
+    updated_at = models.DateTimeField(auto_now=True)
     marked_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )

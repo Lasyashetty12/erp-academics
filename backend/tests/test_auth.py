@@ -50,3 +50,22 @@ def test_health_endpoint(db):
     response = APIClient().get("/api/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_login_limit_is_per_username_so_a_shared_ip_is_not_blocked(db):
+    # Uses the default 10 per minute per username (DRF reads rates once, so settings overrides do not apply here).
+    make_user("alice", Role.STUDENT)
+    make_user("bob", Role.STUDENT)
+    client = APIClient(enforce_csrf_checks=True)
+    client.get("/api/auth/csrf")
+    token = client.cookies["csrftoken"].value
+
+    def attempt(username):
+        return client.post(
+            "/api/auth/login", {"username": username, "password": "wrong"}, format="json", HTTP_X_CSRFTOKEN=token
+        ).status_code
+
+    for _ in range(10):
+        assert attempt("alice") == 401
+    assert attempt("alice") == 429  # the eleventh try for the same account is throttled
+    assert attempt("bob") == 401  # another student on the same IP still gets in

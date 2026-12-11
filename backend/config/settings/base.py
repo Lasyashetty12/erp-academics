@@ -99,7 +99,8 @@ if DATABASE_URL:
     DATABASES = {
         "default": dj_database_url.parse(
             DATABASE_URL,
-            conn_max_age=0,  # the transaction pooler manages connections
+            conn_max_age=int(env("DB_CONN_MAX_AGE", "60")),
+            conn_health_checks=True,
             ssl_require=env("DB_SSL_MODE", "require") == "require",
         )
     }
@@ -133,7 +134,7 @@ SESSION_ENGINE = "django.contrib.sessions.backends.cached_db"
 
 CELERY_BROKER_URL = REDIS_URL or "memory://"
 CELERY_RESULT_BACKEND = REDIS_URL or None
-CELERY_TASK_ALWAYS_EAGER = not REDIS_URL  # dev: run jobs inline
+CELERY_TASK_ALWAYS_EAGER = not REDIS_URL  # no Redis or worker (free tier): run jobs inline
 CELERY_TASK_EAGER_PROPAGATES = True
 CELERY_TIMEZONE = "Asia/Kolkata"
 CELERY_TASK_TRACK_STARTED = True
@@ -142,7 +143,7 @@ CELERY_TASK_TRACK_STARTED = True
 # Session cookies are httpOnly, so the browser cannot read them from JavaScript.
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = env("COOKIE_SAMESITE", "Lax")
-SESSION_COOKIE_AGE = 60 * 60 * 24 * 7
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 30  # students stay signed in for a term
 SESSION_COOKIE_DOMAIN = env("COOKIE_DOMAIN") or None
 CSRF_COOKIE_DOMAIN = env("COOKIE_DOMAIN") or None
 CSRF_COOKIE_SAMESITE = env("COOKIE_SAMESITE", "Lax")
@@ -183,7 +184,10 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_PAGINATION_CLASS": "apps.common.pagination.StandardPagination",
     "PAGE_SIZE": 25,
-    "DEFAULT_THROTTLE_RATES": {"login": env("LOGIN_RATE", "10/min")},
+    "DEFAULT_THROTTLE_RATES": {
+        "login_user": env("LOGIN_USER_RATE", "10/min"),
+        "login_ip": env("LOGIN_IP_RATE", "300/min"),
+    },
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 

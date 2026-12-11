@@ -97,3 +97,11 @@ def test_student_summary_shows_only_own_records(db, teacher, maths, school_class
         HTTP_X_CSRFTOKEN=staff.csrf_token,
     )
     assert login_client(students[0].user).get("/api/attendance/me/summary").json() == []
+
+
+def test_opening_the_same_lecture_twice_returns_409(db, teacher, maths, school_class, students):
+    client = login_client(teacher.user)
+    assert _open_session(client, maths, school_class).status_code == 201
+    second = _open_session(client, maths, school_class)
+    assert second.status_code == 409
+    assert second.json()["detail"].startswith("A lecture is already open")

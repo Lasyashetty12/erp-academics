@@ -57,6 +57,6 @@ class StudentListView(generics.ListAPIView):
 
 
 class TeacherListView(generics.ListAPIView):
-    queryset = TeacherProfile.objects.select_related("user")
+    queryset = TeacherProfile.objects.select_related("user").order_by("employee_code")
     serializer_class = TeacherSerializer
     permission_classes = [roles(Role.ADMIN, Role.PRINCIPAL)]

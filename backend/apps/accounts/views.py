@@ -6,10 +6,10 @@ from rest_framework import status
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .serializers import LoginSerializer, UserSerializer
+from .throttling import LoginIpThrottle, LoginUserThrottle
 
 
 class CsrfView(APIView):
@@ -27,8 +27,7 @@ class CsrfView(APIView):
 class LoginView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = [SessionAuthentication]  # no session yet, so CSRF is checked below
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "login"
+    throttle_classes = [LoginIpThrottle, LoginUserThrottle]
 
     @extend_schema(request=LoginSerializer, responses={200: UserSerializer})
     def post(self, request):

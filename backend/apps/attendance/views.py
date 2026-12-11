@@ -1,10 +1,10 @@
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from django.db.models import Count, Q
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -20,6 +20,12 @@ from .serializers import (
 )
 
 MARKERS = roles(Role.ADMIN, Role.PRINCIPAL, Role.TEACHER)
+
+
+class LectureAlreadyOpen(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "A lecture is already open for this class, date and period."
+    default_code = "lecture_already_open"
 
 
 def _may_mark(user, session):
@@ -47,7 +53,12 @@ class LectureSessionCreateView(generics.CreateAPIView):
             teacher = subject.teacher
             if teacher is None:
                 raise PermissionDenied("This subject has no teacher assigned.")
-        serializer.save(teacher=teacher)
+        try:
+            with transaction.atomic():
+                serializer.save(teacher=teacher)
+        except IntegrityError as exc:
+            # Two staff opened the same period at once; the unique constraint keeps one row.
+            raise LectureAlreadyOpen() from exc
 
 
 @extend_schema(request=OpenApiTypes.OBJECT, responses=OpenApiTypes.OBJECT)
@@ -69,13 +80,21 @@ class LectureSessionMarkView(APIView):
             raise PermissionDenied("You cannot mark this lecture.")
         serializer = MarkAttendanceSerializer(data=request.data, context={"session": session})
         serializer.is_valid(raise_exception=True)
-        with transaction.atomic():
-            for item in serializer.validated_data["marks"]:
-                AttendanceRecord.objects.update_or_create(
+        # One round trip for the whole class, and safe when two markers save at the same time.
+        AttendanceRecord.objects.bulk_create(
+            [
+                AttendanceRecord(
                     session=session,
                     student_id=item["student"],
-                    defaults={"status": item["status"], "marked_by": request.user},
+                    status=item["status"],
+                    marked_by=request.user,
                 )
+                for item in serializer.validated_data["marks"]
+            ],
+            update_conflicts=True,
+            unique_fields=["session", "student"],
+            update_fields=["status", "marked_by", "updated_at"],
+        )
         return Response({"saved": len(serializer.validated_data["marks"])}, status=status.HTTP_200_OK)
 
 

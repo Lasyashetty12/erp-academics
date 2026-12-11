@@ -1,7 +1,8 @@
-from django.db import transaction
+import time
+
+from django.core.cache import cache
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -10,6 +11,15 @@ from apps.common.permissions import roles
 
 from .models import TimetableEntry
 from .serializers import GenerateTimetableSerializer, TimetableEntrySerializer
+
+# Timetables change rarely, and every student loads one at the start of each period.
+TIMETABLE_TTL_SECONDS = 60
+VERSION_KEY = "timetable:version"
+
+
+def bump_timetable_version():
+    """Call after a rebuild so every cached timetable is treated as stale."""
+    cache.set(VERSION_KEY, time.time(), None)
 
 
 class TimetableListView(generics.ListAPIView):
@@ -29,9 +39,31 @@ class TimetableListView(generics.ListAPIView):
         class_id = self.request.query_params.get("school_class")
         return qs.filter(school_class_id=class_id) if class_id else qs
 
+    def _scope(self):
+        user = self.request.user
+        if user.role == Role.STUDENT:
+            profile = getattr(user, "student_profile", None)
+            return f"class:{profile.school_class_id}" if profile else None
+        if user.role == Role.TEACHER:
+            profile = getattr(user, "teacher_profile", None)
+            return f"teacher:{profile.id}" if profile else None
+        return f"all:{self.request.query_params.get('school_class', '')}"
+
+    def list(self, request, *args, **kwargs):
+        scope = self._scope()
+        if scope is None:
+            return super().list(request, *args, **kwargs)
+        version = cache.get(VERSION_KEY, 0)
+        key = f"timetable:{version}:{scope}:{request.get_full_path()}"
+        data = cache.get(key)
+        if data is None:
+            data = super().list(request, *args, **kwargs).data
+            cache.set(key, data, TIMETABLE_TTL_SECONDS)
+        return Response(data)
+
 
 class GenerateTimetableView(APIView):
-    """Queue a timetable build. Runs as a Celery job, so the web request returns at once."""
+    """Build the timetable. Runs inline on the free tier (no worker), and as a Celery job when one exists."""
 
     permission_classes = [roles(Role.ADMIN, Role.PRINCIPAL)]
 
