@@ -42,7 +42,7 @@ export const DatePill: React.FC<{ value: Date; onChange: (d: Date) => void }> = 
 
   const ref = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
-  const timer = useRef<number>();
+  const timer = useRef<number | undefined>(undefined);
   const kbd = useRef(false); // true when the user navigates with the keyboard, so focus follows
   const today = startOfDay(new Date());
 
