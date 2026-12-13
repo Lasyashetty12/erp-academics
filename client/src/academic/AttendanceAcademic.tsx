@@ -1,3 +1,4 @@
+import { DatePill } from '../components/DatePill';
 // Attendance screens, reading real data from the Django API (see attendanceApi.ts).
 import React, { useEffect, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
@@ -224,14 +225,6 @@ const SectionList: React.FC<{ classId: number; title: string; sub: string; onBac
   }, [classId, dateIso]);
 
   const counts = (rows ?? []).reduce((a, s) => { if (s.status === 'P') a.p++; else if (s.status === 'A') a.a++; else if (s.status === 'L') a.l++; return a; }, { p: 0, a: 0, l: 0 });
-  const move = (n: number) => { const d = new Date(date); d.setDate(d.getDate() + n); if (d.getDay() === 0) d.setDate(d.getDate() + n); if (d <= new Date()) setDate(d); };
-  const pickDate = (value: string) => {
-    if (!value) return;
-    const [y, m, dd] = value.split('-').map(Number);
-    const picked = new Date(y, m - 1, dd);
-    if (picked.getDay() === 0 || picked > new Date()) return; // no Sundays, no future dates
-    setDate(picked);
-  };
 
   // Show the new mark at once, then save it. If saving fails, put the old mark back.
   const mark = async (s: StudentRow, code: DayCode) => {
@@ -252,12 +245,7 @@ const SectionList: React.FC<{ classId: number; title: string; sub: string; onBac
     <div className="space-y-5 max-w-7xl mx-auto">
       {pop && <PeopleModal title={`${title} · ${label(pop)} · ${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`} initial={pop as 'P' | 'A' | 'L'} rows={studentPersonRows(rows ?? [])} onClose={() => setPop(null)} />}
       <PageHead title={title} sub={sub} onBack={onBack} crumbs={[{ label: 'Attendance', onClick: onHome }, { label: 'Students', onClick: onBack }, { label: title }]}
-        right={
-          <label className="flex items-center gap-2 bg-white border border-[#ded9cf] rounded-xl px-3 py-1.5 cursor-pointer hover:bg-[#fff6f4]">
-            <span className="text-xs font-semibold min-w-[96px] text-center">{date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-            <input type="date" value={dateIso} max={isoDate(new Date())} onChange={(e) => pickDate(e.target.value)} className="text-xs bg-transparent outline-none cursor-pointer" aria-label="Choose attendance date" />
-          </label>
-        } />
+        right={<DatePill value={date} onChange={setDate} />} />
       {error && <Problem error={error} />}
       <div className="grid grid-cols-3 gap-3">
         <StatCard label="Present (P)" value={counts.p} tone="green" onClick={() => setPop('P')} />
