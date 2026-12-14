@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper Studio</title>
+<script src="js/bridge.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@600;700;800;900&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/paper.css">
+<link rel="stylesheet" href="css/tests.css">
+<link rel="stylesheet" href="css/embedded.css">
+</head>
+<body>
+<!-- Layout of the Campus ERP: icon rail · red top bar · page header, step tabs and cards in the content -->
+<aside class="rail" id="side">
+  <div class="rail-logo"><span class="brand-mark">PS</span></div>
+  <button class="hamb" id="hamb" title="Collapse menu" aria-label="Toggle menu"></button>
+  <nav class="rail-nav" id="side-nav"></nav>
+</aside>
+<div class="main-col">
+  <header class="mt-navbar">
+    <span class="brand-mark sm">PS</span>
+    <div class="nb-brand"><div><span class="nb-name">Paper Studio</span> <span class="nb-chip">Question Suite</span></div>
+      <div class="nb-sub">Questions · 8-Set Papers · Answer Keys</div></div>
+    <span class="sp"></span>
+  </header>
+  <main id="main">
+    <div class="page-head">
+      <a id="page-back" class="back-btn" href="#add" title="Back"></a>
+      <div><h1 id="page-title">Questions</h1><p id="page-crumbs" class="crumbs"></p></div>
+    </div>
+    <nav class="steps" id="tabs"></nav>
+    <div id="view"></div>
+  </main>
+</div>
+
+<script>
+/* maths library: loaded in the background so it never holds up the page; formulas render as soon as it arrives */
+(function () {
+  var base = "https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/";
+  function add(src, cb) { var s = document.createElement("script"); s.src = base + src; s.onload = cb; document.head.appendChild(s); }
+  add("katex.min.js", function () { add("contrib/auto-render.min.js", function () { window.dispatchEvent(new Event("katex-ready")); }); });
+})();
+</script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
