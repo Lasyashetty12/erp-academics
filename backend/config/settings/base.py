@@ -33,6 +33,8 @@ DEBUG = env_bool("DJANGO_DEBUG", False)
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 
 INSTALLED_APPS = [
+    "apps.questions",
+    "apps.online_tests",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -106,6 +108,8 @@ if DATABASE_URL:
     }
     # Transaction-mode poolers do not support server-side cursors.
     DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
+    # Prepared statements also need session state, so they are off for the transaction pooler (psycopg 3).
+    DATABASES["default"].setdefault("OPTIONS", {})["prepare_threshold"] = None
 else:
     DATABASES = {
         "default": {
@@ -192,8 +196,8 @@ REST_FRAMEWORK = {
 }
 
 SPECTACULAR_SETTINGS = {
-    "TITLE": "SIR MV Campus ERP API",
-    "DESCRIPTION": "Campus management API for the SIR MV Campus ERP.",
+    "TITLE": "Manchester Campus ERP API",
+    "DESCRIPTION": "Campus management API for the Manchester Campus ERP.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
 }
