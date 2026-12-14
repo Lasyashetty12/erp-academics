@@ -1,10 +1,14 @@
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
-from apps.common.views import health
+from apps.common.views import branches, branding, health
 
 urlpatterns = [
+    path("api/questions/", include("apps.questions.urls")),
+    path("api/online-tests/", include("apps.online_tests.urls")),
     path("api/health", health, name="health"),
+    path("api/branches", branches, name="branches"),
+    path("api/branding", branding, name="branding"),
     path("api/auth/", include("apps.accounts.urls")),
     path("api/academics/", include("apps.academics.urls")),
     path("api/timetable/", include("apps.timetable.urls")),
