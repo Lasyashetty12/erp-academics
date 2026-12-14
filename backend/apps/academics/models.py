@@ -5,9 +5,14 @@ from apps.common.models import TimeStampedModel
 
 
 class SchoolClass(TimeStampedModel):
+    """One section of one standard, e.g. standard "11", stream "PCMB", section "FTB"."""
+
     name = models.CharField(max_length=64)
     code = models.CharField(max_length=32, unique=True)
     academic_year = models.CharField(max_length=32)
+    standard = models.CharField(max_length=8, blank=True, default="", db_index=True)  # "11", "12", "LT"
+    stream = models.CharField(max_length=16, blank=True, default="")  # "PCMB", "PCMC"
+    section = models.CharField(max_length=16, blank=True, default="")  # "FTB", "A"
 
     class Meta:
         ordering = ["code"]
@@ -27,11 +32,20 @@ class Room(TimeStampedModel):
         return self.name
 
 
+class StaffType(models.TextChoices):
+    TEACHING = "TEACHING", "Teaching"
+    NON_TEACHING = "NON_TEACHING", "Non-teaching"
+
+
 class TeacherProfile(TimeStampedModel):
+    """Every staff member who can be marked in daily staff attendance (teaching and non-teaching)."""
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="teacher_profile"
     )
     employee_code = models.CharField(max_length=32, unique=True)
+    staff_type = models.CharField(max_length=16, choices=StaffType.choices, default=StaffType.TEACHING)
+    department = models.CharField(max_length=64, blank=True, default="")
 
     def __str__(self):
         return f"{self.employee_code} {self.user.full_name}"
@@ -63,6 +77,10 @@ class Subject(TimeStampedModel):
     weekly_periods = models.PositiveSmallIntegerField(default=5)
     teacher = models.ForeignKey(
         TeacherProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name="subjects"
+    )
+    # A subject can run in two tracks (batches) for the same class, each with its own teacher.
+    teacher2 = models.ForeignKey(
+        TeacherProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name="subjects_track2"
     )
 
     class Meta:

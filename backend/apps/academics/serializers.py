@@ -4,9 +4,11 @@ from .models import Room, SchoolClass, StudentProfile, Subject, TeacherProfile
 
 
 class SchoolClassSerializer(serializers.ModelSerializer):
+    student_count = serializers.IntegerField(read_only=True, default=0)
+
     class Meta:
         model = SchoolClass
-        fields = ["id", "name", "code", "academic_year"]
+        fields = ["id", "name", "code", "academic_year", "standard", "stream", "section", "student_count"]
 
 
 class RoomSerializer(serializers.ModelSerializer):
@@ -16,9 +18,14 @@ class RoomSerializer(serializers.ModelSerializer):
 
 
 class SubjectSerializer(serializers.ModelSerializer):
+    teacher_name = serializers.SerializerMethodField()
+
     class Meta:
         model = Subject
-        fields = ["id", "school_class", "name", "code", "weekly_periods", "teacher"]
+        fields = ["id", "school_class", "name", "code", "weekly_periods", "teacher", "teacher2", "teacher_name"]
+
+    def get_teacher_name(self, obj):
+        return obj.teacher.user.full_name if obj.teacher_id else ""
 
 
 class StudentSerializer(serializers.ModelSerializer):
@@ -35,4 +42,4 @@ class TeacherSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = TeacherProfile
-        fields = ["id", "employee_code", "full_name"]
+        fields = ["id", "employee_code", "full_name", "department", "staff_type"]

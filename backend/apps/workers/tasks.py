@@ -1,5 +1,6 @@
 from celery import shared_task
 from django.db import transaction
+from django.utils import timezone
 
 from apps.academics.models import Room, StudentProfile, Subject
 from apps.exams.models import Exam, ExamSeat, ExamSubject
@@ -15,15 +16,24 @@ def generate_timetable_task(school_class_id=None):
 
     Slots already used by other classes are respected, so a teacher or room is never double-booked.
     """
+    from apps.timetable.versions import is_blocked, record_version
+
+    if is_blocked():
+        return {"placed": 0, "unplaced": [], "error": "frozen"}
+
     subjects = Subject.objects.filter(teacher__isnull=False)
     if school_class_id:
         subjects = subjects.filter(school_class_id=school_class_id)
     subjects = list(subjects)
     in_scope = {s.school_class_id for s in subjects}
 
-    needs = [
-        Need(s.school_class_id, s.id, s.teacher_id, s.weekly_periods) for s in subjects
-    ]
+    # Track 1 and Track 2 are scheduled as separate needs, so each teacher is booked
+    # only for their own periods. The engine blocks a teacher in any slot already taken.
+    needs = []
+    for s in subjects:
+        needs.append(Need(s.school_class_id, s.id, s.teacher_id, s.weekly_periods))
+        if s.teacher2_id and s.teacher2_id != s.teacher_id:
+            needs.append(Need(s.school_class_id, s.id, s.teacher2_id, s.weekly_periods))
     periods = list(PeriodSlot.objects.values_list("number", flat=True))
     room_ids = list(Room.objects.order_by("name").values_list("id", flat=True))
 
@@ -53,6 +63,7 @@ def generate_timetable_task(school_class_id=None):
 
     from apps.timetable.views import bump_timetable_version
 
+    record_version(label=f"Generated {timezone.localtime():%d %b %Y, %H:%M}")
     bump_timetable_version()
     return {
         "placed": len(result.placements),

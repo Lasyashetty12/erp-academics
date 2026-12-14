@@ -1,61 +1,244 @@
-import { useState, type FormEvent } from 'react';
+import { useBrand } from '../context/BrandContext';
+import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Button, ErrorText, Field, inputClass } from '../components/ui';
-import { ApiError } from '../services/api';
+import {
+  Lock, Mail, LogIn, AlertCircle, Eye, EyeOff, Shield, GraduationCap, CalendarCheck2,
+  BedDouble, FileBarChart2, Sparkles
+} from 'lucide-react';
 
-export function LoginPage() {
+const FEATURES = [
+  { icon: CalendarCheck2, title: 'Smart Attendance', text: 'Lecture, hostel & exam duty tracking' },
+  { icon: GraduationCap, title: 'Exams & Marks', text: '3D seating, QR invigilation, report cards' },
+  { icon: BedDouble, title: 'Hostel & Outpass', text: 'Rooms, roll-calls and gate control' },
+  { icon: FileBarChart2, title: 'Live Reports', text: 'Insights for every role, in real time' }
+];
+
+import { portraitUrl, type PortraitSpec } from '../utils/portrait';
+
+const PRESET_FACE: Record<string, PortraitSpec> = {
+  'admin.demo@college.test': { seed: 'login-admin', gender: 'Male', age: 52, role: 'admin' },
+  'principal.demo@college.test': { seed: 'login-principal', gender: 'Female', age: 54, role: 'admin' },
+  'hod.demo@college.test': { seed: 'login-hod', gender: 'Male', age: 49, role: 'hod' },
+  'teacher.demo@college.test': { seed: 'login-teacher', gender: 'Female', age: 33, role: 'teacher' },
+  'floor.demo@college.test': { seed: 'login-floor', gender: 'Male', age: 36, role: 'staff' },
+  'staff.demo@college.test': { seed: 'login-staff', gender: 'Female', age: 39, role: 'staff' },
+  'warden.demo@college.test': { seed: 'login-warden', gender: 'Male', age: 45, role: 'staff' },
+  'student.demo@college.test': { seed: 'login-student', gender: 'Female', age: 17, role: 'student' },
+  'parent.demo@college.test': { seed: 'login-parent', gender: 'Male', age: 47, role: 'parent' },
+};
+
+const PRESETS: { id: string; label: string }[] = [];
+
+export const LoginPage: React.FC = () => {
   const { login } = useAuth();
-  const [username, setUsername] = useState('');
+  const { brand, logoSm } = useBrand();
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
     setError(null);
+    setLoading(true);
     try {
-      await login(username, password);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 429) setError('Too many attempts. Wait a minute and try again.');
-      else if (err instanceof ApiError && err.status === 401) setError('Wrong username or password.');
-      else setError('Could not sign in. Check your connection and try again.');
+      await login(identifier, password);
+    } catch (err: any) {
+      setError(err.message || 'Invalid institutional credentials. Please verify your email and password.');
     } finally {
-      setBusy(false);
+      setLoading(false);
     }
-  }
+  };
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-xl border bg-white p-6 shadow-sm">
-        <div>
-          <h1 className="text-xl font-semibold">SIR MV Campus ERP</h1>
-          <p className="text-sm text-slate-500">Sign in with your college account.</p>
+    <div className="min-h-screen lg:grid lg:grid-cols-[1.05fr_1fr] font-sans selection:bg-[#e81f25] selection:text-white">
+
+      {/* ------------------------- Brand panel ------------------------- */}
+      <aside className="mt-login-bg hidden lg:flex flex-col justify-between p-12 text-white">
+        <div className="mt-blob mt-blob-a" />
+        <div className="mt-blob mt-blob-b" />
+        <div className="mt-blob mt-blob-c" />
+        <div className="mt-grid-lines" />
+        <div className="mt-ring w-[520px] h-[520px] -right-40 top-24" />
+        <div className="mt-ring w-[320px] h-[320px] left-10 bottom-10" style={{ animationDirection: 'reverse' }} />
+
+        <div className="relative z-10 mt-slide flex items-center gap-3" style={{ ['--i' as any]: 0 }}>
+          <img
+            src={logoSm} decoding="async"
+            alt={`${brand.collegeName} logo`}
+            className="w-14 h-14 rounded-2xl object-contain bg-white p-1 ring-1 ring-[#c28535]/70 shadow-xl shadow-black/50"
+          />
+          <div>
+            <div className="font-heading font-black tracking-tight text-lg leading-none">{brand.collegeName.toUpperCase()}</div>
+            <div className="text-xs font-bold uppercase tracking-[0.2em] text-[#e6c28f] mt-1">{brand.campusName}</div>
+          </div>
         </div>
-        <Field label="Username">
-          <input
-            className={inputClass}
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            autoComplete="username"
-            required
-          />
-        </Field>
-        <Field label="Password">
-          <input
-            className={inputClass}
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-            required
-          />
-        </Field>
-        <ErrorText error={error} />
-        <Button type="submit" disabled={busy}>
-          {busy ? 'Signing in...' : 'Sign in'}
-        </Button>
-      </form>
+
+        <div className="relative z-10 max-w-xl">
+          <div
+            className="mt-reveal inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-bold tracking-wider uppercase text-[#e6c28f]"
+            style={{ ['--i' as any]: 1 }}
+          >
+            <Sparkles className="w-3 h-3" /> Integrated {brand.tagline}
+          </div>
+          <h1
+            className="mt-reveal font-heading font-black text-5xl xl:text-6xl leading-[1.05] tracking-tight mt-5"
+            style={{ ['--i' as any]: 2 }}
+          >
+            Innovate.<br />
+            Develop.<br />
+            <span className="text-[#e6c28f]">Dominate.</span>
+          </h1>
+          <p className="mt-reveal text-white/65 text-sm mt-5 max-w-md leading-relaxed" style={{ ['--i' as any]: 3 }}>
+            One secure workspace for academics, exams, hostel and administration &mdash; built for every role on campus.
+          </p>
+
+          <div className="grid grid-cols-2 gap-3 mt-9">
+            {FEATURES.map((f, i) => {
+              const Icon = f.icon;
+              return (
+                <div key={f.title} className="mt-glass mt-pop rounded-2xl p-4" style={{ ['--i' as any]: i + 4 }}>
+                  <div className="w-9 h-9 rounded-xl bg-[#d9a85a] flex items-center justify-center">
+                    <Icon className="w-4.5 h-4.5 text-[#4a0709]" />
+                  </div>
+                  <div className="font-heading font-bold text-sm mt-3">{f.title}</div>
+                  <div className="text-xs text-white/60 mt-0.5 leading-snug">{f.text}</div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <p className="relative z-10 text-xs text-white/45">
+          &copy; 2026-2027 {brand.collegeName} · {brand.campusName}. All rights reserved.
+        </p>
+      </aside>
+
+      {/* -------------------------- Form panel -------------------------- */}
+      <main data-static className="relative flex flex-col justify-start lg:justify-center items-center px-4 sm:px-8 pt-10 pb-10 min-h-screen lg:min-h-0 bg-white">
+        {/* Mobile-only brand backdrop */}
+        <div className="lg:hidden mt-login-bg inset-x-0 top-0 h-60 rounded-b-[2rem]" style={{ position: 'absolute' }}>
+          <div className="mt-blob mt-blob-a" />
+          <div className="mt-blob mt-blob-b" />
+        </div>
+
+        <div className="relative w-full max-w-md">
+          <div className="lg:hidden mt-reveal flex flex-col items-center text-white mb-6" style={{ ['--i' as any]: 0 }}>
+            <img
+              src={logoSm} decoding="async"
+              alt={`${brand.collegeName} logo`}
+              className="w-16 h-16 rounded-2xl object-contain bg-white p-1 ring-1 ring-[#c28535]/70 shadow-xl shadow-black/50"
+            />
+            <div className="font-heading font-black tracking-tight mt-3 text-lg">{brand.collegeName.toUpperCase()}</div>
+          </div>
+
+          <div className="mt-pop bg-white rounded-3xl border border-slate-200 shadow-xl shadow-[#4a0709]/10 overflow-hidden" style={{ ['--i' as any]: 1 }}>
+            <div className="h-1 bg-[#c28535]" />
+
+            <div className="p-7 sm:p-9 space-y-6">
+              <div className="mt-reveal" style={{ ['--i' as any]: 2 }}>
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#fdf0f0] text-xs font-bold text-[#b3191f] tracking-wider uppercase border border-[#f1cfd1]">
+                  <Shield className="w-3 h-3" />
+                  <span>{brand.campusName}</span>
+                </div>
+                <h2 className="font-heading font-black text-2xl text-[#4a0709] tracking-tight mt-3">Welcome Back!</h2>
+                <p className="text-xs text-slate-500 font-medium mt-1">
+                  Sign in to your {brand.tagline} workspace
+                </p>
+              </div>
+
+              {error && (
+                <div className="mt-pop p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2 font-medium">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="mt-reveal" style={{ ['--i' as any]: 3 }}>
+                  <div className="mt-field">
+                    <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-4 z-10" />
+                    <input
+                      id="identifier"
+                      type="text"
+                      required
+                      value={identifier}
+                      onChange={(e) => setIdentifier(e.target.value)}
+                      placeholder=" "
+                      className="w-full pl-10 pr-4 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 outline-none focus:bg-white"
+                    />
+                    <label htmlFor="identifier">Institutional Email / User ID</label>
+                    <span className="mt-underline" />
+                  </div>
+                </div>
+
+                <div className="mt-reveal" style={{ ['--i' as any]: 4 }}>
+                  <div className="mt-field">
+                    <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-4 z-10" />
+                    <input
+                      id="password"
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder=" "
+                      className="w-full pl-10 pr-10 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 outline-none focus:bg-white"
+                    />
+                    <label htmlFor="password">Password</label>
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-2 top-2 p-2 rounded-lg text-slate-500 hover:text-[#b3191f] transition z-10"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                    <span className="mt-underline" />
+                  </div>
+                </div>
+
+                <div className="mt-reveal flex items-center justify-between" style={{ ['--i' as any]: 5 }}>
+                  <label className="flex items-center gap-2 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={(e) => setRememberMe(e.target.checked)}
+                      className="w-4 h-4 rounded border-slate-300"
+                    />
+                    <span className="text-xs text-slate-600 font-medium">Remember on this device</span>
+                  </label>
+                  <span className="text-xs text-slate-500 font-medium hover:text-[#b3191f] cursor-pointer transition">
+                    Help / Support
+                  </span>
+                </div>
+
+                <div className="mt-reveal" style={{ ['--i' as any]: 6 }}>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full py-3.5 px-4 mt-fill-btn bg-[#d9a85a] text-[#4a0709] rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+                  >
+                    <LogIn className="w-4 h-4" />
+                    <span>{loading ? 'Authenticating...' : `Sign In to ${brand.tagline}`}</span>
+                  </button>
+                </div>
+              </form>
+
+            </div>
+          </div>
+
+          <p className="text-center text-xs text-slate-500 mt-5 lg:hidden">
+            &copy; 2026-2027 {brand.collegeName} · {brand.campusName}.
+          </p>
+          <p className="text-center text-xs text-slate-500 mt-5 hidden lg:block">
+            Secured Institutional ERP &bull; Authorized Access Only
+          </p>
+        </div>
+      </main>
     </div>
   );
-}
+};
+
+export default LoginPage;

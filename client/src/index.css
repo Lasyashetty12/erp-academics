@@ -1,1 +1,178 @@
-@import 'tailwindcss';
+@import "tailwindcss";
+@import "./mt-theme.css";
+
+@layer base {
+  :root {
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-heading: 'Poppins', 'Inter', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #f2efe8; /* Warm, authentic Tardigrade off-white canvas */
+    color: #1e293b;
+    min-height: 100vh;
+  }
+
+  h1, h2, h3, h4, .font-heading {
+    font-family: var(--font-heading);
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+
+  /* iOS-style interaction foundation — applies everywhere automatically */
+  :root {
+    --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+    --ease-ios-out: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Momentum scrolling on every scroll container, phone-native feel */
+  .overflow-y-auto,
+  .overflow-x-auto,
+  .overflow-auto {
+    -webkit-overflow-scrolling: touch;
+    /* never trap the wheel: vertical scrolling over a box continues on the page */
+    overscroll-behavior: auto;
+  }
+
+  button, a, [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Press feedback — apply .press to any tappable element for an iOS-like
+   compress-on-tap response instead of an instant, flat state change */
+.press {
+  transition: transform 0.15s var(--ease-ios), opacity 0.15s var(--ease-ios);
+}
+.press:active {
+  transform: scale(0.96);
+  opacity: 0.85;
+}
+
+/* Sheet / drawer slide-in, matching Apple's own UIKit presentation curve */
+@keyframes sheet-slide-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes sheet-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes sheet-scale-in {
+  from { opacity: 0; transform: scale(0.96) translateY(4px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.animate-sheet-up {
+  animation: sheet-slide-up 0.38s var(--ease-ios);
+}
+.animate-backdrop-in {
+  animation: sheet-fade-in 0.28s var(--ease-ios);
+}
+.animate-scale-in {
+  animation: sheet-scale-in 0.22s var(--ease-ios-out);
+}
+
+/* Safe-area padding for notch / home-indicator devices */
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #eae6dd;
+}
+::-webkit-scrollbar-thumb {
+  background: #cfcabb;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #b3ad9d;
+}
+
+/* Tardigrade Tile System */
+.tardigrade-tile {
+  background: #fdfcf9;
+  border: 1px solid #ded8cb;
+  border-radius: 1.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 3px 8px rgba(0, 0, 0, 0.02);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.tardigrade-tile:hover {
+  background: #ffffff;
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+  border-color: #c9c2b3;
+}
+
+.clean-card {
+  background: #ffffff;
+  border: 1px solid #ded8cb;
+  border-radius: 1.25rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 4px 12px rgba(0, 0, 0, 0.03);
+}
+
+.clean-card-interactive {
+  background: #ffffff;
+  border: 1px solid #ded8cb;
+  border-radius: 1.25rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02), 0 8px 16px rgba(0, 0, 0, 0.03);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.clean-card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06);
+  border-color: #c9c2b3;
+}
+
+/* Print Formatting */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+  body {
+    background: white !important;
+    color: black !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .page-break {
+    page-break-before: always;
+  }
+  .shadow-sm, .shadow-md, .shadow-lg, .shadow-xl, .shadow-2xl {
+    box-shadow: none !important;
+  }
+  .border, .border-2 {
+    border-color: #cbd5e1 !important;
+  }
+}
+
+/* Printing just the report card from the student profile. */
+@media print {
+  body.print-report * { visibility: hidden !important; }
+  body.print-report .report-sheet, body.print-report .report-sheet * { visibility: visible !important; }
+  body.print-report .report-sheet { position: absolute; left: 0; top: 0; width: 100%; max-width: none !important; border: 0 !important; padding: 0 !important; }
+}

@@ -1,62 +1,131 @@
-// The only place the app talks to the Django API.
-// Session and CSRF cookies are httpOnly for the session and readable for csrftoken, so unsafe
-// requests can echo the CSRF token in the X-CSRFToken header.
+// Django API client. Auth lives in httpOnly cookies set by /api/auth/login (never readable by JS),
+// so every request sends credentials and unsafe methods carry Django's CSRF token.
+export const API_BASE = import.meta.env.VITE_API_URL
+  ? (import.meta.env.VITE_API_URL.endsWith('/api') ? import.meta.env.VITE_API_URL : `${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/api`)
+  : '/api';
 
-const API_BASE = import.meta.env.VITE_API_URL ?? '';
+// The CSRF token is not a credential (it is useless without the httpOnly session cookie). It is kept in
+// sessionStorage so the same-origin Paper Studio iframe (public/paper-studio/js/bridge.js) can reuse it.
+const CSRF_STORAGE_KEY = 'demo_erp_csrf';
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'TRACE']);
+let csrfToken: string | null = null;
+let csrfPromise: Promise<string | null> | null = null;
+let refreshPromise: Promise<boolean> | null = null;
 
-export class ApiError extends Error {
-  status: number;
+function readCookie(name: string): string | null {
+  const m = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+  return m ? decodeURIComponent(m[1]) : null;
+}
 
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
+export function setCsrfToken(token: string | null | undefined) {
+  if (!token) return;
+  csrfToken = token;
+  try { sessionStorage.setItem(CSRF_STORAGE_KEY, token); } catch { /* storage blocked */ }
+}
+
+function currentCsrfToken(): string | null {
+  if (csrfToken) return csrfToken;
+  try { csrfToken = sessionStorage.getItem(CSRF_STORAGE_KEY); } catch { /* storage blocked */ }
+  return csrfToken || readCookie('csrftoken');
+}
+
+/** Fetch a fresh CSRF token from Django (also sets the csrftoken cookie for the API origin). */
+export async function ensureCsrfToken(force = false): Promise<string | null> {
+  if (!force && currentCsrfToken()) return currentCsrfToken();
+  csrfPromise ??= fetch(`${API_BASE}/auth/csrf`, { credentials: 'include' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => { setCsrfToken(data?.csrfToken); return currentCsrfToken(); })
+    .catch(() => null)
+    .finally(() => { csrfPromise = null; });
+  return csrfPromise;
+}
+
+/** Rotate the access cookie using the httpOnly refresh cookie; resolves false if the session is gone. */
+async function refreshSession(): Promise<boolean> {
+  refreshPromise ??= (async () => {
+    try {
+      const res = await fetch(`${API_BASE}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'X-CSRFToken': (await ensureCsrfToken()) || '' }
+      });
+      if (!res.ok) return false;
+      setCsrfToken((await res.json().catch(() => null))?.csrfToken);
+      return true;
+    } catch {
+      return false;
+    }
+  })().finally(() => { refreshPromise = null; });
+  return refreshPromise;
+}
+
+const NO_REFRESH = ['/auth/login', '/auth/refresh', '/auth/logout', '/auth/csrf'];
+
+// Short-lived cache for reads. Several screens ask for the same list at once (classes, versions, plans),
+// so one request serves them all. Any write clears it, so a save is never hidden behind a stale read.
+const GET_CACHE_MS = 15_000;
+const getCache = new Map<string, { at: number; value: Promise<unknown> }>();
+export function clearApiCache() { getCache.clear(); }
+
+export async function apiFetch<T>(endpoint: string, options: RequestInit = {}, _retried = false): Promise<T> {
+  const method = (options.method || 'GET').toUpperCase();
+  if (!SAFE_METHODS.has(method)) {
+    clearApiCache();
+    const result = await rawFetch<T>(endpoint, options, _retried);
+    clearApiCache();
+    return result;
   }
+  const cacheable = !_retried && !options.body && !endpoint.startsWith('/auth/');
+  if (!cacheable) return rawFetch<T>(endpoint, options, _retried);
+  const hit = getCache.get(endpoint);
+  if (hit && Date.now() - hit.at < GET_CACHE_MS) return structuredClone(await (hit.value as Promise<T>));
+  const value = rawFetch<T>(endpoint, options, _retried).catch((err) => { getCache.delete(endpoint); throw err; });
+  getCache.set(endpoint, { at: Date.now(), value });
+  return structuredClone(await value);
 }
 
-export type Page<T> = { count: number; next: string | null; previous: string | null; results: T[] };
+async function rawFetch<T>(endpoint: string, options: RequestInit = {}, _retried = false): Promise<T> {
+  const method = (options.method || 'GET').toUpperCase();
+  const headers: Record<string, string> = {
+    ...(options.headers as Record<string, string> || {})
+  };
 
-function csrfToken(): string {
-  const match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
-  return match ? decodeURIComponent(match[1]) : '';
-}
-
-export async function ensureCsrf(): Promise<void> {
-  if (csrfToken()) return;
-  await fetch(`${API_BASE}/api/auth/csrf`, { credentials: 'include' });
-}
-
-export async function api<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
-  const method = options.method ?? 'GET';
-  const headers: Record<string, string> = { Accept: 'application/json' };
-  if (options.body !== undefined) headers['Content-Type'] = 'application/json';
-  if (method !== 'GET') {
-    await ensureCsrf();
-    headers['X-CSRFToken'] = csrfToken();
+  if (!(options.body instanceof FormData) && !headers['Content-Type']) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (!SAFE_METHODS.has(method)) {
+    const token = await ensureCsrfToken();
+    if (token) headers['X-CSRFToken'] = token;
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    method,
-    credentials: 'include',
+  const response = await fetch(`${API_BASE}${endpoint}`, {
+    ...options,
     headers,
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined
+    credentials: 'include'
   });
 
-  if (response.status === 204) return undefined as T;
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const message = typeof data.detail === 'string' ? data.detail : JSON.stringify(data);
-    throw new ApiError(response.status, message);
+  if (!response.ok && !_retried && !NO_REFRESH.some((p) => endpoint.startsWith(p))) {
+    if (response.status === 401 && (await refreshSession())) {
+      return apiFetch<T>(endpoint, options, true);
+    }
+    if (response.status === 403 && !SAFE_METHODS.has(method)) {
+      const body = await response.clone().json().catch(() => null);
+      if (String(body?.error || body?.detail || '').startsWith('CSRF Failed')) {
+        await ensureCsrfToken(true);
+        return apiFetch<T>(endpoint, options, true);
+      }
+    }
   }
-  return data as T;
-}
 
-/** Fetch every page of a paginated list. The backend caps a page at 50 rows. */
-export async function fetchAll<T>(path: string): Promise<T[]> {
-  const rows: T[] = [];
-  for (let page = 1; ; page++) {
-    const separator = path.includes('?') ? '&' : '?';
-    const result = await api<Page<T>>(`${path}${separator}page=${page}&page_size=50`);
-    rows.push(...result.results);
-    if (!result.next) return rows;
+  if (!response.ok) {
+    let errorMessage = `HTTP Error ${response.status}`;
+    try {
+      const errorData = await response.json();
+      errorMessage = errorData.error || errorData.message || errorData.detail || errorMessage;
+    } catch { /* non-JSON error body */ }
+    // status lets callers tell a final answer (403/409) from a failure worth retrying (5xx, timeouts).
+    throw Object.assign(new Error(errorMessage), { status: response.status });
   }
+
+  return response.json();
 }

@@ -44,3 +44,48 @@ class AttendanceRecord(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["session", "student"], name="unique_record_per_student")
         ]
+
+
+class DailyStatus(models.TextChoices):
+    """Daily attendance codes used by the attendance screens: P, A, L and H."""
+
+    PRESENT = "P", "Present"
+    ABSENT = "A", "Absent"
+    LEAVE = "L", "Leave"
+    HOLIDAY = "H", "Holiday"
+
+
+class DailyStudentAttendance(TimeStampedModel):
+    """One row per student per day. A student with no row for a date is not yet marked."""
+
+    student = models.ForeignKey(StudentProfile, on_delete=models.CASCADE, related_name="daily_attendance")
+    date = models.DateField()
+    status = models.CharField(max_length=1, choices=DailyStatus.choices)
+    marked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        ordering = ["-date", "student_id"]
+        constraints = [
+            models.UniqueConstraint(fields=["student", "date"], name="unique_daily_student_attendance")
+        ]
+        indexes = [models.Index(fields=["date", "status"], name="daily_student_date_status")]
+
+
+class DailyStaffAttendance(TimeStampedModel):
+    """One row per staff member per day. Covers teaching and non-teaching staff."""
+
+    teacher = models.ForeignKey(TeacherProfile, on_delete=models.CASCADE, related_name="daily_attendance")
+    date = models.DateField()
+    status = models.CharField(max_length=1, choices=DailyStatus.choices)
+    marked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        ordering = ["-date", "teacher_id"]
+        constraints = [
+            models.UniqueConstraint(fields=["teacher", "date"], name="unique_daily_staff_attendance")
+        ]
+        indexes = [models.Index(fields=["date", "status"], name="daily_staff_date_status")]

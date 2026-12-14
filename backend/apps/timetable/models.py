@@ -44,3 +44,36 @@ class TimetableEntry(TimeStampedModel):
 
     def __str__(self):
         return f"{self.school_class.code} {self.day_of_week} P{self.period_number} {self.subject.code}"
+
+
+class TimetableVersion(TimeStampedModel):
+    """A saved copy of the whole timetable. Each generate saves one; the live one is what students and teachers see."""
+
+    label = models.CharField(max_length=120, blank=True)
+    is_live = models.BooleanField(default=False)
+    is_frozen = models.BooleanField(default=False)
+    # One dict per period: school_class_id, subject_id, teacher_id, room_id, day_of_week, period_number.
+    entries = models.JSONField(default=list)
+    # The generator's grid per class (slots with times, and the cell text), saved with the version. Empty for engine versions.
+    grid = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.label or 'Timetable'} ({self.created_at:%d %b %Y %H:%M})"
+
+
+class SectionTimetable(TimeStampedModel):
+    """A timetable saved for one class section from the timetable generator. Saving freezes it.
+
+    cells maps "Mon|rowId|P1" to {"text": "Physics · Ravi S", "teacher": 10}. Each save adds a new row,
+    so the history keeps every timestamped copy; the newest one is the section's current timetable.
+    """
+
+    school_class = models.ForeignKey(SchoolClass, on_delete=models.CASCADE, related_name="saved_timetables")
+    label = models.CharField(max_length=120, blank=True)
+    cells = models.JSONField(default=dict)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]

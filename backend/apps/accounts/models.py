@@ -3,7 +3,7 @@ from django.db import models
 
 
 class Role(models.TextChoices):
-    # The full role list is in the SIR MV schema; add the rest as their screens are ported.
+    # The full role list is in the Manchester schema; add the rest as their screens are ported.
     ADMIN = "ADMIN", "Admin"
     PRINCIPAL = "PRINCIPAL", "Principal"
     TEACHER = "TEACHER", "Teacher"

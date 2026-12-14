@@ -8,4 +8,5 @@ urlpatterns = [
     path("subjects", views.SubjectListView.as_view(), name="subject-list"),
     path("students", views.StudentListView.as_view(), name="student-list"),
     path("teachers", views.TeacherListView.as_view(), name="teacher-list"),
+    path("section-plan", views.SectionPlanView.as_view(), name="section-plan"),
 ]
