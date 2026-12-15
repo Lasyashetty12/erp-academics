@@ -290,7 +290,7 @@ def _summary(sp: StudentProfile) -> dict:
         "batch_id": sc.stream or NO_STREAM,
         "class_name": STANDARD_NAMES.get(_standard_of(sc), _standard_of(sc)),
         "section_name": _section_label(sc),
-        "batch_name": sc.stream or "",
+        "batch_name": sc.stream or "Standard",
     }
 
 
