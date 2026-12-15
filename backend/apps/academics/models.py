@@ -37,6 +37,22 @@ class StaffType(models.TextChoices):
     NON_TEACHING = "NON_TEACHING", "Non-teaching"
 
 
+class Department(TimeStampedModel):
+    """A teaching department. TeacherProfile.department holds the department's name."""
+
+    name = models.CharField(max_length=64, unique=True)
+    code = models.CharField(max_length=16, unique=True)
+    hod = models.ForeignKey(
+        "TeacherProfile", on_delete=models.SET_NULL, null=True, blank=True, related_name="headed_departments"
+    )
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
 class TeacherProfile(TimeStampedModel):
     """Every staff member who can be marked in daily staff attendance (teaching and non-teaching)."""
 
@@ -46,6 +62,14 @@ class TeacherProfile(TimeStampedModel):
     employee_code = models.CharField(max_length=32, unique=True)
     staff_type = models.CharField(max_length=16, choices=StaffType.choices, default=StaffType.TEACHING)
     department = models.CharField(max_length=64, blank=True, default="")
+    designation = models.CharField(max_length=64, blank=True, default="Faculty")
+    qualification = models.CharField(max_length=128, blank=True, default="")
+    specialization = models.CharField(max_length=128, blank=True, default="")
+    experience_years = models.PositiveSmallIntegerField(default=0)
+    joining_date = models.DateField(null=True, blank=True)
+    photo_url = models.CharField(max_length=300, blank=True, default="")
+    # Only for non-teaching staff: Floor In Charge, Cleaning, Bus, Warden, Mess.
+    staff_category = models.CharField(max_length=32, blank=True, default="")
 
     def __str__(self):
         return f"{self.employee_code} {self.user.full_name}"

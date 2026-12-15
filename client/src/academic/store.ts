@@ -1,3 +1,4 @@
+import { apiFetch } from '../services/api';
 // Edits and photos are kept on this device until the database is connected.
 const read = <T,>(key: string, fallback: T): T => {
   try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
@@ -22,3 +23,11 @@ export const compressImage = (file: File, max = 360): Promise<string> =>
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')); };
     img.src = url;
   });
+
+/** Shrink a picked photo and save it on the server; resolves to the saved photo address. */
+export const uploadPhoto = async (path: string, file: File): Promise<string> => {
+  const small = await (await fetch(await compressImage(file, 480))).blob();
+  const body = new FormData();
+  body.append('photo', small, 'photo.jpg');
+  return (await apiFetch<{ photoUrl: string }>(path, { method: 'POST', body })).photoUrl;
+};

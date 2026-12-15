@@ -9,6 +9,8 @@ class Role(models.TextChoices):
     TEACHER = "TEACHER", "Teacher"
     STUDENT = "STUDENT", "Student"
     PARENT = "PARENT", "Parent"
+    HOD = "HOD", "Head of department"
+    STAFF = "STAFF", "Non-teaching staff"
 
 
 class User(AbstractUser):
