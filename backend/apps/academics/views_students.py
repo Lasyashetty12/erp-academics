@@ -34,11 +34,16 @@ CanEdit = roles(Role.ADMIN, Role.PRINCIPAL, Role.HOD, Role.TEACHER)
 CanManageClasses = roles(Role.ADMIN, Role.PRINCIPAL)
 
 STANDARD_NAMES = {"11": "11th Standard", "12": "12th Standard", "LT": "Long Term (LT)"}
+NO_STREAM = "STANDARD"
 COMPETITIVE_EXAM_TYPES = ("NEET Test", "JEE Test", "KCET Test")
 
 
 def _standard_of(sc: SchoolClass) -> str:
     return sc.standard or "Other"
+
+
+def _standard_order(std: str):
+    return ({"11": 0, "12": 1, "LT": 2}.get(std, 3), std)
 
 
 def _section_label(sc: SchoolClass) -> str:
@@ -79,7 +84,7 @@ class ClassListView(APIView):
         for sc in sections:
             grouped.setdefault(_standard_of(sc), []).append(sc)
         classes = []
-        for std in sorted(grouped, key=lambda s: ({"11": 0, "12": 1, "LT": 2}.get(s, 3), s)):
+        for std in sorted(grouped, key=_standard_order):
             rows = grouped[std]
             classes.append(
                 {
@@ -91,7 +96,7 @@ class ClassListView(APIView):
                             "id": str(r.id),
                             "class_id": std,
                             "name": _section_label(r),
-                            "default_batch_id": r.stream or None,
+                            "default_batch_id": r.stream or NO_STREAM,
                             "default_batch_name": r.stream or None,
                             "room_id": str(r.room_id) if r.room_id else None,
                             "room_number": r.room.name if r.room else None,
@@ -109,8 +114,17 @@ class ClassBatchOptionsView(APIView):
     permission_classes = [CanRead]
 
     def get(self, request):
-        streams = sorted(set(SchoolClass.objects.exclude(stream="").values_list("stream", flat=True)))
-        return Response({"batches": [{"id": s, "name": s, "code": s} for s in streams]})
+        sections = list(SchoolClass.objects.order_by("standard", "code"))
+        streams = sorted({sc.stream for sc in sections if sc.stream})
+        standards = sorted({_standard_of(sc) for sc in sections}, key=_standard_order)
+        return Response(
+            {
+                "classes": [{"id": std, "name": STANDARD_NAMES.get(std, std)} for std in standards],
+                "sections": [{"id": str(sc.id), "class_ref_id": _standard_of(sc), "name": _section_label(sc)} for sc in sections],
+                # A section with no stream studies the "Standard" batch, so a batch can always be chosen.
+                "batches": [{"id": s, "name": s, "code": s} for s in streams] + [{"id": NO_STREAM, "name": "Standard", "code": "STD"}],
+            }
+        )
 
 
 class TeacherMeProfileView(APIView):
@@ -273,7 +287,7 @@ def _summary(sp: StudentProfile) -> dict:
         "is_active": 1 if u.is_active else 0,
         "class_id": _standard_of(sc),
         "section_id": str(sc.id),
-        "batch_id": sc.stream or "",
+        "batch_id": sc.stream or NO_STREAM,
         "class_name": STANDARD_NAMES.get(_standard_of(sc), _standard_of(sc)),
         "section_name": _section_label(sc),
         "batch_name": sc.stream or "",
@@ -294,7 +308,65 @@ def _detail(sp: StudentProfile) -> dict:
         "parent_phone": sp.parent_phone,
         "parent_email": sp.parent_email or None,
         "sslc_result": sp.sslc_result or None,
+        "created_at": sp.created_at.isoformat(),
     }
+
+
+def create_student(data) -> Response:
+    """Create a student login and profile. Used by POST /students and by admitting an applicant."""
+    name = (data.get("name") or "").strip()
+    register = (data.get("register_number") or "").strip()
+    parent_name = (data.get("parent_name") or "").strip()
+    parent_phone = (data.get("parent_phone") or "").strip()
+    section_id = data.get("section_id")
+    if not (name and register and parent_name and parent_phone and section_id):
+        return _error("name, register_number, parent_name, parent_phone and section_id are required.")
+    section = SchoolClass.objects.filter(pk=section_id).first() if str(section_id).isdigit() else None
+    if not section:
+        return _error("Choose a class and section.")
+    if StudentProfile.objects.filter(register_number=register).exists():
+        return _error("A student with this register number already exists.", status.HTTP_409_CONFLICT)
+    given_pw = str(data.get("password") or "").strip()
+    raw_pw = given_pw or secrets.token_urlsafe(9)
+    first, last = _split_name(name)
+    with transaction.atomic():
+        last_roll = (
+            StudentProfile.objects.select_for_update().filter(school_class=section).order_by("-roll_number").first()
+        )
+        user = User.objects.create_user(
+            username=_free_username(f"student_{register}"),
+            password=raw_pw,
+            role=Role.STUDENT,
+            first_name=first,
+            last_name=last,
+            email=(data.get("email") or "").strip(),
+            phone=(data.get("phone") or "").strip(),
+        )
+        sp = StudentProfile.objects.create(
+            user=user,
+            school_class=section,
+            roll_number=(last_roll.roll_number + 1) if last_roll else 1,
+            register_number=register,
+            date_of_birth=data.get("date_of_birth") or None,
+            gender=str(data.get("gender") or "").title(),
+            address=data.get("address") or "",
+            parent_name=parent_name,
+            parent_phone=parent_phone,
+            parent_email=(data.get("parent_email") or "").strip(),
+            sslc_result=(data.get("sslc_result") or "").strip(),
+            residence_status="RESIDENT" if data.get("residence_status") == "RESIDENT" else "NON_RESIDENT",
+            admission_type=data.get("admission_type") or "1ST_PU",
+        )
+    return Response(
+        {
+            "success": True,
+            "id": str(sp.id),
+            "message": "Student created successfully.",
+            "username": user.username,
+            "temporaryPassword": None if given_pw else raw_pw,
+        },
+        status=status.HTTP_201_CREATED,
+    )
 
 
 class StudentListCreateView(APIView):
@@ -312,7 +384,7 @@ class StudentListCreateView(APIView):
             qs = qs.filter(school_class__standard="" if class_id == "Other" else class_id)
         batch_id = request.query_params.get("batch_id")
         if batch_id:
-            qs = qs.filter(school_class__stream=batch_id)
+            qs = qs.filter(school_class__stream="" if batch_id == NO_STREAM else batch_id)
         for param, field in (("residence_status", "residence_status"), ("admission_type", "admission_type")):
             if request.query_params.get(param):
                 qs = qs.filter(**{field: request.query_params[param]})
@@ -328,60 +400,7 @@ class StudentListCreateView(APIView):
         return Response({"students": students, "total": len(students)})
 
     def post(self, request):
-        data = request.data or {}
-        name = (data.get("name") or "").strip()
-        register = (data.get("register_number") or "").strip()
-        parent_name = (data.get("parent_name") or "").strip()
-        parent_phone = (data.get("parent_phone") or "").strip()
-        section_id = data.get("section_id")
-        if not (name and register and parent_name and parent_phone and section_id):
-            return _error("name, register_number, parent_name, parent_phone and section_id are required.")
-        section = SchoolClass.objects.filter(pk=section_id).first() if str(section_id).isdigit() else None
-        if not section:
-            return _error("Choose a class and section.")
-        if StudentProfile.objects.filter(register_number=register).exists():
-            return _error("A student with this register number already exists.", status.HTTP_409_CONFLICT)
-        given_pw = str(data.get("password") or "").strip()
-        raw_pw = given_pw or secrets.token_urlsafe(9)
-        first, last = _split_name(name)
-        with transaction.atomic():
-            last_roll = (
-                StudentProfile.objects.select_for_update().filter(school_class=section).order_by("-roll_number").first()
-            )
-            user = User.objects.create_user(
-                username=_free_username(f"student_{register}"),
-                password=raw_pw,
-                role=Role.STUDENT,
-                first_name=first,
-                last_name=last,
-                email=(data.get("email") or "").strip(),
-                phone=(data.get("phone") or "").strip(),
-            )
-            sp = StudentProfile.objects.create(
-                user=user,
-                school_class=section,
-                roll_number=(last_roll.roll_number + 1) if last_roll else 1,
-                register_number=register,
-                date_of_birth=data.get("date_of_birth") or None,
-                gender=str(data.get("gender") or "").title(),
-                address=data.get("address") or "",
-                parent_name=parent_name,
-                parent_phone=parent_phone,
-                parent_email=(data.get("parent_email") or "").strip(),
-                sslc_result=(data.get("sslc_result") or "").strip(),
-                residence_status="RESIDENT" if data.get("residence_status") == "RESIDENT" else "NON_RESIDENT",
-                admission_type=data.get("admission_type") or "1ST_PU",
-            )
-        return Response(
-            {
-                "success": True,
-                "id": str(sp.id),
-                "message": "Student created successfully.",
-                "username": user.username,
-                "temporaryPassword": None if given_pw else raw_pw,
-            },
-            status=status.HTTP_201_CREATED,
-        )
+        return create_student(request.data or {})
 
 
 def _student_for(request, pk):

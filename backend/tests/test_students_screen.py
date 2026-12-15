@@ -47,10 +47,14 @@ def test_classes_group_sections_by_standard(admin, sections):
     assert eleven["name"] == "11th Standard" and eleven["studentCount"] == 1
     sec = eleven["sections"][0]
     assert sec["id"] == str(a.id) and sec["name"] == "FTB" and sec["default_batch_name"] == "PCMB" and sec["studentCount"] == 1
-    assert admin.get("/api/students/options/classes-batches").json()["batches"] == [
+    options = admin.get("/api/students/options/classes-batches").json()
+    assert options["batches"] == [
         {"id": "PCMB", "name": "PCMB", "code": "PCMB"},
         {"id": "PCMC", "name": "PCMC", "code": "PCMC"},
+        {"id": "STANDARD", "name": "Standard", "code": "STD"},
     ]
+    assert options["classes"] == [{"id": "11", "name": "11th Standard"}, {"id": "12", "name": "12th Standard"}]
+    assert {"id": str(a.id), "class_ref_id": "11", "name": "FTB"} in options["sections"]
 
 
 def test_add_student_gives_login_and_roll_and_blocks_duplicates(admin, sections):

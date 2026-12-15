@@ -130,3 +130,47 @@ class Subject(TimeStampedModel):
 
     def __str__(self):
         return f"{self.code} {self.name}"
+
+
+class AdmissionApplication(TimeStampedModel):
+    """An applicant from first enquiry until they are admitted as a student."""
+
+    class Stage(models.TextChoices):
+        ENQUIRY = "ENQUIRY", "Enquiry"
+        APPLIED = "APPLIED", "Applied"
+        DOCUMENTS_VERIFIED = "DOCUMENTS_VERIFIED", "Documents verified"
+        SEAT_OFFERED = "SEAT_OFFERED", "Seat offered"
+        FEE_PAID = "FEE_PAID", "Fee paid"
+        ADMITTED = "ADMITTED", "Admitted"
+        REJECTED = "REJECTED", "Rejected"
+
+    class AdmissionType(models.TextChoices):
+        FIRST_PU = "1ST_PU", "1st PU"
+        SECOND_PU = "2ND_PU", "2nd PU"
+        LONG_TERM = "LONG_TERM", "Long Term"
+
+    name = models.CharField(max_length=255)
+    gender = models.CharField(max_length=16, null=True, blank=True)
+    phone = models.CharField(max_length=32, null=True, blank=True)
+    parent_name = models.CharField(max_length=255)
+    parent_phone = models.CharField(max_length=32)
+    sslc_result = models.CharField(max_length=64, null=True, blank=True)
+    previous_school = models.CharField(max_length=255, null=True, blank=True)
+    admission_type = models.CharField(max_length=32, choices=AdmissionType.choices, default=AdmissionType.FIRST_PU)
+    stream = models.CharField(max_length=64, null=True, blank=True)
+    wants_hostel = models.BooleanField(default=False)
+    stage = models.CharField(max_length=32, choices=Stage.choices, default=Stage.ENQUIRY)
+    note = models.TextField(null=True, blank=True)
+    student = models.OneToOneField(
+        StudentProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name="admission_application"
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["stage"], name="idx_admission_stage")]
+
+    def __str__(self):
+        return f"{self.name} ({self.stage})"
