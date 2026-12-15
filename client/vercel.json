@@ -2,17 +2,11 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
-      "source": "/((?!assets/|icons/|portraits/|paper-studio/|sw\\.js|manifest\\.webmanifest|favicon\\.ico|sitemap\\.xml|og-image\\.png).*)",
+      "source": "/((?!assets/|icons/|paper-studio/|sw\\.js|manifest\\.webmanifest|favicon\\.ico|sitemap\\.xml|og-image\\.png).*)",
       "destination": "/index.html"
     }
   ],
   "headers": [
-    {
-      "source": "/portraits/(.*)",
-      "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
-      ]
-    },
     {
       "source": "/",
       "headers": [

@@ -176,6 +176,8 @@ if env_bool("R2_ENABLED", False):
     AWS_S3_CUSTOM_DOMAIN = env("R2_PUBLIC_BASE_URL", "").replace("https://", "") or None
     AWS_S3_SIGNATURE_VERSION = "s3v4"
     AWS_DEFAULT_ACL = None
+    AWS_QUERYSTRING_AUTH = False  # photo URLs are saved in the database, so they must not expire
+    AWS_S3_REGION_NAME = "auto"  # Cloudflare R2
 else:
     STORAGES = {
         "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},

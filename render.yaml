@@ -30,8 +30,20 @@ envVarGroups:
         value: 10/min
       - key: LOGIN_IP_RATE
         value: 300/min
+      # Photos: set R2_ENABLED to 1 once the Cloudflare R2 bucket and the five R2_* keys below are filled in.
+      # Render's free disk is wiped on every redeploy, so with R2 off uploaded photos are lost.
       - key: R2_ENABLED
         value: "0"
+      - key: R2_BUCKET
+        sync: false
+      - key: R2_ENDPOINT # https://<account-id>.r2.cloudflarestorage.com
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_PUBLIC_BASE_URL # public bucket URL, e.g. https://photos.example.com or https://pub-xxxx.r2.dev
+        sync: false
       - key: SENTRY_DSN
         sync: false
 
