@@ -35,6 +35,20 @@ def test_wrong_password_is_rejected(db):
     assert response.status_code == 401
 
 
+def test_csrf_token_from_response_body_allows_login(db):
+    # A cross-site SPA cannot read the API's csrftoken cookie, so it relies on the token in the body.
+    user = make_user("u5", Role.TEACHER)
+    client = APIClient(enforce_csrf_checks=True)
+    token = client.get("/api/auth/csrf").json()["csrfToken"]
+    response = client.post(
+        "/api/auth/login",
+        {"username": user.username, "password": PASSWORD},
+        format="json",
+        HTTP_X_CSRFTOKEN=token,
+    )
+    assert response.status_code == 200
+
+
 def test_protected_endpoint_needs_session(db):
     assert APIClient().get("/api/timetable/").status_code in (401, 403)
 

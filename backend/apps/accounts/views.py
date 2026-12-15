@@ -13,15 +13,18 @@ from .throttling import LoginIpThrottle, LoginUserThrottle
 
 
 class CsrfView(APIView):
-    """Sets the CSRF cookie. The SPA reads it and sends it back in X-CSRFToken."""
+    """Sets the CSRF cookie and returns the token in the body.
+
+    The SPA sends it back in X-CSRFToken. When the SPA and API are on different sites
+    (vercel.app and onrender.com), the page cannot read the API's cookie, so the body is its only source.
+    """
 
     permission_classes = [AllowAny]
     authentication_classes = []
 
     @extend_schema(responses={200: None})
     def get(self, request):
-        get_token(request._request)
-        return Response({"detail": "CSRF cookie set."})
+        return Response({"detail": "CSRF cookie set.", "csrfToken": get_token(request._request)})
 
 
 class LoginView(APIView):
