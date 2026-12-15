@@ -22,8 +22,12 @@ def login(username):
 
 @pytest.fixture
 def sections(db):
-    a = SchoolClass.objects.create(name="11 PCMB FTB", code="11-PCMB-FTB", academic_year="2026-27", standard="11", stream="PCMB", section="FTB")
-    b = SchoolClass.objects.create(name="12 PCMC A", code="12-PCMC-A", academic_year="2026-27", standard="12", stream="PCMC", section="A")
+    from apps.academics.models import Batch
+
+    pcmb = Batch.objects.create(name="PCMB", code="PCMB")
+    pcmc = Batch.objects.create(name="PCMC", code="PCMC")
+    a = SchoolClass.objects.create(name="11 PCMB FTB", code="11-PCMB-FTB", academic_year="2026-27", standard="11", stream="PCMB", section="FTB", default_batch=pcmb)
+    b = SchoolClass.objects.create(name="12 PCMC A", code="12-PCMC-A", academic_year="2026-27", standard="12", stream="PCMC", section="A", default_batch=pcmc)
     return a, b
 
 
@@ -48,11 +52,8 @@ def test_classes_group_sections_by_standard(admin, sections):
     sec = eleven["sections"][0]
     assert sec["id"] == str(a.id) and sec["name"] == "FTB" and sec["default_batch_name"] == "PCMB" and sec["studentCount"] == 1
     options = admin.get("/api/students/options/classes-batches").json()
-    assert options["batches"] == [
-        {"id": "PCMB", "name": "PCMB", "code": "PCMB"},
-        {"id": "PCMC", "name": "PCMC", "code": "PCMC"},
-        {"id": "STANDARD", "name": "Standard", "code": "STD"},
-    ]
+    assert [(b["name"], b["code"]) for b in options["batches"]] == [("PCMB", "PCMB"), ("PCMC", "PCMC"), ("Standard", "STD")]
+    assert options["batches"][-1]["id"] == "STANDARD" and options["batches"][0]["id"].isdigit()
     assert options["classes"] == [{"id": "11", "name": "11th Standard"}, {"id": "12", "name": "12th Standard"}]
     assert {"id": str(a.id), "class_ref_id": "11", "name": "FTB"} in options["sections"]
 

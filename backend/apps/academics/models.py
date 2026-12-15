@@ -4,6 +4,19 @@ from django.db import models
 from apps.common.models import TimeStampedModel
 
 
+class Batch(TimeStampedModel):
+    """A group students are enrolled in across sections, e.g. NEET, JEE, KCET or Regular PU."""
+
+    name = models.CharField(max_length=128)
+    code = models.CharField(max_length=64, unique=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
 class SchoolClass(TimeStampedModel):
     """One section of one standard, e.g. standard "11", stream "PCMB", section "FTB"."""
 
@@ -15,6 +28,8 @@ class SchoolClass(TimeStampedModel):
     section = models.CharField(max_length=16, blank=True, default="")  # "FTB", "A"
     # The section's own classroom. The timetable still places each period in a room of its own.
     room = models.ForeignKey("Room", on_delete=models.SET_NULL, null=True, blank=True, related_name="home_sections")
+    # The batch students of this section are in unless they have one of their own.
+    default_batch = models.ForeignKey(Batch, on_delete=models.SET_NULL, null=True, blank=True, related_name="default_sections")
 
     class Meta:
         ordering = ["code"]
@@ -86,6 +101,7 @@ class StudentProfile(TimeStampedModel):
     roll_number = models.PositiveIntegerField()
     # Admission details shown on the Students screen. Students made before these existed have them blank.
     register_number = models.CharField(max_length=32, null=True, blank=True, unique=True)
+    batch = models.ForeignKey(Batch, on_delete=models.SET_NULL, null=True, blank=True, related_name="students")
     photo_url = models.CharField(max_length=300, blank=True, default="")
     date_of_birth = models.DateField(null=True, blank=True)
     gender = models.CharField(max_length=16, blank=True, default="")

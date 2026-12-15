@@ -42,7 +42,7 @@ export interface NavItemConfig {
 }
 
 // Tabs whose screens are connected to the Django API. Add a tab here when its screen is wired up.
-export const LIVE_TABS = new Set<string>(['dashboard-home', 'staffs', 'students', 'classes', 'admission', 'attendance', 'timetable', 'timetable-generator', 'leaderboard', 'report-card', 'board-marks', 'questions', 'tests']);
+export const LIVE_TABS = new Set<string>(['dashboard-home', 'staffs', 'students', 'classes', 'batches', 'admission', 'attendance', 'timetable', 'timetable-generator', 'leaderboard', 'report-card', 'board-marks', 'questions', 'tests']);
 
 // Modules shown in the workspace, sidebar and Ctrl K search. The Dashboard entry stays so the
 // sidebar can always return home.
@@ -51,6 +51,7 @@ export const SHOWN_TABS = new Set<string>([
   'staffs',
   'students',
   'classes',
+  'batches',
   'admission',
   'attendance',
   'timetable',

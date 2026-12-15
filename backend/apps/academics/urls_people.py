@@ -3,6 +3,7 @@
 from django.urls import path
 
 from . import views_admissions as ad
+from . import views_batches as bt
 from . import views_people as v
 from . import views_students as st
 
@@ -31,4 +32,7 @@ urlpatterns = [
     path("admissions", ad.AdmissionListCreateView.as_view(), name="admissions"),
     path("admissions/<int:pk>", ad.AdmissionDetailView.as_view(), name="admission-detail"),
     path("admissions/<int:pk>/admit", ad.AdmissionAdmitView.as_view(), name="admission-admit"),
+    path("batches/name-presets", bt.BatchPresetsView.as_view(), name="batch-presets"),
+    path("batches", bt.BatchListCreateView.as_view(), name="batches"),
+    path("batches/<int:pk>", bt.BatchDetailView.as_view(), name="batch-detail"),
 ]

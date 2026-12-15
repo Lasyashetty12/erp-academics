@@ -170,6 +170,7 @@ class AdmissionAdmitView(APIView):
                     "admission_type": app.admission_type,
                     "residence_status": "RESIDENT" if app.wants_hostel else "NON_RESIDENT",
                     "section_id": section.id,
+                    "batch_id": batch_id,
                     "password": data.get("password"),
                 }
             )

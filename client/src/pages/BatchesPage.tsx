@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { showToast } from '../utils/toast';
 import { apiFetch } from '../services/api';
+import { useLatestRequest } from '../academic/latest';
 import { useAuth } from '../context/AuthContext';
 import { Plus, X, Users, Target, Trash2, ArrowLeft, Layers, Clock } from 'lucide-react';
 
@@ -22,13 +23,16 @@ export const BatchesPage: React.FC = () => {
 
   const branchId = currentBranch?.id || '';
 
+  const startLoad = useLatestRequest();
   const load = async () => {
+    const isCurrent = startLoad();
     setFailed(false);
     // the list paints at once; presets (only needed for the Add dialog) load separately
-    apiFetch<any>(`/batches/name-presets?branch_id=${branchId}`).then((r) => setNamePresets(r.presets || [])).catch(() => {});
+    apiFetch<any>(`/batches/name-presets?branch_id=${branchId}`).then((r) => { if (isCurrent()) setNamePresets(r.presets || []); }).catch(() => {});
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         const res = await apiFetch<any>(`/batches?branch_id=${branchId}`);
+        if (!isCurrent()) return;
         const list = res.batches || [];
         setBatches(list); setLoading(false);
         try { sessionStorage.setItem(cacheKey, JSON.stringify(list)); } catch { /* ignore */ }
@@ -38,7 +42,7 @@ export const BatchesPage: React.FC = () => {
         if (attempt < 2) await new Promise((r) => setTimeout(r, 600));
       }
     }
-    setFailed(true); setLoading(false);
+    if (isCurrent()) { setFailed(true); setLoading(false); }
   };
   useEffect(() => { load(); }, [branchId]); // eslint-disable-line react-hooks/exhaustive-deps
 

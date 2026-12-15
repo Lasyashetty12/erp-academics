@@ -25,7 +25,7 @@ from apps.timetable.models import TimetableEntry
 
 from apps.timetable.models import PeriodSlot
 
-from .models import Room, SchoolClass, StudentProfile, Subject, TeacherProfile
+from .models import Batch, Room, SchoolClass, StudentProfile, Subject, TeacherProfile
 from .views_people import _error, _free_username, _split_name, save_posted_photo
 
 CanRead = roles(Role.ADMIN, Role.PRINCIPAL, Role.HOD, Role.TEACHER)
@@ -77,7 +77,7 @@ class ClassListView(APIView):
         return ClassCreateView().post(request)
 
     def get(self, request):
-        sections = SchoolClass.objects.select_related("room").annotate(n=Count("students")).order_by("standard", "code")
+        sections = SchoolClass.objects.select_related("room", "default_batch").annotate(n=Count("students")).order_by("standard", "code")
         if request.user.role == Role.TEACHER:
             sections = sections.filter(id__in=teacher_section_ids(request.user))
         grouped: dict[str, list] = {}
@@ -96,8 +96,8 @@ class ClassListView(APIView):
                             "id": str(r.id),
                             "class_id": std,
                             "name": _section_label(r),
-                            "default_batch_id": r.stream or NO_STREAM,
-                            "default_batch_name": r.stream or None,
+                            "default_batch_id": str(r.default_batch_id) if r.default_batch_id else NO_STREAM,
+                            "default_batch_name": r.default_batch.name if r.default_batch else None,
                             "room_id": str(r.room_id) if r.room_id else None,
                             "room_number": r.room.name if r.room else None,
                             "room_floor": r.room.floor if r.room else None,
@@ -115,14 +115,14 @@ class ClassBatchOptionsView(APIView):
 
     def get(self, request):
         sections = list(SchoolClass.objects.order_by("standard", "code"))
-        streams = sorted({sc.stream for sc in sections if sc.stream})
         standards = sorted({_standard_of(sc) for sc in sections}, key=_standard_order)
         return Response(
             {
                 "classes": [{"id": std, "name": STANDARD_NAMES.get(std, std)} for std in standards],
                 "sections": [{"id": str(sc.id), "class_ref_id": _standard_of(sc), "name": _section_label(sc)} for sc in sections],
-                # A section with no stream studies the "Standard" batch, so a batch can always be chosen.
-                "batches": [{"id": s, "name": s, "code": s} for s in streams] + [{"id": NO_STREAM, "name": "Standard", "code": "STD"}],
+                # A student with no batch studies the "Standard" batch, so a batch can always be chosen.
+                "batches": [{"id": str(b.id), "name": b.name, "code": b.code} for b in Batch.objects.all()]
+                + [{"id": NO_STREAM, "name": "Standard", "code": "STD"}],
             }
         )
 
@@ -270,12 +270,20 @@ class SectionCreateView(APIView):
         return Response({"success": True, "id": str(section.id), "message": "Section added successfully."}, status=status.HTTP_201_CREATED)
 
 
+def in_batch(batch_id):
+    """Students whose effective batch is ``batch_id`` (their own, else their section's default). None means no batch."""
+    if batch_id is None:
+        return Q(batch__isnull=True, school_class__default_batch__isnull=True)
+    return Q(batch_id=batch_id) | Q(batch__isnull=True, school_class__default_batch_id=batch_id)
+
+
 def _register_number(sp: StudentProfile) -> str:
     return sp.register_number or str(sp.roll_number)
 
 
 def _summary(sp: StudentProfile) -> dict:
     sc, u = sp.school_class, sp.user
+    batch = sp.batch or sc.default_batch
     return {
         "id": str(sp.id),
         "register_number": _register_number(sp),
@@ -287,10 +295,10 @@ def _summary(sp: StudentProfile) -> dict:
         "is_active": 1 if u.is_active else 0,
         "class_id": _standard_of(sc),
         "section_id": str(sc.id),
-        "batch_id": sc.stream or NO_STREAM,
+        "batch_id": str(batch.id) if batch else NO_STREAM,
         "class_name": STANDARD_NAMES.get(_standard_of(sc), _standard_of(sc)),
         "section_name": _section_label(sc),
-        "batch_name": sc.stream or "Standard",
+        "batch_name": batch.name if batch else "Standard",
     }
 
 
@@ -356,6 +364,7 @@ def create_student(data) -> Response:
             sslc_result=(data.get("sslc_result") or "").strip(),
             residence_status="RESIDENT" if data.get("residence_status") == "RESIDENT" else "NON_RESIDENT",
             admission_type=data.get("admission_type") or "1ST_PU",
+            batch=Batch.objects.filter(pk=data["batch_id"]).first() if str(data.get("batch_id") or "").isdigit() else None,
         )
     return Response(
         {
@@ -374,7 +383,7 @@ class StudentListCreateView(APIView):
         return [CanAdd() if self.request.method == "POST" else CanRead()]
 
     def get(self, request):
-        qs = StudentProfile.objects.select_related("user", "school_class")
+        qs = StudentProfile.objects.select_related("user", "school_class__default_batch", "batch")
         qs = _scoped(request, qs)
         section_id = request.query_params.get("section_id")
         if section_id:
@@ -384,7 +393,7 @@ class StudentListCreateView(APIView):
             qs = qs.filter(school_class__standard="" if class_id == "Other" else class_id)
         batch_id = request.query_params.get("batch_id")
         if batch_id:
-            qs = qs.filter(school_class__stream="" if batch_id == NO_STREAM else batch_id)
+            qs = qs.filter(in_batch(None if batch_id == NO_STREAM else batch_id)) if (batch_id == NO_STREAM or str(batch_id).isdigit()) else qs.none()
         for param, field in (("residence_status", "residence_status"), ("admission_type", "admission_type")):
             if request.query_params.get(param):
                 qs = qs.filter(**{field: request.query_params[param]})
