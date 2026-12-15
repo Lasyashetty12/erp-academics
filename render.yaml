@@ -4,7 +4,7 @@
 # Secrets marked `sync: false` are entered in the Render dashboard and never committed.
 
 envVarGroups:
-  - name: sirmv-shared
+  - name: manchester-shared
     envVars:
       - key: DJANGO_SETTINGS_MODULE
         value: config.settings.prod
@@ -14,9 +14,9 @@ envVarGroups:
         generateValue: true
       - key: DJANGO_DEBUG
         value: "0"
-      - key: DJANGO_ALLOWED_HOSTS # e.g. sirmv-api.onrender.com
+      - key: DJANGO_ALLOWED_HOSTS # e.g. manchester-api.onrender.com
         sync: false
-      - key: CORS_ALLOWED_ORIGINS # the Vercel site, e.g. https://sirmv.vercel.app
+      - key: CORS_ALLOWED_ORIGINS # the Vercel site, e.g. https://manchester.vercel.app
         sync: false
       - key: COOKIE_SAMESITE # None while the site is on vercel.app and the API on onrender.com
         value: None
@@ -37,7 +37,7 @@ envVarGroups:
 
 services:
   - type: web
-    name: sirmv-api
+    name: manchester-api
     region: singapore # same region as the Supabase project
     runtime: python
     rootDir: backend
@@ -46,4 +46,4 @@ services:
     startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 8 --timeout 30 --max-requests 1000 --max-requests-jitter 100
     healthCheckPath: /api/health
     envVars:
-      - fromGroup: sirmv-shared
+      - fromGroup: manchester-shared
