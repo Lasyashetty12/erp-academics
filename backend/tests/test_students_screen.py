@@ -142,3 +142,50 @@ def test_student_photo(admin, sections, settings, tmp_path):
     assert admin.get(f"/api/students/{sid}").json()["profile"]["photo_url"] == ok.json()["photoUrl"]
     bad = admin.post(f"/api/students/{sid}/photo", {"photo": SimpleUploadedFile("p.png", b"nope nope nope nope", content_type="image/png")}, format="multipart")
     assert bad.status_code == 400
+
+
+# ---- Classes screen ----------------------------------------------------------------------------
+
+def test_add_class_then_sections_with_a_room(admin, sections):
+    from apps.academics.models import Room
+    room = Room.objects.create(name="R-101", capacity=40, floor=1)
+    assert [r["room_number"] for r in admin.get("/api/classes/rooms").json()["rooms"]] == ["R-101"]
+    assert admin.get("/api/classes/rooms").json()["rooms"][0]["floor"] == 1
+    assert admin.post("/api/classes", {"name": ""}, format="json").status_code == 400
+    assert admin.post("/api/classes", {"name": "11th Standard"}, format="json").status_code == 409
+    made = admin.post("/api/classes", {"name": "Long Term"}, format="json")
+    assert made.status_code == 201 and made.json()["id"] == "LT"
+    classes = {c["id"]: c for c in admin.get("/api/classes").json()["classes"]}
+    assert [s["name"] for s in classes["LT"]["sections"]] == ["A"]
+    sec = admin.post("/api/classes/11/sections", {"name": "B", "room_id": str(room.id)}, format="json")
+    assert sec.status_code == 201
+    eleven = {c["id"]: c for c in admin.get("/api/classes").json()["classes"]}["11"]
+    b = next(s for s in eleven["sections"] if s["name"] == "B")
+    assert b["room_number"] == "R-101" and b["room_floor"] == 1 and b["room_id"] == str(room.id)
+    assert admin.post("/api/classes/11/sections", {"name": "B"}, format="json").status_code == 409
+    assert admin.post("/api/classes/99/sections", {"name": "A"}, format="json").status_code == 404
+    assert admin.post("/api/classes/11/sections", {"name": "C", "room_id": "9999"}, format="json").status_code == 400
+
+
+def test_only_admin_and_principal_change_classes(admin, sections, teacher):
+    t = login("teacher1")
+    assert t.post("/api/classes", {"name": "12"}, format="json").status_code == 403
+    assert t.post("/api/classes/11/sections", {"name": "Z"}, format="json").status_code == 403
+
+
+def test_all_classes_timetable_and_teacher_timetable(admin, sections, teacher):
+    from apps.academics.models import Room
+    from apps.timetable.models import PeriodSlot, TimetableEntry
+    a, _ = sections
+    subj = Subject.objects.create(school_class=a, name="Physics", code="PHY", teacher=teacher)
+    room = Room.objects.create(name="R-9")
+    PeriodSlot.objects.create(number=1, start_time="08:00", end_time="08:45")
+    TimetableEntry.objects.create(school_class=a, subject=subj, teacher=teacher, room=room, day_of_week="Monday", period_number=1)
+    groups = admin.get("/api/timetable-generator/all-classes").json()["groups"]
+    assert len(groups) == 1 and groups[0]["section_id"] == str(a.id)
+    e = groups[0]["entries"][0]
+    assert (e["day_of_week"], e["period_number"], e["start_time"], e["subject_name"], e["room_number"], e["teacher_name"]) == (
+        "Monday", 1, "08:00", "Physics", "R-9", "Asha Rao")
+    mine = login("teacher1").get("/api/teachers/me/timetable").json()["timetable"]
+    assert mine[0]["section_id"] == str(a.id) and mine[0]["subject_name"] == "Physics"
+    assert login("teacher1").get("/api/timetable-generator/all-classes").status_code == 403

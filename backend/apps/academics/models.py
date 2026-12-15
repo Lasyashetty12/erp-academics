@@ -13,6 +13,8 @@ class SchoolClass(TimeStampedModel):
     standard = models.CharField(max_length=8, blank=True, default="", db_index=True)  # "11", "12", "LT"
     stream = models.CharField(max_length=16, blank=True, default="")  # "PCMB", "PCMC"
     section = models.CharField(max_length=16, blank=True, default="")  # "FTB", "A"
+    # The section's own classroom. The timetable still places each period in a room of its own.
+    room = models.ForeignKey("Room", on_delete=models.SET_NULL, null=True, blank=True, related_name="home_sections")
 
     class Meta:
         ordering = ["code"]
@@ -24,6 +26,7 @@ class SchoolClass(TimeStampedModel):
 class Room(TimeStampedModel):
     name = models.CharField(max_length=64, unique=True)
     capacity = models.PositiveIntegerField(default=30)
+    floor = models.PositiveSmallIntegerField(default=0)  # 0 is the ground floor
 
     class Meta:
         ordering = ["name"]

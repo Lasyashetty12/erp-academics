@@ -1,297 +1,493 @@
-import { gotoDetail, usePS } from './persist';
-import React, { useMemo, useState } from 'react';
-import { Settings2 } from 'lucide-react';
-import { AddButton, AddClassModal, AddStudentModal } from './AddForms';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { RefreshCw, Settings2, X } from 'lucide-react';
+import { useLatestRequest } from './latest';
+import { apiFetch } from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { showToast } from '../utils/toast';
+import { usePS } from './persist';
 import {
-  SLOTS, WEEKDAYS, allSections, findStudent, fmtDate, getStandards, getStudents, getTimetables, leaderboard, pct, sectionAttendance, sectionById, sectionResults,
-  sectionTestSummary, useStoreVersion, staffById, standardTotals, SectionDef, StandardDef, StreamDef,
-} from './sampleData';
-import { Avatar, Bar, BarChart, Card, Chip, GREEN, GroupIcon, MAROON, Pill, PageHead, PickCard, StandardIcon, StatCard, SubjectIcon, TabBar, AMBER, RED } from './ui';
-import { StudentGrid, StudentProfile } from './StudentViews';
+  Avatar, Card, Chip, Empty, GroupIcon, PageHead, PickCard, Pill, StandardIcon, StatCard, TabBar,
+} from './uiPeople';
 
-type Nav = { v: 'home' } | { v: 'std'; std: string } | { v: 'class'; std: string; stream: string } | { v: 'sec'; sec: string; tab?: string } | { v: 'stu'; id: string };
+interface ApiSection {
+  id: string;
+  class_id: string;
+  name: string;
+  default_batch_id: string | null;
+  default_batch_name: string | null;
+  room_id: string | null;
+  room_number: string | null;
+  room_floor: number | null;
+  studentCount: number;
+}
+
+interface ApiClass {
+  id: string;
+  name: string;
+  sections: ApiSection[];
+  studentCount: number;
+}
+
+interface ApiRoom {
+  id: string;
+  room_number: string;
+  floor: number;
+}
+
+interface ApiStudent {
+  id: string;
+  register_number: string;
+  name: string;
+  photo_url: string | null;
+  is_active: number;
+  batch_name: string;
+  residence_status: string;
+}
+
+interface ApiTimetableEntry {
+  id: string;
+  day_of_week: string;
+  period_number: number;
+  start_time: string;
+  end_time: string;
+  subject_name: string;
+  room_number: string;
+  teacher_name?: string;
+}
+
+type Nav =
+  | { v: 'home' }
+  | { v: 'cls'; clsId: string }
+  | { v: 'sec'; secId: string; tab?: string };
+
+const stdIconId = (name: string) => (/2|ii/i.test(name) ? '12' : /long|lt/i.test(name) ? 'LT' : '11');
 
 export const ClassesAcademic: React.FC<{ onExit: () => void; onManage?: () => void }> = ({ onExit, onManage }) => {
+  const { user, currentBranch } = useAuth();
+  const branchId = currentBranch?.id || '';
   const [nav, setNav] = usePS<Nav>('classes', 'nav', { v: 'home' });
-  useStoreVersion();
-  const [addCls, setAddCls] = useState<string | null>(null);
-  const standards = getStandards();
+
+  const [classes, setClasses] = useState<ApiClass[]>([]);
+  const [rooms, setRooms] = useState<ApiRoom[]>([]);
+  const [teacherSectionIds, setTeacherSectionIds] = useState<Set<string> | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [addModal, setAddModal] = useState<{ mode: 'class' | 'section'; classId?: string } | null>(null);
+
+  const isTeacher = user?.role === 'TEACHER';
+  const isAdminOrPrincipal = ['ADMIN', 'PRINCIPAL'].includes(user?.role || '');
+
+  const loadDataLatest = useLatestRequest();
+  const loadData = useCallback(async () => {
+    const isCurrent = loadDataLatest();
+    setLoading(true);
+    setError(null);
+    try {
+      const [clsRes, roomRes] = await Promise.all([
+        apiFetch<{ classes: ApiClass[] }>(`/classes?branch_id=${branchId}`),
+        apiFetch<{ rooms: ApiRoom[] }>(`/classes/rooms?branch_id=${branchId}`).catch(() => ({ rooms: [] })),
+      ]);
+      if (!isCurrent()) return;
+      setClasses(clsRes.classes || []);
+      setRooms(roomRes.rooms || []);
+
+      if (isTeacher) {
+        const [meProf, meTt] = await Promise.all([
+          apiFetch<{ assignments?: { section_id: string }[] }>('/teachers/me/profile').catch(() => ({ assignments: [] })),
+          apiFetch<{ timetable?: { section_id: string }[] }>('/teachers/me/timetable').catch(() => ({ timetable: [] })),
+        ]);
+        if (!isCurrent()) return;
+        const ids = new Set<string>();
+        (meProf.assignments || []).forEach((a) => { if (a.section_id) ids.add(a.section_id); });
+        (meTt.timetable || []).forEach((t) => { if (t.section_id) ids.add(t.section_id); });
+        setTeacherSectionIds(ids);
+      } else {
+        setTeacherSectionIds(null);
+      }
+    } catch (e: any) {
+      if (isCurrent()) setError(e?.message || 'Failed to load classes.');
+    } finally {
+      if (isCurrent()) setLoading(false);
+    }
+  }, [branchId, isTeacher, loadDataLatest]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const visibleClasses = useMemo(() => {
+    if (!teacherSectionIds) return classes;
+    return classes
+      .map((c) => {
+        const secs = c.sections.filter((s) => teacherSectionIds.has(s.id));
+        return { ...c, sections: secs, studentCount: secs.reduce((a, s) => a + s.studentCount, 0) };
+      })
+      .filter((c) => c.sections.length > 0);
+  }, [classes, teacherSectionIds]);
+
+  const allSections = useMemo(
+    () => visibleClasses.flatMap((c) => c.sections.map((s) => ({ ...s, class_name: c.name }))),
+    [visibleClasses]
+  );
+
   const manage = onManage ? (
-    <button onClick={onManage} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#ded9cf] bg-white text-xs font-semibold text-slate-700 hover:text-[#a3161b]"><Settings2 className="w-3.5 h-3.5" /> Manage classes</button>
+    <button onClick={onManage} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#ded9cf] bg-white text-xs font-semibold text-slate-700 hover:text-[#a3161b]">
+      <Settings2 className="w-3.5 h-3.5" /> Manage classes
+    </button>
   ) : null;
+
+  if (loading) {
+    return (
+      <div className="space-y-6 max-w-7xl mx-auto">
+        <PageHead title="Classes" sub="Loading classes…" onBack={onExit} />
+        <Card><p className="text-sm text-slate-500 py-8 text-center">Loading classes and sections…</p></Card>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="space-y-6 max-w-7xl mx-auto">
+        <PageHead title="Classes" sub="Could not load classes" onBack={onExit} />
+        <Card>
+          <div className="py-8 text-center space-y-3">
+            <p className="text-sm text-red-700 font-semibold">{error}</p>
+            <button onClick={loadData} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#a3161b] text-white text-xs font-bold hover:bg-[#8f1218]">
+              <RefreshCw className="w-3.5 h-3.5" /> Try again
+            </button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  const modal = addModal && (
+    <AddClassOrSectionModal
+      branchId={branchId}
+      mode={addModal.mode}
+      classes={classes}
+      rooms={rooms}
+      defaultClassId={addModal.classId}
+      onClose={() => setAddModal(null)}
+      onAdded={() => { setAddModal(null); loadData(); }}
+    />
+  );
 
   if (nav.v === 'home') {
     return (
       <div className="space-y-6 max-w-7xl mx-auto">
-        {addCls !== null && <AddClassModal std={addCls || undefined} onClose={() => setAddCls(null)} />}
-        <PageHead title="Classes" sub={`Manchester PU College · ${allSections().length} sections`} onBack={onExit} right={<span className="inline-flex gap-2">{manage}<AddButton label="Add class" onClick={() => setAddCls('')} /></span>} />
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {standards.map((s) => {
-            const t = standardTotals(s);
-            return <PickCard key={s.id} icon={<StandardIcon id={s.id} />} title={s.full} lines={[`${s.streams.length} Classes · ${t.classes} Sections`, `${t.students} Students`]} onClick={() => setNav({ v: 'std', std: s.id })} />;
-          })}
-        </div>
-      </div>
-    );
-  }
-
-  if (nav.v === 'std') {
-    const std = standards.find((s) => s.id === nav.std)!;
-    return (
-      <div className="space-y-6 max-w-7xl mx-auto">
-        {addCls !== null && <AddClassModal std={addCls || std.id} onClose={() => setAddCls(null)} />}
-        <PageHead title={std.full} sub="Choose a class" onBack={() => setNav({ v: 'home' })} crumbs={[{ label: 'Classes', onClick: () => setNav({ v: 'home' }) }, { label: std.label }]} right={<AddButton label="Add class" onClick={() => setAddCls(std.id)} />} />
-        {std.streams.length === 0 && <Card><p className="text-sm text-slate-600">No classes in {std.label} yet. Use <b>Add class</b> to create the first one.</p></Card>}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {std.streams.map((st) => {
-            const secs = st.batches.flatMap((b) => b.sections);
-            return <PickCard key={st.stream} icon={<GroupIcon kind="class" />} title={`${std.label} - ${st.stream}`} lines={[st.label, `${st.batches.length} ${st.batches.length === 1 ? "batch" : "batches"} · ${secs.length} ${secs.length === 1 ? "section" : "sections"}`, `${secs.reduce((a, s) => a + s.count, 0)} students`]} onClick={() => setNav({ v: 'class', std: std.id, stream: st.stream })} />;
-          })}
-        </div>
-      </div>
-    );
-  }
-
-  if (nav.v === 'class') {
-    const std = standards.find((s) => s.id === nav.std) as StandardDef; const st = std.streams.find((x) => x.stream === nav.stream) as StreamDef;
-    return (
-      <div className="space-y-6 max-w-7xl mx-auto">
-        <PageHead title={`${std.label} - ${st.stream}`} sub={st.label} onBack={() => setNav({ v: 'std', std: std.id })}
-          crumbs={[{ label: 'Classes', onClick: () => setNav({ v: 'home' }) }, { label: std.label, onClick: () => setNav({ v: 'std', std: std.id }) }, { label: st.stream }]} />
-        <div className="space-y-5">
-          {st.batches.map((b) => (
-            <Card key={b.name}>
-              <div className="flex items-center gap-3 mb-4">
-                <GroupIcon kind="batch" className="w-12 h-12" />
-                <div><p className="text-sm font-bold font-heading text-slate-900">{b.name}</p><p className="text-[11px] text-slate-500">Batch · {b.sections.length} {b.sections.length === 1 ? "section" : "sections"} · {b.sections.reduce((a, s) => a + s.count, 0)} students</p></div>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 pl-3 sm:pl-6 border-l-2 border-[#ecd9bd]">
-                {b.sections.map((s) => {
-                  const ct = staffById(s.classTeacherId)!;
-                  return (
-                    <button key={s.id} onClick={() => setNav({ v: 'sec', sec: s.id })} className="mt-tile mt-tile-card text-left rounded-2xl bg-white border border-[#f0e8de] p-3">
-                      <GroupIcon kind="section" className="w-12 h-12" />
-                      <p className="mt-2 text-sm font-bold text-slate-900">Section {s.code}</p>
-                      <p className="text-[11px] text-slate-500">{s.count} students</p>
-                      <div className="flex items-center gap-2 mt-2.5 pt-2.5 border-t border-[#f3ede6]"><Avatar name={ct.name} pid={ct.id} size={30} /><span className="min-w-0"><b className="block text-[11px] text-slate-800 truncate">{ct.name}</b><span className="block text-[10px] text-slate-500">Class teacher</span></span></div>
-                    </button>
-                  );
-                })}
-              </div>
-            </Card>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (nav.v === 'stu') {
-    const student = findStudent(nav.id)!; const sec = sectionById(student.sectionId)!;
-    return (
-      <div className="space-y-6 max-w-7xl mx-auto">
-        <PageHead title={student.name} sub={`${sec.title} · Roll ${student.roll}`} onBack={() => setNav({ v: 'sec', sec: sec.id, tab: 'Students' })}
-          crumbs={[{ label: 'Classes', onClick: () => setNav({ v: 'home' }) }, { label: sec.title, onClick: () => setNav({ v: 'sec', sec: sec.id, tab: 'Students' }) }, { label: student.name }]} />
-        <StudentProfile student={student} />
-      </div>
-    );
-  }
-
-  const sec = sectionById(nav.sec)!;
-  return (
-    <SectionPage sec={sec} tab={nav.tab || 'Students'} setTab={(t) => setNav({ v: 'sec', sec: sec.id, tab: t })}
-      onBack={() => setNav({ v: 'class', std: sec.std, stream: sec.stream })} onHome={() => setNav({ v: 'home' })} onStudent={(id) => setNav({ v: 'stu', id })}
-      onStd={() => setNav({ v: 'std', std: sec.std })} />
-  );
-};
-
-// ---------- section page ----------
-const TABS = ['Students', 'Timetable', 'Staffs', 'Attendance', 'Analytics', 'Leaderboard'];
-const SectionPage: React.FC<{ sec: SectionDef; tab: string; setTab: (t: string) => void; onBack: () => void; onHome: () => void; onStd: () => void; onStudent: (id: string) => void }> = ({ sec, tab, setTab, onBack, onHome, onStd, onStudent }) => {
-  useStoreVersion();
-  const [addStu, setAddStu] = useState(false);
-  const ct = staffById(sec.classTeacherId);
-  return (
-    <div className="space-y-5 max-w-7xl mx-auto">
-      <PageHead title={sec.title} sub={`${sec.batch} · ${sec.count} students`} onBack={onBack}
-        crumbs={[{ label: 'Classes', onClick: onHome }, { label: sec.std === 'LT' ? 'LT' : sec.std + 'th', onClick: onStd }, { label: `${sec.stream} · ${sec.batch}`, onClick: onBack }, { label: `Section ${sec.code}` }]}
-        right={<span className="inline-flex items-center gap-2 pl-1 pr-3 py-1 rounded-full border border-[#ecd9bd] bg-[#fffaf2]"><Avatar name={ct.name} size={28} /><span className="text-xs"><span className="text-slate-500">Class teacher </span><b className="text-slate-900">{ct.name}</b></span></span>} />
-      {addStu && <AddStudentModal sectionId={sec.id} onClose={() => setAddStu(false)} />}
-      <TabBar items={TABS} value={tab} onChange={setTab} />
-      {tab === 'Students' && <div className="flex justify-end"><AddButton label="Add student" onClick={() => setAddStu(true)} /></div>}
-      {tab === 'Students' && <StudentGrid sectionId={sec.id} onOpen={onStudent} />}
-      {tab === 'Timetable' && <Timetable sec={sec} />}
-      {tab === 'Staffs' && <Staffs sec={sec} />}
-      {tab === 'Attendance' && <Attendance sec={sec} />}
-      {tab === 'Analytics' && <Analytics sec={sec} />}
-      {tab === 'Leaderboard' && <Board sec={sec} onStudent={onStudent} />}
-    </div>
-  );
-};
-
-const Timetable: React.FC<{ sec: SectionDef }> = ({ sec }) => {
-  const today = new Date().getDay(); // 0 = Sun
-  const [day, setDay] = useState(today >= 1 && today <= 6 ? today - 1 : 0);
-  const grid = getTimetables().get(sec.id)!;
-  const row = grid[day];
-  let p = -1;
-  const load = useMemo(() => {
-    const m = new Map<string, { n: number; subject: string }>();
-    grid.forEach((r) => r.forEach((c) => { const v = m.get(c.staffId) || { n: 0, subject: c.subject }; v.n++; m.set(c.staffId, v); }));
-    return Array.from(m.entries());
-  }, [grid]);
-  return (
-    <div className="grid lg:grid-cols-[1fr_320px] gap-5">
-      <Card title="Class hours" right={<div className="flex gap-1.5 flex-wrap justify-end">{WEEKDAYS.map((d, i) => <Chip key={d} active={day === i} onClick={() => setDay(i)}>{d}</Chip>)}</div>}>
-        <ul className="divide-y divide-[#f3ede6]">
-          {SLOTS.map((s) => {
-            if (s.kind === 'break') return <li key={s.key} className="py-2.5 flex items-center gap-3 text-xs text-slate-500"><span className="w-[148px] shrink-0 font-medium">{s.start} – {s.end}</span><span className="flex-1 text-center rounded-lg bg-[#fbf3e4] py-1.5 font-semibold text-[#8a5a14]">{s.label}</span></li>;
-            p++; const c = row[p]; const t = staffById(c.staffId)!;
-            return (
-              <li key={s.key} className="py-2.5 flex items-center gap-3">
-                <span className="w-[148px] shrink-0 text-xs"><b className="block text-slate-900">{s.start} – {s.end}</b><span className="text-slate-500">{s.label}</span></span>
-                <SubjectIcon subject={c.subject} className="w-9 h-9 shrink-0" />
-                <span className="min-w-0 flex-1"><b className="block text-sm text-slate-900 truncate">{c.subject}</b><span className="text-xs text-slate-500 truncate block">{t.name}</span></span>
-                <Pill tone="grey">{c.room}</Pill>
-              </li>
-            );
-          })}
-        </ul>
-      </Card>
-      <Card title="Faculty hours per week">
-        <ul className="space-y-3">
-          {load.map(([id, v]) => { const t = staffById(id)!; return (
-            <li key={id} className="flex items-center gap-3"><Avatar name={t.name} size={34} /><div className="min-w-0 flex-1"><p className="text-xs font-semibold text-slate-900 truncate">{t.name}</p><p className="text-[11px] text-slate-500">{v.subject}</p></div><Pill tone="gold">{v.n} hrs</Pill></li>
-          ); })}
-        </ul>
-        <p className="text-[11px] text-slate-500 mt-3">Weekly count of periods this faculty takes in {sec.title}.</p>
-      </Card>
-    </div>
-  );
-};
-
-const Staffs: React.FC<{ sec: SectionDef }> = ({ sec }) => {
-  const grid = getTimetables().get(sec.id)!;
-  // only the staff who teach this class in the timetable, plus its class teacher (listed first)
-  const rows = useMemo(() => {
-    const m = new Map<string, { subjects: Set<string>; periods: number }>();
-    grid.forEach((r) => r.forEach((c) => { const v = m.get(c.staffId) || { subjects: new Set<string>(), periods: 0 }; v.subjects.add(c.subject); v.periods++; m.set(c.staffId, v); }));
-    const list = Array.from(m.entries()).map(([id, v]) => ({ staff: staffById(id)!, subjects: Array.from(v.subjects), periods: v.periods }));
-    if (!m.has(sec.classTeacherId)) { const ct = staffById(sec.classTeacherId)!; list.push({ staff: ct, subjects: [ct.subject], periods: 0 }); }
-    return list.sort((a, b) => (b.staff.id === sec.classTeacherId ? 1 : 0) - (a.staff.id === sec.classTeacherId ? 1 : 0) || a.subjects[0].localeCompare(b.subjects[0]));
-  }, [grid, sec.classTeacherId]);
-  return (
-    <Card title={`Staffs of ${sec.title}`}>
-      <p className="text-xs text-slate-500 mb-3">Faculty who teach this class in the timetable, with the class teacher. Tap a name to open their details.</p>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr className="text-left text-xs text-slate-500 border-b border-[#f0ebe4]"><th className="py-2 pr-4">Subject</th><th className="pr-4">Staff</th><th className="pr-4">Periods a week</th><th>Role</th></tr></thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.staff.id} onClick={() => gotoDetail('staff', r.staff.id)} className="border-b border-[#f7f2ec] cursor-pointer hover:bg-[#fffaf7]">
-                <td className="py-2.5 pr-4"><span className="inline-flex items-center gap-2">{r.subjects.map((s) => <SubjectIcon key={s} subject={s} className="w-7 h-7" />)}{r.subjects.join(', ')}</span></td>
-                <td className="pr-4"><span className="inline-flex items-center gap-2 font-medium text-slate-800 hover:text-[#a3161b]"><Avatar name={r.staff.name} pid={r.staff.id} size={28} />{r.staff.name}</span></td>
-                <td className="pr-4">{r.periods}</td>
-                <td>{r.staff.id === sec.classTeacherId ? <Pill tone="gold">Class Teacher</Pill> : <Pill tone="grey">Teacher</Pill>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </Card>
-  );
-};
-
-const Attendance: React.FC<{ sec: SectionDef }> = ({ sec }) => {
-  const rows = sectionAttendance(sec.id, 14);
-  const avg = Math.round(rows.reduce((a, r) => a + r.pct, 0) / rows.length);
-  return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-3">
-        <StatCard label="14-day average" value={avg} suffix="% present" tone="green" />
-        <StatCard label="Absent days (total)" value={rows.reduce((a, r) => a + r.absent, 0)} tone="gold" />
-        <StatCard label="On leave (total)" value={rows.reduce((a, r) => a + r.leave, 0)} tone="slate" />
-      </div>
-      <Card title="Attendance">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead><tr className="text-left text-xs text-slate-500 border-b border-[#f0ebe4]"><th className="py-2 pr-3">Sl No</th><th className="pr-3">Date</th><th className="pr-3">Day</th><th className="pr-3 w-44">Percentage</th><th className="pr-3">Present</th><th className="pr-3">Absent</th><th>Leave</th></tr></thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.sl} className="border-b border-[#f7f2ec]">
-                  <td className="py-2.5 pr-3 text-slate-500">{r.sl}</td><td className="pr-3 font-medium">{fmtDate(r.date)}</td><td className="pr-3">{r.day}</td>
-                  <td className="pr-3"><div className="flex items-center gap-2"><div className="flex-1"><Bar value={r.pct} color={r.pct >= 90 ? GREEN : r.pct >= 80 ? AMBER : RED} /></div><b className="text-xs w-9 text-right">{r.pct}%</b></div></td>
-                  <td className="pr-3 text-emerald-700 font-semibold">{r.present}</td><td className="pr-3 text-red-600 font-semibold">{r.absent}</td><td className="text-amber-600 font-semibold">{r.leave}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
-    </div>
-  );
-};
-
-const Analytics: React.FC<{ sec: SectionDef }> = ({ sec }) => {
-  const tests = sectionTestSummary(sec.id);
-  const res = sectionResults(sec.id);
-  const avg = tests.length ? Math.round(tests.reduce((a, t) => a + t.avg, 0) / tests.length) : 0;
-  const pass = tests.length ? Math.round(tests.reduce((a, t) => a + pct(t.pass, t.appeared), 0) / tests.length) : 0;
-  const subjectAvg = sec.subjects.map((sub) => {
-    let m = 0, x = 0; res.forEach((rows) => rows.forEach((t) => { const s = t.subjects.find((q) => q.subject === sub)!; m += s.marks; x += s.max; }));
-    return { sub, v: Math.max(0, pct(m, x)) };
-  });
-  return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard label="Tests conducted" value={tests.length} tone="slate" />
-        <StatCard label="Average score" value={avg} suffix="% of marks" />
-        <StatCard label="Students appeared" value={sec.count} tone="gold" />
-        <StatCard label="Overall pass rate" value={pass} suffix="% above 35%" tone="green" />
-      </div>
-      <div className="grid lg:grid-cols-2 gap-5">
-        <Card title="Class average by test"><BarChart max={100} showValues data={tests.map((t) => ({ label: t.name[0] + t.name.split(' ').pop(), title: `${t.name}: ${t.avg}%`, parts: [{ v: t.avg, color: t.avg >= 55 ? GREEN : t.avg >= 40 ? AMBER : RED }] }))} /></Card>
-        <Card title="Subject average">
-          <div className="space-y-4">
-            {subjectAvg.map((s) => (
-              <div key={s.sub}><div className="flex justify-between text-xs mb-1"><span className="inline-flex items-center gap-2 font-semibold text-slate-800"><SubjectIcon subject={s.sub} className="w-6 h-6" />{s.sub}</span><b>{s.v}%</b></div><Bar value={s.v} color={MAROON} h="h-2.5" /></div>
+        {modal}
+        <PageHead
+          title="Classes"
+          sub={`${currentBranch?.name || 'Campus'} · ${allSections.length} sections`}
+          onBack={onExit}
+          right={
+            <span className="inline-flex gap-2">
+              {manage}
+              {isAdminOrPrincipal && (
+                <button onClick={() => setAddModal({ mode: 'class' })} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#a3161b] text-white text-xs font-semibold hover:bg-[#8f1218] transition">
+                  + Add class
+                </button>
+              )}
+            </span>
+          }
+        />
+        {visibleClasses.length === 0 ? (
+          <Empty text={isTeacher ? 'No classes are assigned to you yet.' : 'No classes created for this branch yet.'} />
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {visibleClasses.map((c) => (
+              <PickCard
+                key={c.id}
+                icon={<StandardIcon id={stdIconId(c.name)} />}
+                title={c.name}
+                lines={[`${c.sections.length} ${c.sections.length === 1 ? 'Section' : 'Sections'}`, `${c.studentCount} Students`]}
+                onClick={() => setNav({ v: 'cls', clsId: c.id })}
+              />
             ))}
           </div>
-        </Card>
+        )}
       </div>
+    );
+  }
+
+  if (nav.v === 'cls') {
+    const cls = visibleClasses.find((c) => c.id === nav.clsId);
+    if (!cls) {
+      return (
+        <div className="space-y-6 max-w-7xl mx-auto">
+          <PageHead title="Classes" onBack={() => setNav({ v: 'home' })} />
+          <Empty text="Class not found." />
+        </div>
+      );
+    }
+    return (
+      <div className="space-y-6 max-w-7xl mx-auto">
+        {modal}
+        <PageHead
+          title={cls.name}
+          sub={`${cls.sections.length} sections · ${cls.studentCount} students`}
+          onBack={() => setNav({ v: 'home' })}
+          crumbs={[{ label: 'Classes', onClick: () => setNav({ v: 'home' }) }, { label: cls.name }]}
+          right={
+            isAdminOrPrincipal ? (
+              <button onClick={() => setAddModal({ mode: 'section', classId: cls.id })} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#a3161b] text-white text-xs font-semibold hover:bg-[#8f1218] transition">
+                + Add section
+              </button>
+            ) : undefined
+          }
+        />
+        {cls.sections.length === 0 ? (
+          <Empty text={`No sections in ${cls.name} yet.`} />
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            {cls.sections.map((s) => (
+              <button key={s.id} onClick={() => setNav({ v: 'sec', secId: s.id })} className="mt-tile mt-tile-card text-left rounded-2xl bg-white border border-[#f0e8de] p-4">
+                <GroupIcon kind="section" className="w-12 h-12" />
+                <p className="mt-2 text-sm font-bold text-slate-900">Section {s.name}</p>
+                <p className="text-[11px] text-slate-500">{s.studentCount} students</p>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  {s.default_batch_name || 'No default batch'}
+                  {s.room_number ? ` · Room ${s.room_number}` : ''}
+                </p>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const sec = allSections.find((s) => s.id === nav.secId);
+  if (!sec) {
+    return (
+      <div className="space-y-6 max-w-7xl mx-auto">
+        <PageHead title="Section" onBack={() => setNav({ v: 'home' })} />
+        <Empty text="Section not found." />
+      </div>
+    );
+  }
+
+  return (
+    <SectionDetailPage
+      branchId={branchId}
+      sec={sec}
+      isAdminOrPrincipal={isAdminOrPrincipal}
+      tab={nav.tab || 'Students'}
+      setTab={(t) => setNav({ v: 'sec', secId: sec.id, tab: t })}
+      onBack={() => setNav({ v: 'cls', clsId: sec.class_id })}
+      onHome={() => setNav({ v: 'home' })}
+    />
+  );
+};
+
+const SectionDetailPage: React.FC<{
+  branchId: string;
+  sec: ApiSection & { class_name: string };
+  isAdminOrPrincipal: boolean;
+  tab: string;
+  setTab: (t: string) => void;
+  onBack: () => void;
+  onHome: () => void;
+}> = ({ branchId, sec, isAdminOrPrincipal, tab, setTab, onBack, onHome }) => {
+  const [students, setStudents] = useState<ApiStudent[]>([]);
+  const [ttEntries, setTtEntries] = useState<ApiTimetableEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    const loadStu = apiFetch<{ students: ApiStudent[] }>(`/students?branch_id=${branchId}&section_id=${sec.id}`)
+      .then((r) => (active ? setStudents(r.students || []) : undefined))
+      .catch(() => (active ? setStudents([]) : undefined));
+
+    const loadTt = isAdminOrPrincipal
+      ? apiFetch<{ groups: { section_id: string; entries: ApiTimetableEntry[] }[] }>(`/timetable-generator/all-classes?branch_id=${branchId}`)
+          .then((r) => {
+            if (!active) return;
+            const grp = (r.groups || []).find((g) => g.section_id === sec.id);
+            setTtEntries(grp?.entries || []);
+          })
+          .catch(() => (active ? setTtEntries([]) : undefined))
+      : apiFetch<{ timetable: (ApiTimetableEntry & { section_id: string })[] }>('/teachers/me/timetable')
+          .then((r) => {
+            if (!active) return;
+            setTtEntries((r.timetable || []).filter((e) => e.section_id === sec.id));
+          })
+          .catch(() => (active ? setTtEntries([]) : undefined));
+
+    Promise.all([loadStu, loadTt]).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [branchId, sec.id, isAdminOrPrincipal]);
+
+  const filtered = students.filter((s) => !q || s.name.toLowerCase().includes(q.toLowerCase()) || s.register_number.toLowerCase().includes(q.toLowerCase()));
+  const days = useMemo(() => [...new Set(ttEntries.map((e) => e.day_of_week))], [ttEntries]);
+  const [day, setDay] = useState<string>('');
+  const activeDay = day && days.includes(day) ? day : (days[0] || '');
+
+  return (
+    <div className="space-y-5 max-w-7xl mx-auto">
+      <PageHead
+        title={`${sec.class_name} - ${sec.name}`}
+        sub={`${sec.default_batch_name || 'Standard'} · ${students.length} students${sec.room_number ? ` · Room ${sec.room_number}` : ''}`}
+        onBack={onBack}
+        crumbs={[
+          { label: 'Classes', onClick: onHome },
+          { label: sec.class_name, onClick: onBack },
+          { label: `Section ${sec.name}` },
+        ]}
+      />
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <StatCard label="Students" value={students.length} tone="slate" />
+        <StatCard label="Active" value={students.filter((s) => s.is_active === 1).length} tone="green" />
+        <StatCard label="Timetable periods" value={ttEntries.length} tone="gold" />
+      </div>
+      <TabBar items={['Students', 'Timetable']} value={tab} onChange={setTab} />
+      {loading ? (
+        <Card><p className="text-sm text-slate-500 py-8 text-center">Loading section data…</p></Card>
+      ) : tab === 'Students' ? (
+        <div className="space-y-4">
+          <div className="flex justify-end">
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search student or roll number" className="w-full sm:w-64 px-3.5 py-2 text-sm rounded-xl border border-[#ded9cf] bg-white outline-none focus:border-[#a3161b]" />
+          </div>
+          {filtered.length === 0 ? (
+            <Empty text="No students in this section." />
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {filtered.map((s, idx) => (
+                <div key={s.id} className="rounded-2xl border border-[#ece4da] bg-white p-3 flex items-center gap-3">
+                  <span className="w-7 text-xs font-semibold text-slate-500 text-right shrink-0">{idx + 1}.</span>
+                  <Avatar name={s.name} src={s.photo_url || undefined} pid={s.id} size={46} square />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-slate-900 truncate">{s.name}</p>
+                    <p className="text-xs text-slate-500">Roll: {s.register_number} · {s.batch_name}</p>
+                  </div>
+                  <Pill tone={s.is_active === 1 ? 'green' : 'grey'}>{s.is_active === 1 ? 'Active' : 'Inactive'}</Pill>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <Card
+          title="Class timetable"
+          right={
+            days.length > 0 ? (
+              <div className="flex gap-1.5 flex-wrap">
+                {days.map((d) => <Chip key={d} active={activeDay === d} onClick={() => setDay(d)}>{d}</Chip>)}
+              </div>
+            ) : undefined
+          }
+        >
+          {ttEntries.length === 0 ? (
+            <Empty text="No timetable entries published for this section yet." />
+          ) : (
+            <ul className="divide-y divide-[#f3ede6]">
+              {ttEntries
+                .filter((e) => e.day_of_week === activeDay)
+                .map((e) => (
+                  <li key={e.id} className="py-2.5 flex items-center gap-3">
+                    <span className="w-36 shrink-0 text-xs">
+                      <b className="block text-slate-900">{e.start_time} – {e.end_time}</b>
+                      <span className="text-slate-500">Period {e.period_number}</span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <b className="block text-sm text-slate-900 truncate">{e.subject_name}</b>
+                      {e.teacher_name && <span className="text-xs text-slate-500 truncate block">{e.teacher_name}</span>}
+                    </span>
+                    <Pill tone="grey">Room {e.room_number}</Pill>
+                  </li>
+                ))}
+            </ul>
+          )}
+        </Card>
+      )}
     </div>
   );
 };
 
-const Board: React.FC<{ sec: SectionDef; onStudent: (id: string) => void }> = ({ sec, onStudent }) => {
-  const rows = leaderboard(sec.id).filter((r) => getStudents(sec.id).find((s) => s.id === r.st.id)!.active);
-  const top = rows.slice(0, 3);
+const AddClassOrSectionModal: React.FC<{
+  branchId: string;
+  mode: 'class' | 'section';
+  classes: ApiClass[];
+  rooms: ApiRoom[];
+  defaultClassId?: string;
+  onClose: () => void;
+  onAdded: () => void;
+}> = ({ branchId, mode, classes, rooms, defaultClassId, onClose, onAdded }) => {
+  const [name, setName] = useState('');
+  const [classId, setClassId] = useState(defaultClassId || classes[0]?.id || '');
+  const [roomId, setRoomId] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const inp = 'w-full px-3 py-2 rounded-xl border border-[#ded9cf] bg-white text-sm text-slate-900 outline-none focus:border-[#a3161b]';
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return setErr(mode === 'class' ? 'Enter a class name.' : 'Enter a section name.');
+    setBusy(true);
+    setErr('');
+    try {
+      if (mode === 'class') {
+        await apiFetch('/classes', { method: 'POST', body: JSON.stringify({ name: name.trim(), branch_id: branchId || undefined }) });
+        showToast('Class created successfully.', 'success');
+      } else {
+        await apiFetch(`/classes/${classId}/sections`, {
+          method: 'POST',
+          body: JSON.stringify({ name: name.trim(), room_id: roomId || null }),
+        });
+        showToast('Section added successfully.', 'success');
+      }
+      onAdded();
+    } catch (e: any) {
+      setErr(e?.message || 'Failed to save.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-3 gap-3 items-end">
-        {[top[1], top[0], top[2]].map((r, i) => r && (
-          <button key={r.st.id} onClick={() => onStudent(r.st.id)} className="rounded-2xl bg-white border border-[#ece4da] p-3 text-center hover:border-[#d9a85a]" style={{ paddingTop: i === 1 ? 28 : 14 }}>
-            <div className="flex justify-center"><Avatar name={r.st.name} size={i === 1 ? 64 : 52} /></div>
-            <p className="mt-2 text-xs font-semibold text-slate-900 truncate">{r.st.name}</p>
-            <p className="text-[11px] text-slate-500">Rank {r.rank}</p>
-            <p className="text-lg font-semibold text-[#a3161b]">{r.avg}%</p>
-          </button>
-        ))}
-      </div>
-      <Card title="Leaderboard">
-        <ul className="divide-y divide-[#f3ede6]">
-          {rows.map((r) => (
-            <li key={r.st.id}>
-              <button onClick={() => onStudent(r.st.id)} className="w-full flex items-center gap-3 py-2.5 text-left hover:bg-[#fff8f4] rounded-xl px-2">
-                <span className="w-8 text-sm font-semibold text-slate-500">{r.rank}</span>
-                <Avatar name={r.st.name} pid={r.st.id} size={36} />
-                <span className="min-w-0 flex-1"><b className="block text-sm text-slate-900 truncate">{r.st.name}</b><span className="text-[11px] text-slate-500">Roll {r.st.roll}</span></span>
-                <span className="w-32 hidden sm:block"><Bar value={r.avg} color={r.avg >= 70 ? GREEN : r.avg >= 45 ? AMBER : RED} /></span>
-                <b className="w-12 text-right text-sm">{r.avg}%</b>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Card>
+    <div className="fixed inset-0 z-[70] bg-slate-900/50 flex items-center justify-center p-4" onClick={onClose}>
+      <form onClick={(e) => e.stopPropagation()} onSubmit={submit} className="bg-white rounded-3xl shadow-2xl w-full max-w-md flex flex-col">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[#f0ebe4]">
+          <h3 className="text-base font-bold font-heading text-slate-900">{mode === 'class' ? 'Add class' : 'Add section'}</h3>
+          <button type="button" onClick={onClose} aria-label="Close" className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"><X className="w-4 h-4" /></button>
+        </div>
+        <div className="p-5 space-y-3">
+          {mode === 'section' && (
+            <label className="block">
+              <span className="block text-xs font-semibold text-slate-600 mb-1">Class</span>
+              <select className={inp} value={classId} onChange={(e) => setClassId(e.target.value)} disabled={!!defaultClassId}>
+                {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
+          )}
+          <label className="block">
+            <span className="block text-xs font-semibold text-slate-600 mb-1">{mode === 'class' ? 'Class name *' : 'Section name *'}</span>
+            <input className={inp} value={name} onChange={(e) => setName(e.target.value)} autoFocus placeholder={mode === 'class' ? 'e.g. 1 PUC' : 'e.g. A'} />
+          </label>
+          {mode === 'section' && rooms.length > 0 && (
+            <label className="block">
+              <span className="block text-xs font-semibold text-slate-600 mb-1">Room (optional)</span>
+              <select className={inp} value={roomId} onChange={(e) => setRoomId(e.target.value)}>
+                <option value="">Not assigned</option>
+                {rooms.map((r) => <option key={r.id} value={r.id}>Room {r.room_number} (Floor {r.floor})</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+        <div className="px-5 py-4 border-t border-[#f0ebe4] flex items-center justify-between gap-3">
+          <p className="text-xs text-red-600 min-h-4">{err}</p>
+          <div className="flex gap-2">
+            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl border border-[#ded9cf] text-sm font-semibold text-slate-700">Cancel</button>
+            <button type="submit" disabled={busy} className="px-4 py-2 rounded-xl bg-[#a3161b] disabled:opacity-60 text-white text-sm font-semibold hover:bg-[#8f1218]">
+              {busy ? 'Saving…' : 'Save'}
+            </button>
+          </div>
+        </div>
+      </form>
     </div>
   );
 };

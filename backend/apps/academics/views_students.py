@@ -8,7 +8,10 @@ Teachers see only the sections they teach. Students and parents cannot read the 
 
 import secrets
 
-from django.db import transaction
+import re
+from datetime import date
+
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from rest_framework import status
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -20,12 +23,15 @@ from apps.common.permissions import roles
 from apps.exams.models import StudentMark
 from apps.timetable.models import TimetableEntry
 
-from .models import SchoolClass, StudentProfile, Subject, TeacherProfile
+from apps.timetable.models import PeriodSlot
+
+from .models import Room, SchoolClass, StudentProfile, Subject, TeacherProfile
 from .views_people import _error, _free_username, _split_name, save_posted_photo
 
 CanRead = roles(Role.ADMIN, Role.PRINCIPAL, Role.HOD, Role.TEACHER)
 CanAdd = roles(Role.ADMIN, Role.PRINCIPAL, Role.HOD)
 CanEdit = roles(Role.ADMIN, Role.PRINCIPAL, Role.HOD, Role.TEACHER)
+CanManageClasses = roles(Role.ADMIN, Role.PRINCIPAL)
 
 STANDARD_NAMES = {"11": "11th Standard", "12": "12th Standard", "LT": "Long Term (LT)"}
 COMPETITIVE_EXAM_TYPES = ("NEET Test", "JEE Test", "KCET Test")
@@ -59,10 +65,14 @@ def _scoped(request, qs):
 
 
 class ClassListView(APIView):
-    permission_classes = [CanRead]
+    def get_permissions(self):
+        return [CanManageClasses() if self.request.method == "POST" else CanRead()]
+
+    def post(self, request):
+        return ClassCreateView().post(request)
 
     def get(self, request):
-        sections = SchoolClass.objects.annotate(n=Count("students")).order_by("standard", "code")
+        sections = SchoolClass.objects.select_related("room").annotate(n=Count("students")).order_by("standard", "code")
         if request.user.role == Role.TEACHER:
             sections = sections.filter(id__in=teacher_section_ids(request.user))
         grouped: dict[str, list] = {}
@@ -83,7 +93,9 @@ class ClassListView(APIView):
                             "name": _section_label(r),
                             "default_batch_id": r.stream or None,
                             "default_batch_name": r.stream or None,
-                            "room_number": None,
+                            "room_id": str(r.room_id) if r.room_id else None,
+                            "room_number": r.room.name if r.room else None,
+                            "room_floor": r.room.floor if r.room else None,
                             "studentCount": r.n,
                         }
                         for r in rows
@@ -112,17 +124,136 @@ class TeacherMeProfileView(APIView):
         )
 
 
+def _timetable_entry(e, times) -> dict:
+    slot = times.get(e.period_number)
+    return {
+        "id": str(e.id),
+        "section_id": str(e.school_class_id),
+        "day_of_week": e.day_of_week,
+        "period_number": e.period_number,
+        "start_time": slot.start_time if slot else "",
+        "end_time": slot.end_time if slot else "",
+        "subject_name": e.subject.name,
+        "room_number": e.room.name,
+        "teacher_name": e.teacher.user.full_name,
+    }
+
+
+_DAY_ORDER = {"Monday": 0, "Tuesday": 1, "Wednesday": 2, "Thursday": 3, "Friday": 4, "Saturday": 5}
+
+
+def _ordered(entries):
+    return sorted(entries, key=lambda e: (_DAY_ORDER.get(e.day_of_week, 9), e.period_number))
+
+
 class TeacherMeTimetableView(APIView):
+    """The signed-in teacher's periods. Each carries its section_id, so a screen can pick one section."""
+
     permission_classes = [CanRead]
 
     def get(self, request):
         profile = TeacherProfile.objects.filter(user=request.user).first()
-        ids = (
-            set(TimetableEntry.objects.filter(teacher=profile).values_list("school_class_id", flat=True))
-            if profile
-            else set()
-        )
-        return Response({"timetable": [{"section_id": str(i)} for i in sorted(ids)]})
+        if not profile:
+            return Response({"timetable": []})
+        times = {s.number: s for s in PeriodSlot.objects.all()}
+        entries = TimetableEntry.objects.select_related("subject", "room", "teacher__user").filter(teacher=profile)
+        return Response({"timetable": [_timetable_entry(e, times) for e in _ordered(entries)]})
+
+
+class AllClassesTimetableView(APIView):
+    """Every section's live timetable, grouped by section."""
+
+    permission_classes = [roles(Role.ADMIN, Role.PRINCIPAL, Role.HOD)]
+
+    def get(self, request):
+        times = {s.number: s for s in PeriodSlot.objects.all()}
+        grouped: dict[int, list] = {}
+        entries = TimetableEntry.objects.select_related("subject", "room", "teacher__user")
+        for e in _ordered(entries):
+            grouped.setdefault(e.school_class_id, []).append(_timetable_entry(e, times))
+        return Response({"groups": [{"section_id": str(sid), "entries": rows} for sid, rows in grouped.items()]})
+
+
+class RoomListView(APIView):
+    permission_classes = [CanRead]
+
+    def get(self, request):
+        return Response({"rooms": [{"id": str(r.id), "room_number": r.name, "floor": r.floor} for r in Room.objects.order_by("floor", "name")]})
+
+
+def _standard_key(name: str) -> str:
+    """"11th Standard" -> "11", "12" -> "12", "Long Term" -> "LT"; anything else is kept as typed."""
+    text = name.strip()
+    if re.search(r"long|\blt\b", text, re.I):
+        return "LT"
+    m = re.match(r"^(1[12])(\b|th|st|nd|\D)", text, re.I)
+    return m.group(1) if m else text
+
+
+def _academic_year() -> str:
+    latest = SchoolClass.objects.order_by("-id").values_list("academic_year", flat=True).first()
+    if latest:
+        return latest
+    y = date.today().year
+    return f"{y}-{str(y + 1)[2:]}"
+
+
+def _make_section(standard: str, label: str, room: Room | None, year: str, stream: str = "") -> SchoolClass | None:
+    code = f"{standard}-{label}".upper().replace(" ", "")
+    if SchoolClass.objects.filter(code=code).exists():
+        return None
+    try:
+        with transaction.atomic():
+            return SchoolClass.objects.create(
+                name=f"{standard} {label}", code=code, academic_year=year, standard=standard, section=label, stream=stream, room=room
+            )
+    except IntegrityError:
+        return None
+
+
+class ClassCreateView(APIView):
+    """Add a class (a standard). A standard exists through its sections, so it starts with section A."""
+
+    permission_classes = [CanManageClasses]
+
+    def post(self, request):
+        name = ((request.data or {}).get("name") or "").strip()
+        if not name:
+            return _error("Enter a class name.")
+        standard = _standard_key(name)
+        if len(standard) > 8:
+            return _error("Use a short class name such as 11, 12 or LT.")
+        if SchoolClass.objects.filter(standard=standard).exists():
+            return _error("This class already exists.", status.HTTP_409_CONFLICT)
+        section = _make_section(standard, "A", None, _academic_year())
+        if not section:
+            return _error("This class already exists.", status.HTTP_409_CONFLICT)
+        return Response({"success": True, "id": standard, "message": "Class created successfully."}, status=status.HTTP_201_CREATED)
+
+
+class SectionCreateView(APIView):
+    permission_classes = [CanManageClasses]
+
+    def post(self, request, standard):
+        data = request.data or {}
+        label = (data.get("name") or "").strip()
+        if not label:
+            return _error("Enter a section name.")
+        if len(label) > 16:
+            return _error("The section name is too long.")
+        siblings = SchoolClass.objects.filter(standard=standard)
+        if standard == "Other" or not siblings.exists():
+            return _error("Class not found.", status.HTTP_404_NOT_FOUND)
+        room = None
+        if data.get("room_id"):
+            room = Room.objects.filter(pk=data["room_id"]).first() if str(data["room_id"]).isdigit() else None
+            if not room:
+                return _error("Room not found.")
+        year = siblings.order_by("-id").values_list("academic_year", flat=True).first()
+        section = _make_section(standard, label, room, year)
+        if not section:
+            return _error("This section already exists.", status.HTTP_409_CONFLICT)
+        return Response({"success": True, "id": str(section.id), "message": "Section added successfully."}, status=status.HTTP_201_CREATED)
 
 
 def _register_number(sp: StudentProfile) -> str:
