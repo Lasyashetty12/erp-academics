@@ -145,7 +145,3 @@ cd E:\erp-academics\backend
 # python -m venv .venv
 # pip install -r requirements.txt -r requirements-dev.txt
 
-.\.venv\Scripts\Activate.ps1
-python manage.py runserver 127.0.0.1:8000
-
-The password is `demo-only-password`. Log in with username `demo_s_demo-11-pcmb-ftb_1`.
