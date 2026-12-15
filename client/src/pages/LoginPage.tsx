@@ -13,22 +13,6 @@ const FEATURES = [
   { icon: FileBarChart2, title: 'Live Reports', text: 'Insights for every role, in real time' }
 ];
 
-import { portraitUrl, type PortraitSpec } from '../utils/portrait';
-
-const PRESET_FACE: Record<string, PortraitSpec> = {
-  'admin.demo@college.test': { seed: 'login-admin', gender: 'Male', age: 52, role: 'admin' },
-  'principal.demo@college.test': { seed: 'login-principal', gender: 'Female', age: 54, role: 'admin' },
-  'hod.demo@college.test': { seed: 'login-hod', gender: 'Male', age: 49, role: 'hod' },
-  'teacher.demo@college.test': { seed: 'login-teacher', gender: 'Female', age: 33, role: 'teacher' },
-  'floor.demo@college.test': { seed: 'login-floor', gender: 'Male', age: 36, role: 'staff' },
-  'staff.demo@college.test': { seed: 'login-staff', gender: 'Female', age: 39, role: 'staff' },
-  'warden.demo@college.test': { seed: 'login-warden', gender: 'Male', age: 45, role: 'staff' },
-  'student.demo@college.test': { seed: 'login-student', gender: 'Female', age: 17, role: 'student' },
-  'parent.demo@college.test': { seed: 'login-parent', gender: 'Male', age: 47, role: 'parent' },
-};
-
-const PRESETS: { id: string; label: string }[] = [];
-
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
   const { brand, logoSm } = useBrand();

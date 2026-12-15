@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { brandName } from '../context/BrandContext';
 import { showToast } from '../utils/toast';
+import { Avatar } from '../academic/uiPeople';
 import { apiFetch } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -319,11 +320,7 @@ export const ReportCardGenerator: React.FC = () => {
             {/* Student Photo */}
             <div className="text-center md:border-r md:border-slate-200 pr-4 flex flex-col items-center justify-center">
               <div className="w-24 h-24 rounded-2xl bg-white border border-slate-300 overflow-hidden shadow-xs mb-2">
-                <img
-                  src={reportData.student.photo_url || '/avatars/student_rahul.png'}
-                  alt="Student"
-                  className="w-full h-full object-cover"
-                />
+                <Avatar name={reportData.student.name || ''} src={reportData.student.photo_url} size={96} square />
               </div>
               <span className="font-bold text-slate-900 text-sm">{reportData.student.name}</span>
               <span className="font-mono text-indigo-700 font-bold">{reportData.student.register_number}</span>

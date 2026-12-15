@@ -16,6 +16,7 @@ class Role(models.TextChoices):
 class User(AbstractUser):
     role = models.CharField(max_length=32, choices=Role.choices, default=Role.STUDENT)
     phone = models.CharField(max_length=64, blank=True)
+    avatar_url = models.CharField(max_length=500, blank=True)
 
     @property
     def full_name(self):

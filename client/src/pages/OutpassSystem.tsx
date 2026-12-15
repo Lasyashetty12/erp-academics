@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { showToast } from '../utils/toast';
+import { Avatar } from '../academic/uiPeople';
 import { apiFetch } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { CameraModal } from '../components/CameraModal';
@@ -700,7 +701,7 @@ export const OutpassSystem: React.FC = () => {
                 <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 text-center space-y-2">
                   <span className="text-[11px] font-bold text-slate-500 block">Enrolled Student</span>
                   <div className="w-24 h-24 mx-auto rounded-2xl bg-white border border-slate-200 overflow-hidden">
-                    <img src={verifiedOutpass.student_photo || '/avatars/student_rahul.png'} alt="Student" className="w-full h-full object-cover" />
+                    <Avatar name={verifiedOutpass.student_name || ''} src={verifiedOutpass.student_photo} size={96} square />
                   </div>
                   <div className="font-bold text-slate-900 text-xs">{verifiedOutpass.student_name}</div>
                   <div className="font-mono text-[10px] text-slate-500">{verifiedOutpass.register_number}</div>

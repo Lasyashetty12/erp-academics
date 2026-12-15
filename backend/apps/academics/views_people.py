@@ -558,3 +558,23 @@ class PersonPhotoView(APIView):
         tp.photo_url = url
         tp.save(update_fields=["photo_url"])
         return Response({"success": True, "photoUrl": url})
+
+
+class MyPhotoView(APIView):
+    """Any signed-in user saves their own real photo."""
+
+    parser_classes = (MultiPartParser, FormParser)
+
+    def post(self, request):
+        url, refused = save_posted_photo(request)
+        if refused:
+            return refused
+        user = request.user
+        for name in ("teacher_profile", "student_profile"):
+            profile = getattr(user, name, None)
+            if profile is not None:
+                profile.photo_url = url
+                profile.save(update_fields=["photo_url"])
+        user.avatar_url = url
+        user.save(update_fields=["avatar_url"])
+        return Response({"success": True, "photoUrl": url})

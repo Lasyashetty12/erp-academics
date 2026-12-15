@@ -162,3 +162,14 @@ def test_hod_sees_only_their_own_department(admin_client):
     assert [t["employee_id"] for t in hod.get("/api/teachers").json()["teachers"]] == ["H1"]
     # An HOD can read but not change people.
     assert hod.post("/api/staff", {"name": "N", "staff_category": "Bus"}, format="json").status_code == 403
+
+
+def test_own_photo_upload_shows_in_me(admin_client):
+    assert admin_client.get("/api/auth/me").json()["avatar_url"] == ""
+    res = admin_client.post(
+        "/api/people/me/photo", {"photo": SimpleUploadedFile("me.png", PNG, content_type="image/png")}, format="multipart"
+    )
+    assert res.status_code == 200, res.content
+    assert admin_client.get("/api/auth/me").json()["avatar_url"] == res.json()["photoUrl"]
+    bad = SimpleUploadedFile("x.png", b"not an image at all", content_type="image/png")
+    assert admin_client.post("/api/people/me/photo", {"photo": bad}, format="multipart").status_code == 400

@@ -1,10 +1,12 @@
 import React from 'react';
-import { accountPortraitUrl, honorificless } from '../utils/userPortrait';
+import { Avatar } from '../academic/uiPeople';
 import { useAuth } from '../context/AuthContext';
 import { getRoleNavigation } from '../utils/rbac';
 import { ArrowRight } from 'lucide-react';
 import { ModuleIcon } from '../components/ModuleIcon';
 import { useBrand } from '../context/BrandContext';
+
+const honorificless = (name: string) => name.replace(/\s*\((student|parent)\)\s*$/i, '').replace(/^(mr|mrs|ms|dr|smt|shri|sri|miss)\.?\s+/i, '').trim();
 
 interface DashboardHomeProps {
   onNavigateTab: (tab: string) => void;
@@ -51,7 +53,7 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onNavigateTab }) =
           </div>
 
           <div className="flex items-center gap-3 shrink-0 bg-white/10 backdrop-blur px-4 py-2.5 rounded-xl border border-white/20">
-            {user ? <img src={accountPortraitUrl(user)} alt="" className="w-11 h-11 rounded-full object-cover ring-2 ring-[#d9a85a]/80 shrink-0" /> : <div className="w-9 h-9 rounded-xl bg-[#d9a85a] flex items-center justify-center font-bold text-[#4a0709] text-sm">U</div>}
+            {user ? <Avatar name={user.name} src={user.avatar_url} size={44} /> : <div className="w-9 h-9 rounded-xl bg-[#d9a85a] flex items-center justify-center font-bold text-[#4a0709] text-sm">U</div>}
             <div className="text-left">
               <div className="text-xs font-bold text-white truncate max-w-[150px]">
                 {user?.name || 'Authorized User'}

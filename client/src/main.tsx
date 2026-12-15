@@ -60,10 +60,3 @@ createRoot(document.getElementById('root')!).render(
     </AuthProvider></BrandProvider>
   </StrictMode>,
 );
-
-// load every portrait picture in the background so faces appear instantly wherever they are used
-try {
-  const names = ['ms17', 'fs18', 'mp42', 'fp42', 'mt58', 'ft30'];
-  const warm = () => names.forEach((n) => { [n, `${n}-f`].forEach((x) => { const i = new Image(); i.decoding = 'async'; i.src = `/portraits/${x}.webp`; }); });
-  (window as any).requestIdleCallback ? (window as any).requestIdleCallback(warm, { timeout: 6000 }) : setTimeout(warm, 3000);
-} catch { /* ignore */ }

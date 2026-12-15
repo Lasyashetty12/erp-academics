@@ -68,6 +68,7 @@ interface AuthContextType {
   login: (identifier: string, password?: string) => Promise<void>;
   logout: () => void;
   switchBranch: (branchId: string) => void;
+  setMyPhoto: (url: string) => void;
 }
 
 // The server may spell a role in another case or style ("admin", "Super Admin"); the screens compare against the codes above.
@@ -158,6 +159,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
   };
 
+  const setMyPhoto = (url: string) => setUser((u) => (u ? { ...u, avatar_url: url } : u));
+
   const switchBranch = (branchId: string) => {
     const b = branches.find((item) => item.id === branchId) || branches[0] || DEFAULT_BRANCHES[0];
     if (b && user) {
@@ -175,7 +178,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         login,
         logout,
-        switchBranch
+        setMyPhoto, switchBranch
       }}
     >
       {children}
