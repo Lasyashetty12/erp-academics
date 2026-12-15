@@ -1,0 +1,352 @@
+"""Students screen API: classes and sections, the student roster, one student's profile, marks and photo.
+
+The response shapes match what client/src/academic/StudentsAcademic.tsx reads. Ids are sent as strings.
+In this project a SchoolClass is one section of a standard, so the screen's "class" is the standard
+(11, 12, LT), its "sections" are SchoolClass rows, and its "batches" are the streams (PCMB, PCMC...).
+Teachers see only the sections they teach. Students and parents cannot read the roster.
+"""
+
+import secrets
+
+from django.db import transaction
+from django.db.models import Count, Q
+from rest_framework import status
+from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.accounts.models import Role, User
+from apps.common.permissions import roles
+from apps.exams.models import StudentMark
+from apps.timetable.models import TimetableEntry
+
+from .models import SchoolClass, StudentProfile, Subject, TeacherProfile
+from .views_people import _error, _free_username, _split_name, save_posted_photo
+
+CanRead = roles(Role.ADMIN, Role.PRINCIPAL, Role.HOD, Role.TEACHER)
+CanAdd = roles(Role.ADMIN, Role.PRINCIPAL, Role.HOD)
+CanEdit = roles(Role.ADMIN, Role.PRINCIPAL, Role.HOD, Role.TEACHER)
+
+STANDARD_NAMES = {"11": "11th Standard", "12": "12th Standard", "LT": "Long Term (LT)"}
+COMPETITIVE_EXAM_TYPES = ("NEET Test", "JEE Test", "KCET Test")
+
+
+def _standard_of(sc: SchoolClass) -> str:
+    return sc.standard or "Other"
+
+
+def _section_label(sc: SchoolClass) -> str:
+    return sc.section or sc.code
+
+
+def teacher_section_ids(user) -> set[int]:
+    """Sections (SchoolClass ids) a teacher teaches: their subjects plus their timetable."""
+    profile = TeacherProfile.objects.filter(user=user).first()
+    if not profile:
+        return set()
+    ids = set(
+        Subject.objects.filter(Q(teacher=profile) | Q(teacher2=profile)).values_list("school_class_id", flat=True)
+    )
+    ids.update(TimetableEntry.objects.filter(teacher=profile).values_list("school_class_id", flat=True))
+    return ids
+
+
+def _scoped(request, qs):
+    """Teachers are limited to their own sections."""
+    if request.user.role == Role.TEACHER:
+        return qs.filter(school_class_id__in=teacher_section_ids(request.user))
+    return qs
+
+
+class ClassListView(APIView):
+    permission_classes = [CanRead]
+
+    def get(self, request):
+        sections = SchoolClass.objects.annotate(n=Count("students")).order_by("standard", "code")
+        if request.user.role == Role.TEACHER:
+            sections = sections.filter(id__in=teacher_section_ids(request.user))
+        grouped: dict[str, list] = {}
+        for sc in sections:
+            grouped.setdefault(_standard_of(sc), []).append(sc)
+        classes = []
+        for std in sorted(grouped, key=lambda s: ({"11": 0, "12": 1, "LT": 2}.get(s, 3), s)):
+            rows = grouped[std]
+            classes.append(
+                {
+                    "id": std,
+                    "name": STANDARD_NAMES.get(std, std),
+                    "studentCount": sum(r.n for r in rows),
+                    "sections": [
+                        {
+                            "id": str(r.id),
+                            "class_id": std,
+                            "name": _section_label(r),
+                            "default_batch_id": r.stream or None,
+                            "default_batch_name": r.stream or None,
+                            "room_number": None,
+                            "studentCount": r.n,
+                        }
+                        for r in rows
+                    ],
+                }
+            )
+        return Response({"classes": classes})
+
+
+class ClassBatchOptionsView(APIView):
+    permission_classes = [CanRead]
+
+    def get(self, request):
+        streams = sorted(set(SchoolClass.objects.exclude(stream="").values_list("stream", flat=True)))
+        return Response({"batches": [{"id": s, "name": s, "code": s} for s in streams]})
+
+
+class TeacherMeProfileView(APIView):
+    """Which sections the signed-in teacher teaches (the Students screen uses it to scope a teacher)."""
+
+    permission_classes = [CanRead]
+
+    def get(self, request):
+        return Response(
+            {"assignments": [{"section_id": str(i), "is_class_teacher": False} for i in sorted(teacher_section_ids(request.user))]}
+        )
+
+
+class TeacherMeTimetableView(APIView):
+    permission_classes = [CanRead]
+
+    def get(self, request):
+        profile = TeacherProfile.objects.filter(user=request.user).first()
+        ids = (
+            set(TimetableEntry.objects.filter(teacher=profile).values_list("school_class_id", flat=True))
+            if profile
+            else set()
+        )
+        return Response({"timetable": [{"section_id": str(i)} for i in sorted(ids)]})
+
+
+def _register_number(sp: StudentProfile) -> str:
+    return sp.register_number or str(sp.roll_number)
+
+
+def _summary(sp: StudentProfile) -> dict:
+    sc, u = sp.school_class, sp.user
+    return {
+        "id": str(sp.id),
+        "register_number": _register_number(sp),
+        "name": u.full_name,
+        "phone": u.phone or None,
+        "photo_url": sp.photo_url or None,
+        "residence_status": sp.residence_status,
+        "admission_type": sp.admission_type,
+        "is_active": 1 if u.is_active else 0,
+        "class_id": _standard_of(sc),
+        "section_id": str(sc.id),
+        "batch_id": sc.stream or "",
+        "class_name": STANDARD_NAMES.get(_standard_of(sc), _standard_of(sc)),
+        "section_name": _section_label(sc),
+        "batch_name": sc.stream or "",
+    }
+
+
+def _detail(sp: StudentProfile) -> dict:
+    u = sp.user
+    return {
+        **_summary(sp),
+        "user_id": str(u.id),
+        "username": u.username,
+        "date_of_birth": sp.date_of_birth.isoformat() if sp.date_of_birth else None,
+        "gender": sp.gender or None,
+        "email": u.email or None,
+        "address": sp.address or None,
+        "parent_name": sp.parent_name,
+        "parent_phone": sp.parent_phone,
+        "parent_email": sp.parent_email or None,
+        "sslc_result": sp.sslc_result or None,
+    }
+
+
+class StudentListCreateView(APIView):
+    def get_permissions(self):
+        return [CanAdd() if self.request.method == "POST" else CanRead()]
+
+    def get(self, request):
+        qs = StudentProfile.objects.select_related("user", "school_class")
+        qs = _scoped(request, qs)
+        section_id = request.query_params.get("section_id")
+        if section_id:
+            qs = qs.filter(school_class_id=section_id) if str(section_id).isdigit() else qs.none()
+        class_id = request.query_params.get("class_id")
+        if class_id:
+            qs = qs.filter(school_class__standard="" if class_id == "Other" else class_id)
+        batch_id = request.query_params.get("batch_id")
+        if batch_id:
+            qs = qs.filter(school_class__stream=batch_id)
+        for param, field in (("residence_status", "residence_status"), ("admission_type", "admission_type")):
+            if request.query_params.get(param):
+                qs = qs.filter(**{field: request.query_params[param]})
+        search = request.query_params.get("search")
+        if search:
+            qs = qs.filter(
+                Q(register_number__icontains=search)
+                | Q(user__phone__icontains=search)
+                | Q(user__first_name__icontains=search)
+                | Q(user__last_name__icontains=search)
+            )
+        students = [_summary(sp) for sp in qs.order_by("school_class__code", "roll_number")]
+        return Response({"students": students, "total": len(students)})
+
+    def post(self, request):
+        data = request.data or {}
+        name = (data.get("name") or "").strip()
+        register = (data.get("register_number") or "").strip()
+        parent_name = (data.get("parent_name") or "").strip()
+        parent_phone = (data.get("parent_phone") or "").strip()
+        section_id = data.get("section_id")
+        if not (name and register and parent_name and parent_phone and section_id):
+            return _error("name, register_number, parent_name, parent_phone and section_id are required.")
+        section = SchoolClass.objects.filter(pk=section_id).first() if str(section_id).isdigit() else None
+        if not section:
+            return _error("Choose a class and section.")
+        if StudentProfile.objects.filter(register_number=register).exists():
+            return _error("A student with this register number already exists.", status.HTTP_409_CONFLICT)
+        given_pw = str(data.get("password") or "").strip()
+        raw_pw = given_pw or secrets.token_urlsafe(9)
+        first, last = _split_name(name)
+        with transaction.atomic():
+            last_roll = (
+                StudentProfile.objects.select_for_update().filter(school_class=section).order_by("-roll_number").first()
+            )
+            user = User.objects.create_user(
+                username=_free_username(f"student_{register}"),
+                password=raw_pw,
+                role=Role.STUDENT,
+                first_name=first,
+                last_name=last,
+                email=(data.get("email") or "").strip(),
+                phone=(data.get("phone") or "").strip(),
+            )
+            sp = StudentProfile.objects.create(
+                user=user,
+                school_class=section,
+                roll_number=(last_roll.roll_number + 1) if last_roll else 1,
+                register_number=register,
+                date_of_birth=data.get("date_of_birth") or None,
+                gender=str(data.get("gender") or "").title(),
+                address=data.get("address") or "",
+                parent_name=parent_name,
+                parent_phone=parent_phone,
+                parent_email=(data.get("parent_email") or "").strip(),
+                sslc_result=(data.get("sslc_result") or "").strip(),
+                residence_status="RESIDENT" if data.get("residence_status") == "RESIDENT" else "NON_RESIDENT",
+                admission_type=data.get("admission_type") or "1ST_PU",
+            )
+        return Response(
+            {
+                "success": True,
+                "id": str(sp.id),
+                "message": "Student created successfully.",
+                "username": user.username,
+                "temporaryPassword": None if given_pw else raw_pw,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+def _student_for(request, pk):
+    """The student if this user may see them, else None. Teachers only their sections; a student only themself."""
+    sp = StudentProfile.objects.select_related("user", "school_class").filter(pk=pk).first()
+    if not sp:
+        return None
+    role = request.user.role
+    if role == Role.STUDENT:
+        return sp if sp.user_id == request.user.id else None
+    if role == Role.TEACHER and sp.school_class_id not in teacher_section_ids(request.user):
+        return None
+    return sp
+
+
+class StudentDetailView(APIView):
+    def get_permissions(self):
+        if self.request.method == "PUT":
+            return [CanEdit()]
+        return [roles(Role.ADMIN, Role.PRINCIPAL, Role.HOD, Role.TEACHER, Role.STUDENT)()]
+
+    def get(self, request, pk):
+        sp = _student_for(request, pk)
+        if not sp:
+            return _error("Student not found.", status.HTTP_404_NOT_FOUND)
+        return Response({"profile": _detail(sp), "documents": []})
+
+    def put(self, request, pk):
+        sp = _student_for(request, pk)
+        if not sp:
+            return _error("Student not found.", status.HTTP_404_NOT_FOUND)
+        data = request.data or {}
+        with transaction.atomic():
+            u = sp.user
+            if data.get("name") is not None:
+                u.first_name, u.last_name = _split_name(str(data["name"]))
+            if data.get("phone") is not None:
+                u.phone = str(data["phone"]).strip()
+            if data.get("email") is not None:
+                u.email = str(data["email"]).strip()
+            if "is_active" in data:
+                u.is_active = bool(data["is_active"])
+            u.save()
+            for field in ("gender", "address", "parent_name", "parent_phone", "parent_email", "sslc_result"):
+                if data.get(field) is not None:
+                    setattr(sp, field, str(data[field]).strip())
+            if "date_of_birth" in data:
+                sp.date_of_birth = data["date_of_birth"] or None
+            if data.get("residence_status") in ("RESIDENT", "NON_RESIDENT"):
+                sp.residence_status = data["residence_status"]
+            sp.save()
+        return Response({"success": True, "message": "Student profile updated successfully."})
+
+
+class StudentMarksView(APIView):
+    """One student's exams with their total marks, split into theory and competitive exams."""
+
+    permission_classes = [roles(Role.ADMIN, Role.PRINCIPAL, Role.HOD, Role.TEACHER, Role.STUDENT)]
+
+    def get(self, request, pk, category):
+        sp = _student_for(request, pk)
+        if not sp:
+            return _error("Student not found.", status.HTTP_404_NOT_FOUND)
+        if category not in ("theory", "competitive"):
+            return _error("Invalid mark category.")
+        marks = StudentMark.objects.select_related("exam_subject__exam").filter(student=sp)
+        exams: dict[int, dict] = {}
+        for m in marks:
+            exam = m.exam_subject.exam
+            if (exam.exam_type in COMPETITIVE_EXAM_TYPES) != (category == "competitive"):
+                continue
+            if category == "theory" and exam.exam_type == "Board Exam":
+                continue
+            row = exams.setdefault(
+                exam.id,
+                {"id": str(exam.id), "name": exam.name, "exam_type": exam.exam_type, "start_date": exam.start_date.isoformat(),
+                 "total_obtained": 0.0, "total_max": 0.0},
+            )
+            row["total_max"] += float(m.exam_subject.max_marks)
+            row["total_obtained"] += float(m.marks or 0)
+        return Response({"exams": sorted(exams.values(), key=lambda e: e["start_date"], reverse=True)})
+
+
+class StudentPhotoView(APIView):
+    """Save a student's real photo. Teachers may do it only for their own sections."""
+
+    permission_classes = [CanEdit]
+    parser_classes = (MultiPartParser, FormParser)
+
+    def post(self, request, pk):
+        sp = _student_for(request, pk)
+        if not sp:
+            return _error("You cannot change this person's photo.", status.HTTP_403_FORBIDDEN)
+        url, refused = save_posted_photo(request)
+        if refused:
+            return refused
+        sp.photo_url = url
+        sp.save(update_fields=["photo_url"])
+        return Response({"success": True, "photoUrl": url})

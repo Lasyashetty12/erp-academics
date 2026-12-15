@@ -525,6 +525,21 @@ def _image_extension(head: bytes) -> str | None:
     return None
 
 
+def save_posted_photo(request):
+    """Check and store the uploaded ``photo`` file. Returns (url, None) or (None, error response)."""
+    file = request.FILES.get("photo")
+    if not file:
+        return None, _error("Choose a photo to upload.")
+    if file.size > PHOTO_MAX_BYTES:
+        return None, _error("The photo must be smaller than 5 MB.")
+    extension = _image_extension(file.read(16))
+    if not extension:
+        return None, _error("Use a JPG, PNG or WEBP photo.")
+    file.seek(0)
+    saved = default_storage.save(f"profile_photos/{uuid.uuid4().hex}{extension}", file)
+    return default_storage.url(saved), None
+
+
 class PersonPhotoView(APIView):
     """Save a real photo for a teacher or non-teaching staff member (kind comes from the URL)."""
 
@@ -537,17 +552,9 @@ class PersonPhotoView(APIView):
         tp = TeacherProfile.objects.filter(pk=pk, staff_type=staff_type).first()
         if not tp:
             return _error("Person not found.", status.HTTP_404_NOT_FOUND)
-        file = request.FILES.get("photo")
-        if not file:
-            return _error("Choose a photo to upload.")
-        if file.size > PHOTO_MAX_BYTES:
-            return _error("The photo must be smaller than 5 MB.")
-        extension = _image_extension(file.read(16))
-        if not extension:
-            return _error("Use a JPG, PNG or WEBP photo.")
-        file.seek(0)
-        saved = default_storage.save(f"profile_photos/{uuid.uuid4().hex}{extension}", file)
-        url = default_storage.url(saved)
+        url, refused = save_posted_photo(request)
+        if refused:
+            return refused
         tp.photo_url = url
         tp.save(update_fields=["photo_url"])
         return Response({"success": True, "photoUrl": url})

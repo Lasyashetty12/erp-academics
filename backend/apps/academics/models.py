@@ -81,6 +81,18 @@ class StudentProfile(TimeStampedModel):
     )
     school_class = models.ForeignKey(SchoolClass, on_delete=models.PROTECT, related_name="students")
     roll_number = models.PositiveIntegerField()
+    # Admission details shown on the Students screen. Students made before these existed have them blank.
+    register_number = models.CharField(max_length=32, null=True, blank=True, unique=True)
+    photo_url = models.CharField(max_length=300, blank=True, default="")
+    date_of_birth = models.DateField(null=True, blank=True)
+    gender = models.CharField(max_length=16, blank=True, default="")
+    address = models.TextField(blank=True, default="")
+    parent_name = models.CharField(max_length=128, blank=True, default="")
+    parent_phone = models.CharField(max_length=32, blank=True, default="")
+    parent_email = models.CharField(max_length=254, blank=True, default="")
+    sslc_result = models.CharField(max_length=32, blank=True, default="")
+    residence_status = models.CharField(max_length=16, default="NON_RESIDENT")  # NON_RESIDENT or RESIDENT
+    admission_type = models.CharField(max_length=16, default="1ST_PU")
 
     class Meta:
         ordering = ["school_class", "roll_number"]
