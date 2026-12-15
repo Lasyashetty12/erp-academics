@@ -1,6 +1,6 @@
 // Load test: 300 students, each signed in as stuN, using the timetable, attendance summary and exams.
 // Seed the accounts first:  python manage.py seed_load_test --students 300 --password "<password>"
-// Run:  k6 run -e BASE_URL=https://sirmv-api.onrender.com -e LOAD_PASSWORD="<password>" k6/students-300.js
+// Run:  k6 run -e BASE_URL=https://manchester-api.onrender.com -e LOAD_PASSWORD="<password>" k6/students-300.js
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 

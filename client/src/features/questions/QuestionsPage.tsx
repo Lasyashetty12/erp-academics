@@ -1,24 +1,13 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { ArrowLeft, Copy, Eye, Layers, List, MessageSquare, PlusCircle, Table2, Tag, type LucideIcon } from 'lucide-react';
 import { apiFetch } from '../../services/api';
+import { SavedDocsTab } from './SavedDocsTab';
 
 type Subject = { id: number; name: string };
 type QType = 'MCQ_SINGLE' | 'MCQ_MULTI' | 'NUMERICAL' | 'SUBJECTIVE';
-type Question = {
-  id: number; subject: number; subject_name: string; chapter: string; topic: string;
-  qtype: QType; text: string; options: { text: string }[]; answers: number[];
-  numeric_answer: string; solution: string; table_latex: string;
-};
-
-const TYPE_LABEL: Record<QType, string> = {
-  MCQ_SINGLE: 'MCQ (single correct)',
-  MCQ_MULTI: 'MCQ (one or more correct)',
-  NUMERICAL: 'Numerical',
-  SUBJECTIVE: 'Subjective',
-};
 const TABS = ['View', 'New', 'Documents', 'Papers', 'Syllabus', 'Tagging', 'Table'] as const;
 type Tab = (typeof TABS)[number];
-const NEXT_STAGE = new Set<Tab>(['Documents', 'Papers', 'Tagging']);
+const NEXT_STAGE = new Set<Tab>(['Documents', 'Tagging']);
 const ICONS: Record<Tab, LucideIcon> = { View: Eye, New: PlusCircle, Documents: Layers, Papers: Copy, Syllabus: List, Tagging: Tag, Table: Table2 };
 
 const inputCls =
@@ -84,6 +73,7 @@ export function QuestionsPage() {
         {tab === 'Syllabus' && <SyllabusTab />}
       {tab === 'New' && <NewTab onSaved={() => setTab('View')} />}
       {tab === 'Table' && <TableTab />}
+      {tab === 'Papers' && <SavedDocsTab />}
       {NEXT_STAGE.has(tab) && (
         <div className="rounded-2xl border border-dashed border-[#ded9cf] bg-white p-10 text-center text-sm text-slate-500">
           {tab} is the next stage of this module.

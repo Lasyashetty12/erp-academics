@@ -1,4 +1,4 @@
-# SIR MV Campus ERP client
+# Manchester Campus ERP client
 
 React 19 and TypeScript, built with Vite and Tailwind CSS v4, the same stack as the Demo ERP client.
 It talks only to the Django API in `../backend`.

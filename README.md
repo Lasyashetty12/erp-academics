@@ -1,6 +1,6 @@
-# SIR MV Campus ERP (Django backend)
+# Manchester Campus ERP (Django backend)
 
-Campus management API for SIR MV PU College, rebuilt on the same stack as the Demo ERP:
+Campus management API for Manchester PU College, rebuilt on the same stack as the Demo ERP:
 Django 5 and Django REST Framework (`backend/`), Supabase Postgres in production, and Celery with Redis
 available when you move off the free tier. The React client (`client/`, Vite and TypeScript on Vercel) talks to it.
 
@@ -116,7 +116,7 @@ if more than 1% of requests fail or the 95th percentile is over 800 ms.
 
 ```bash
 python manage.py seed_load_test --students 300 --password "Load-Test-Pass1"   # on a test database only
-k6 run -e BASE_URL=https://sirmv-api.onrender.com -e LOAD_PASSWORD="Load-Test-Pass1" k6/students-300.js
+k6 run -e BASE_URL=https://manchester-api.onrender.com -e LOAD_PASSWORD="Load-Test-Pass1" k6/students-300.js
 ```
 
 Run it on a staging copy before exam week, and note the results. Load tests on free hosting show what the free
@@ -135,6 +135,17 @@ Before the first real use:
 
 ## Not yet ported
 
-These modules from the SIR MV Express code are still to be ported: OMR and OCR, face matching (pending the
+These modules from the Manchester Express code are still to be ported: OMR and OCR, face matching (pending the
 consent decision), hostel and outpass, admissions, counselling, discipline, SMS and push notifications, Parent
 Connect, report cards, and the remaining roles (principal, HOD, floor attender, warden, gate staff, parent).
+
+cd E:\erp-academics\backend
+
+# Create the virtual environment once (skip if .venv already exists)
+# python -m venv .venv
+# pip install -r requirements.txt -r requirements-dev.txt
+
+.\.venv\Scripts\Activate.ps1
+python manage.py runserver 127.0.0.1:8000
+
+The password is `demo-only-password`. Log in with username `demo_s_demo-11-pcmb-ftb_1`.

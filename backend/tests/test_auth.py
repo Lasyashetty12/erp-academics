@@ -69,3 +69,9 @@ def test_login_limit_is_per_username_so_a_shared_ip_is_not_blocked(db):
         assert attempt("alice") == 401
     assert attempt("alice") == 429  # the eleventh try for the same account is throttled
     assert attempt("bob") == 401  # another student on the same IP still gets in
+
+
+def test_branding_and_branches_are_public(db):
+    client = APIClient()
+    assert client.get("/api/branding").json()["branding"]["collegeName"] == "Manchester PU College"
+    assert client.get("/api/branches").json()["branches"][0]["name"] == "Manchester PU College"
