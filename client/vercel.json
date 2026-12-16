@@ -2,6 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/api/:path*",
+      "destination": "https://erp-academics.onrender.com/api/:path*"
+    },
+    {
       "source": "/((?!assets/|icons/|paper-studio/|sw\\.js|manifest\\.webmanifest|favicon\\.ico|sitemap\\.xml|og-image\\.png).*)",
       "destination": "/index.html"
     }
