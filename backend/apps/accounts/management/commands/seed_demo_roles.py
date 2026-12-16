@@ -48,7 +48,8 @@ class Command(BaseCommand):
             user.save()
 
             if role in (Role.TEACHER, Role.HOD):
-                dept, _ = Department.objects.get_or_create(code="PHY", defaults={"name": "Physics"})
+                # Their own department, so the college's real departments and their heads are never touched.
+                dept, _ = Department.objects.get_or_create(code="DEMO", defaults={"name": "Demo Department"})
                 profile, _ = TeacherProfile.objects.get_or_create(
                     user=user, defaults={"employee_code": f"DEMO-{username[5:].upper()}"}
                 )
