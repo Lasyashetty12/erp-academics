@@ -3,8 +3,22 @@ import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import {
   Lock, Mail, LogIn, AlertCircle, Eye, EyeOff, Shield, GraduationCap, CalendarCheck2,
-  BedDouble, FileBarChart2, Sparkles
+  BedDouble, FileBarChart2, Sparkles, UserCog, Landmark, Users, BookOpen, Briefcase, UserRound, HeartHandshake
 } from 'lucide-react';
+
+// One-click demo logins. They show only when the site is built with VITE_DEMO_LOGIN=1, because anyone who can open
+// the site could use them: turn it on for a demo deployment with demo data, never for one holding real students.
+const DEMO_LOGIN = import.meta.env.VITE_DEMO_LOGIN === '1';
+const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD || 'Demo@12345';
+const DEMO_ROLES = [
+  { label: 'Administrator', username: 'demo_admin', icon: UserCog },
+  { label: 'Principal', username: 'demo_principal', icon: Landmark },
+  { label: 'HOD', username: 'demo_hod', icon: Users },
+  { label: 'Faculty', username: 'demo_faculty', icon: BookOpen },
+  { label: 'Office Staff', username: 'demo_staff', icon: Briefcase },
+  { label: 'Student', username: 'demo_student', icon: GraduationCap },
+  { label: 'Parent', username: 'demo_parent', icon: HeartHandshake },
+];
 
 const FEATURES = [
   { icon: CalendarCheck2, title: 'Smart Attendance', text: 'Lecture, hostel & exam duty tracking' },
@@ -22,6 +36,19 @@ export const LoginPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
+  const [demoRole, setDemoRole] = useState<string | null>(null);
+
+  const demoLogin = async (role: { label: string; username: string }) => {
+    setError(null);
+    setDemoRole(role.username);
+    try {
+      await login(role.username, DEMO_PASSWORD);
+    } catch (err: any) {
+      setError(`${role.label} demo login is not set up on this server. ${err.message || ''}`.trim());
+    } finally {
+      setDemoRole(null);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -209,6 +236,30 @@ export const LoginPage: React.FC = () => {
                   </button>
                 </div>
               </form>
+
+              {DEMO_LOGIN && (
+                <div className="mt-6 pt-5 border-t border-slate-200">
+                  <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-slate-500 mb-3">Quick demo login</p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {DEMO_ROLES.map((r) => {
+                      const Icon = r.icon;
+                      return (
+                        <button
+                          key={r.username}
+                          type="button"
+                          disabled={loading || demoRole !== null}
+                          onClick={() => demoLogin(r)}
+                          className="flex flex-col items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2 py-3 text-xs font-bold text-slate-700 hover:border-[#b3191f] hover:bg-white transition disabled:opacity-60 cursor-pointer"
+                        >
+                          <span className="w-10 h-10 rounded-full bg-[#fbeeee] text-[#a3161b] flex items-center justify-center"><Icon className="w-5 h-5" /></span>
+                          {demoRole === r.username ? 'Signing in…' : r.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-3">Demo accounts with sample data. One click signs you in.</p>
+                </div>
+              )}
 
             </div>
           </div>
