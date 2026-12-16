@@ -79,7 +79,7 @@ export const renameVersion = (id: number, label: string) =>
 // One period of the whole-college timetable, as allocated in the generator. Rooms are assigned by the server.
 export interface PublishEntry { school_class: number; subject: number; teacher: number; day_of_week: string; period_number: number }
 // The generator's grid for one class: its slots (with times, washroom and lunch columns) and the cell text, keyed "Mon|classId|P1".
-export interface GridSlot { key: string; label: string; start: string; end: string; kind: 'class' | 'washroom' | 'lunch' }
+export interface GridSlot { key: string; label: string; start: string; end: string; kind: 'class' | 'washroom' | 'lunch' | 'break' }
 export interface GridClass { slots: GridSlot[]; cells: Record<string, string> }
 export const getVersionGrid = (id: number) => apiFetch<Record<string, GridClass>>(`/timetable/versions/${id}/grid`);
 // Save the allocated timetable as a new version. It becomes the live timetable and is frozen.

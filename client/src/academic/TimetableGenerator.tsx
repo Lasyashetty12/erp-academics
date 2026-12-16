@@ -9,38 +9,53 @@ import { NumberInput } from '../components/NumberInput';
 export interface GenSettings {
   days: string[]; start: string; end: string; periodMin: number;
   lunchStart: string; lunchMin: number; washroomMin: number; washroomCount: number; sectionIds: string[]; satPeriodMin?: number;
+  /** The breaks of the day. Settings saved before this existed have none, and are read through legacyBreaks(). */
+  breaks?: BreakDef[];
 }
-export interface GenSlot { key: string; label: string; start: string; end: string; kind: 'class' | 'washroom' | 'lunch' }
+/** One break: its name, how long it lasts, and the period it comes after (several can share a period). */
+export interface BreakDef { id: string; name: string; minutes: number; after: number }
+export interface GenSlot { key: string; label: string; start: string; end: string; kind: 'class' | 'washroom' | 'lunch' | 'break'; min?: number }
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const KEY = 'mt-tt-blank';
 
 const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return (h || 0) * 60 + (m || 0); };
 const fmt = (m: number) => { const h = Math.floor(m / 60) % 24; const mm = m % 60; return `${String(h % 12 || 12).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`; };
 
-// Periods fill the day. The washroom breaks are numbered (1, 2, 3 …) and spread evenly between
-// the periods, the lunch break sits at its start time, and the periods that fit are kept.
-export const buildSlots = (s: GenSettings): GenSlot[] => {
-  const start = toMin(s.start), end = toMin(s.end), lunchAt = toMin(s.lunchStart);
+const breakKind = (name: string): GenSlot['kind'] => (/lunch/i.test(name) ? 'lunch' : /washroom|toilet|restroom/i.test(name) ? 'washroom' : 'break');
+
+// How many periods fit once every break is taken out of the day.
+const periodsFor = (s: GenSettings, breakMinutes: number) =>
+  Math.max(0, Math.floor((toMin(s.end) - toMin(s.start) - breakMinutes) / s.periodMin));
+
+// The breaks older saved settings describe: numbered washroom breaks spread evenly between the periods, and
+// one lunch break at its start time. Same positions as before, so a saved setup lays out exactly as it did.
+export const legacyBreaks = (s: GenSettings): BreakDef[] => {
   const washCount = s.washroomMin > 0 ? Math.max(0, s.washroomCount ?? 3) : 0;
   const lunchLen = Math.max(0, s.lunchMin);
-  const available = end - start - lunchLen - washCount * s.washroomMin;
-  const periods = Math.max(0, Math.floor(available / s.periodMin));
+  const periods = periodsFor(s, lunchLen + washCount * s.washroomMin);
   if (periods === 0) return [];
-  // washroom i goes after period round(i * periods / (washCount + 1)), so the breaks sit between intervals.
-  const washAfter = new Map<number, number>();
-  for (let i = 1; i <= washCount; i++) washAfter.set(Math.round((i * periods) / (washCount + 1)), i);
-  const lunchAfter = Math.max(1, Math.min(periods, Math.round((lunchAt - start) / s.periodMin)));
+  const out: BreakDef[] = [];
+  for (let i = 1; i <= washCount; i++) out.push({ id: 'W' + i, name: `Washroom break ${i}`, minutes: s.washroomMin, after: Math.round((i * periods) / (washCount + 1)) });
+  if (lunchLen > 0) out.push({ id: 'L', name: 'Lunch break', minutes: lunchLen, after: Math.max(1, Math.min(periods, Math.round((toMin(s.lunchStart) - toMin(s.start)) / s.periodMin))) });
+  return out;
+};
+export const breaksOf = (s: GenSettings): BreakDef[] => s.breaks ?? legacyBreaks(s);
+
+// Periods fill the day. Each break sits after the period it names (clamped to a period that exists),
+// in the order listed when several share a period, and the periods that still fit are kept.
+export const buildSlots = (s: GenSettings): GenSlot[] => {
+  const list = breaksOf(s).map((b) => ({ ...b, minutes: Math.max(1, Math.round(b.minutes) || 1) }));
+  const periods = periodsFor(s, list.reduce((n, b) => n + b.minutes, 0));
+  if (periods === 0) return [];
   const out: GenSlot[] = [];
-  let cur = start;
+  let cur = toMin(s.start);
   const push = (slot: Pick<GenSlot, 'key' | 'label' | 'kind'>, len: number) => {
-    out.push({ ...slot, start: fmt(cur), end: fmt(cur + len) });
+    out.push({ ...slot, start: fmt(cur), end: fmt(cur + len), min: len });
     cur += len;
   };
   for (let p = 1; p <= periods; p++) {
     push({ key: 'P' + p, label: `Period ${p}`, kind: 'class' }, s.periodMin);
-    const w = washAfter.get(p);
-    if (w !== undefined) push({ key: 'W' + w, label: `Washroom break ${w}`, kind: 'washroom' }, s.washroomMin);
-    if (p === lunchAfter && lunchLen > 0) push({ key: 'L', label: 'Lunch break', kind: 'lunch' }, lunchLen);
+    for (const b of list) if (Math.max(1, Math.min(periods, b.after)) === p) push({ key: b.id, label: b.name.trim() || 'Break', kind: breakKind(b.name) }, b.minutes);
   }
   return out;
 };
@@ -48,7 +63,10 @@ export const buildSlots = (s: GenSettings): GenSlot[] => {
 // Saturday runs shorter periods: same order of periods and breaks, with each period cut to the Saturday length.
 export const saturdaySlots = (s: GenSettings, slots: GenSlot[]): GenSlot[] => {
   const sat = s.satPeriodMin ?? 30; let cur = toMin(s.start);
-  return slots.map((x) => { const len = x.kind === 'class' ? sat : x.kind === 'lunch' ? s.lunchMin : s.washroomMin; const o = { ...x, start: fmt(cur), end: fmt(cur + len) }; cur += len; return o; });
+  return slots.map((x) => {
+    const len = x.kind === 'class' ? sat : x.min ?? (x.kind === 'lunch' ? s.lunchMin : s.washroomMin);
+    const o = { ...x, start: fmt(cur), end: fmt(cur + len) }; cur += len; return o;
+  });
 };
 const short = (t: string) => t.replace(/^0/, '').replace(' AM', '').replace(' PM', '');
 const TONES = ['#fbd9bd', '#c9dcf0', '#d8e8c8', '#f1d3d6', '#f6e3a8', '#d9d2ec', '#cfe9e4'];
@@ -555,12 +573,14 @@ export const TimetableGenerator: React.FC<{ onBack: () => void; onViewVersion?: 
   const [rooms, setRooms] = usePS<Record<string, string>>('timetable', 'rooms', {});
   const set = (p: Partial<GenSettings>) => setCfg({ ...cfg, ...p });
   const preview = useMemo(() => buildSlots(cfg), [cfg]);
-  const washroomCount = preview.filter((s) => s.kind === 'washroom').length;
+  const breakList = breaksOf(cfg);
+  const periodCount = preview.filter((s) => s.kind === 'class').length;
   const selectedSections = sections.filter((x) => cfg.sectionIds.includes(x.id));
   const problems = [
     toMin(cfg.end) <= toMin(cfg.start) && 'College end time must be after the start time.',
-    (toMin(cfg.lunchStart) <= toMin(cfg.start) + cfg.periodMin) && 'Lunch should start after the first period.',
-    toMin(cfg.lunchStart) + cfg.lunchMin >= toMin(cfg.end) && 'Lunch break must finish before the college ends.',
+    breakList.some((b) => !b.name.trim()) && 'Give every break a name.',
+    breakList.some((b) => !(b.minutes >= 1 && b.minutes <= 120)) && 'Each break must last between 1 and 120 minutes.',
+    preview.length === 0 && toMin(cfg.end) > toMin(cfg.start) && 'The breaks leave no room for a single period. Shorten them or the period length.',
     cfg.days.length === 0 && 'Pick at least one working day.',
     cfg.sectionIds.length === 0 && 'Pick at least one class.',
   ].filter(Boolean) as string[];
@@ -627,6 +647,15 @@ export const TimetableGenerator: React.FC<{ onBack: () => void; onViewVersion?: 
       <input type="time" value={cfg[k]} onChange={(e) => set({ [k]: e.target.value } as Partial<GenSettings>)} className="mt-1 w-full px-3 py-2 text-sm rounded-xl border border-[#ded9cf] bg-white" />
     </label>
   );
+  // Edits write the whole list, so settings saved before breaks existed switch over on the first change.
+  const setBreaks = (next: BreakDef[]) => set({ breaks: next });
+  const setBreak = (id: string, p: Partial<BreakDef>) => setBreaks(breakList.map((b) => (b.id === id ? { ...b, ...p } : b)));
+  const removeBreak = (id: string) => setBreaks(breakList.filter((b) => b.id !== id));
+  const addBreak = (name: string, minutes: number) => {
+    let n = breakList.length + 1;
+    while (breakList.some((b) => b.id === 'B' + n)) n++;
+    setBreaks([...breakList, { id: 'B' + n, name, minutes, after: Math.max(1, Math.min(Math.max(1, periodCount), Math.ceil(periodCount / 2))) }]);
+  };
   const rowsFor = (ids: string[]) => ids.map((id) => sections.find((x) => x.id === id)).filter((x): x is Sec => !!x);
   const [allocating, setAllocating] = useState(false);
   const [allocNote, setAllocNote] = useState('');
@@ -763,8 +792,35 @@ export const TimetableGenerator: React.FC<{ onBack: () => void; onViewVersion?: 
 
               <div><p className="text-xs font-semibold text-slate-600 mb-1.5">Working days</p><div className="flex flex-wrap gap-2">{DAYS.map((d) => <Chip key={d} active={cfg.days.includes(d)} onClick={() => set({ days: cfg.days.includes(d) ? cfg.days.filter((x) => x !== d) : DAYS.filter((x) => x === d || cfg.days.includes(x)) })}>{d}</Chip>)}</div></div>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">{time('start', 'College starts')}{time('end', 'College ends')}{num('periodMin', 'Period length (minutes)', 20, 120)}<label className="text-xs font-semibold text-slate-600">Saturday period (minutes)<NumberInput type="number" min={20} max={120} step={5} value={cfg.satPeriodMin ?? 30} onChange={(e) => set({ satPeriodMin: Math.max(20, Math.min(120, Number(e.target.value) || 30)) })} className="mt-1 w-full px-3 py-2 text-sm rounded-xl border border-[#ded9cf] bg-white" /></label></div>
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">{time('lunchStart', 'Lunch break starts')}{num('lunchMin', 'Lunch break (minutes)', 10, 90)}{num('washroomMin', 'Washroom break (minutes)', 0, 30)}{num('washroomCount', 'Washroom breaks per day', 0, 10, 1)}</div>
-              <p className="text-[11px] text-slate-500">Washroom breaks are numbered and spread between the periods.</p>
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <p className="text-xs font-semibold text-slate-600">Breaks in the day ({breakList.length})</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[['Lunch', 30], ['Washroom', 10], ['Tea', 10], ['Snacks', 15]].map(([n, m]) => (
+                      <button key={n} type="button" onClick={() => addBreak(String(n), Number(m))} className="text-[11px] font-semibold text-[#a3161b] border border-[#ecd0d0] rounded-lg px-2 py-1 hover:bg-[#fbeeee]">+ {n}</button>
+                    ))}
+                    <button type="button" onClick={() => addBreak('', 10)} className="text-[11px] font-semibold text-slate-600 border border-[#ded9cf] rounded-lg px-2 py-1">+ Other</button>
+                  </div>
+                </div>
+                {breakList.length === 0 && <p className="text-[11px] text-slate-500">No breaks. Add one above.</p>}
+                <div className="space-y-2">
+                  {breakList.map((b) => (
+                    <div key={b.id} className="grid grid-cols-12 gap-2 items-end">
+                      <label className="col-span-12 sm:col-span-5 text-[11px] font-semibold text-slate-600">Name
+                        <input value={b.name} placeholder="e.g. Lunch break" onChange={(e) => setBreak(b.id, { name: e.target.value })} className="mt-1 w-full px-3 py-2 text-sm rounded-xl border border-[#ded9cf] bg-white" />
+                      </label>
+                      <label className="col-span-5 sm:col-span-3 text-[11px] font-semibold text-slate-600">Minutes
+                        <NumberInput type="number" min={1} max={120} step={5} value={b.minutes} onChange={(e) => setBreak(b.id, { minutes: Math.max(1, Math.min(120, Number(e.target.value) || 1)) })} className="mt-1 w-full px-3 py-2 text-sm rounded-xl border border-[#ded9cf] bg-white" />
+                      </label>
+                      <label className="col-span-5 sm:col-span-3 text-[11px] font-semibold text-slate-600">After period
+                        <NumberInput type="number" min={1} max={Math.max(1, periodCount)} step={1} value={b.after} onChange={(e) => setBreak(b.id, { after: Math.max(1, Math.min(Math.max(1, periodCount), Number(e.target.value) || 1)) })} className="mt-1 w-full px-3 py-2 text-sm rounded-xl border border-[#ded9cf] bg-white" />
+                      </label>
+                      <button type="button" aria-label={`Remove ${b.name || 'break'}`} onClick={() => removeBreak(b.id)} className="col-span-2 sm:col-span-1 h-[38px] rounded-xl border border-[#ecd0d0] text-[#a3161b] text-sm font-bold">×</button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <p className="text-[11px] text-slate-500">A break goes after the period you pick. The number of periods adjusts to the time the breaks take.</p>
         </div>
       </Card>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
@@ -788,7 +844,7 @@ export const TimetableGenerator: React.FC<{ onBack: () => void; onViewVersion?: 
             : selectedSections.map((x) => <SectionPanel key={x.id} section={x} days={cfg.days.length || 1} />)}
         </div>
       </div>
-          <Card title="Day plan from these settings" right={<span className="text-xs text-slate-500">{preview.filter((s) => s.kind === 'class').length} periods · {washroomCount} washroom breaks a day</span>}>
+          <Card title="Day plan from these settings" right={<span className="text-xs text-slate-500">{periodCount} periods · {breakList.length} {breakList.length === 1 ? 'break' : 'breaks'} a day</span>}>
             <div className="flex flex-wrap gap-2">{preview.map((s) => <span key={s.key} className={`px-3 py-1.5 rounded-xl text-xs border ${s.kind === 'class' ? 'bg-white border-[#ece4da] text-slate-700' : s.kind === 'lunch' ? 'bg-[#fbf3e4] border-[#e7d3b0] text-[#8a5a14]' : 'bg-[#eef4fb] border-[#c9dcf0] text-[#2d5d8a]'}`}><b>{s.label}</b> {s.start} - {s.end}</span>)}</div>
             {problems.length > 0 && <ul className="mt-3 text-xs text-red-600 space-y-0.5">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
             <button disabled={problems.length > 0} onClick={generate} className="mt-4 px-5 py-2.5 rounded-xl bg-[#a3161b] text-white text-sm font-semibold disabled:opacity-40">Generate blank timetable</button>
@@ -894,7 +950,7 @@ export const TimetableGenerator: React.FC<{ onBack: () => void; onViewVersion?: 
                 </table>
               </div>
             )}
-            <p className="text-[11px] text-slate-500 mt-2">Grey columns are the washroom and lunch breaks, numbered in order. The top time row is the regular day, the second row is Saturday.</p>
+            <p className="text-[11px] text-slate-500 mt-2">Grey columns are the breaks, in the order they fall. The top time row is the regular day, the second row is Saturday.</p>
             <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
               <input value={versionName} onChange={(e) => setVersionName(e.target.value)} maxLength={120} placeholder="Name this timetable"
                 className="w-full sm:w-64 px-3 py-2 text-sm rounded-xl border border-[#ded9cf] bg-white" />
