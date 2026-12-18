@@ -17,3 +17,14 @@ def roles(*allowed):
 
     RolePermission.__name__ = "Roles_" + "_".join(allowed)
     return RolePermission
+
+
+class QuestionPaperStaff(BasePermission):
+    """The question paper generator is for staff: admins, principals, HODs and teachers."""
+
+    message = "The question paper generator is for staff."
+    allowed = ("ADMIN", "PRINCIPAL", "HOD", "TEACHER")
+
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(user and user.is_authenticated and user.role in self.allowed)

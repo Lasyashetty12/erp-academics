@@ -423,6 +423,24 @@ export const IconQuestions: React.FC<IconProps> = ({ className = 'w-12 h-12', si
   </svg>
 );
 
+// Question Paper Generator: a printed paper with lettered questions, ticked answers and a pencil.
+export const IconQuestionPaperGenerator: React.FC<IconProps> = ({ className = 'w-12 h-12', size }) => (
+  <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" className={className} width={size} height={size} strokeLinejoin="round" strokeLinecap="round">
+    <path d="M12 6h30l10 10v40a3 3 0 0 1-3 3H12a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3z" fill="#FFFFFF" stroke="#2B2D42" strokeWidth="2.2" />
+    <path d="M42 6v10h10" fill="#FBBF24" stroke="#2B2D42" strokeWidth="2.2" />
+    <rect x="15" y="20" width="9" height="9" rx="2.5" fill="#EC4899" stroke="#2B2D42" strokeWidth="2" />
+    <path d="M18 24.5l1.8 1.8 3-3.4" stroke="#FFFFFF" strokeWidth="1.8" />
+    <path d="M28 23H44M28 27H38" stroke="#2B2D42" strokeWidth="2" />
+    <rect x="15" y="34" width="9" height="9" rx="2.5" fill="#86EFAC" stroke="#2B2D42" strokeWidth="2" />
+    <path d="M18 38.5l1.8 1.8 3-3.4" stroke="#2B2D42" strokeWidth="1.8" />
+    <path d="M28 37H44M28 41H36" stroke="#2B2D42" strokeWidth="2" />
+    <rect x="15" y="48" width="9" height="9" rx="2.5" fill="#38BDF8" stroke="#2B2D42" strokeWidth="2" />
+    <path d="M28 51H40M28 55H34" stroke="#2B2D42" strokeWidth="2" />
+    <path d="M45 58l-1.2-6.2L55.6 40a3 3 0 0 1 4.3 4.2L48 56z" fill="#F59E0B" stroke="#2B2D42" strokeWidth="2" />
+    <path d="M43.8 51.8l4.2 4.2" stroke="#2B2D42" strokeWidth="2" />
+  </svg>
+);
+
 export const IconReports: React.FC<IconProps> = ({ className = 'w-12 h-12', size }) => (
   <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" className={className} width={size} height={size} strokeLinejoin="round" strokeLinecap="round">
     <rect x="7" y="38" width="9" height="16" rx="1.5" fill="#334155" stroke="#2B2D42" strokeWidth="2" />

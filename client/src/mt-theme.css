@@ -729,3 +729,11 @@ main.mt-scroll { animation: mt-rise .45s cubic-bezier(.22, 1, .36, 1) both; }
 .mt-bars i:nth-child(3) { background: #8f1218; animation-delay: .3s; }
 @keyframes mt-bar { 0%, 100% { transform: scaleY(.45); opacity: .55; } 50% { transform: scaleY(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { main.mt-scroll { animation: none; } .mt-bars i { animation-duration: 2s; } }
+
+/* gold action buttons (no border class) get the same hover shimmer as the bordered buttons */
+main button[class*="rounded"][class*="bg-[#c28535]"]:not(:disabled):not(.mt-rise):not(.mt-reveal):not(.mt-slide):not(.mt-pop):hover {
+  background-image: linear-gradient(110deg, transparent 30%, rgba(255, 235, 190, 0.45) 50%, transparent 70%);
+  background-size: 260% 100%; background-repeat: no-repeat;
+  animation: mt-gold-glow 1.1s ease-out 1 forwards, mt-gold-sweep 1.1s ease-out 1 forwards;
+}
+@media (prefers-reduced-motion: reduce) { main button[class*="bg-[#c28535]"]:hover { animation: none; } }

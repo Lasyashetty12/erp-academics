@@ -7,6 +7,7 @@
   IconTests,
   IconBoardMarks,
   IconQuestions,
+  IconQuestionPaperGenerator,
   IconReports,
   IconAttendance,
   IconFee,
@@ -42,7 +43,7 @@ export interface NavItemConfig {
 }
 
 // Tabs whose screens are connected to the Django API. Add a tab here when its screen is wired up.
-export const LIVE_TABS = new Set<string>(['dashboard-home', 'staffs', 'students', 'classes', 'batches', 'admission', 'attendance', 'timetable', 'timetable-generator', 'leaderboard', 'report-card', 'board-marks', 'questions', 'tests',
+export const LIVE_TABS = new Set<string>(['dashboard-home', 'staffs', 'students', 'classes', 'batches', 'admission', 'attendance', 'timetable', 'timetable-generator', 'leaderboard', 'report-card', 'board-marks', 'questions', 'qpaper', 'tests',
   // Chandrakala's exam and campus modules
   'exam-management', 'my-exam-duty', 'invigilator-requests', 'invigilation-scan', 'exam-seating', 'hostel', 'gate-pass', 'blueprint', 'sms', 'noticeboard', 'fee', 'college-calendar', 'floor-issues']);
 
@@ -61,6 +62,7 @@ export const SHOWN_TABS = new Set<string>([
   'tests',
   'board-marks',
   'questions',
+  'qpaper',
   'reports',
   'report-card',
   'leaderboard',
@@ -111,6 +113,7 @@ function allRoleNavigation(role: UserRole | string | undefined): {
           { id: 'timetable', label: 'My Timetable & Schedule', icon: IconTimetable, targetTab: 'timetable', description: 'Weekly lecture timetable & proxy duties' },
           { id: 'students', label: 'My Class Students', icon: IconStudents, targetTab: 'students', description: 'Roster of enrolled students in your batches' },
           { id: 'tests', label: 'Tests & Assessments', icon: IconTests, targetTab: 'tests', description: 'Unit tests & internal assessments' },
+          { id: 'qpaper', label: 'Question Paper Generator', icon: IconQuestionPaperGenerator, targetTab: 'qpaper', description: 'NEET, JEE and custom papers from the question banks' },
           { id: 'board-marks', label: 'Board Marks', icon: IconBoardMarks, targetTab: 'board-marks', description: 'PU board examination scores' },
           { id: 'live-class', label: 'Class Recordings', icon: IconLiveClass, targetTab: 'live-class', description: 'Upload lecture streams for absent students' },
           { id: 'my-exam-duty', label: 'My Exam Duties', icon: IconNotifications, targetTab: 'my-exam-duty', description: 'Duties assigned to you with exam details' },
@@ -135,6 +138,7 @@ function allRoleNavigation(role: UserRole | string | undefined): {
           { id: 'timetable', label: 'Department Timetable', icon: IconTimetable, targetTab: 'timetable', description: 'Substitution center & lecture matrix' },
           { id: 'students', label: 'Department Students', icon: IconStudents, targetTab: 'students', description: 'All PUC students in department' },
           { id: 'tests', label: 'Department Tests', icon: IconTests, targetTab: 'tests', description: 'Test schedules & question banks' },
+          { id: 'qpaper', label: 'Question Paper Generator', icon: IconQuestionPaperGenerator, targetTab: 'qpaper', description: 'NEET, JEE and custom papers from the question banks' },
           { id: 'my-exam-duty', label: 'Exam Notifications', icon: IconNotifications, targetTab: 'my-exam-duty', description: 'Exam requests and the duties you were assigned' },
           { id: 'invigilator-requests', label: 'Duty Requests', icon: IconExamManagement, targetTab: 'invigilator-requests', description: 'Pick free faculty when Exam Management asks' },
           { id: 'college-calendar', label: 'College Calendar', icon: IconCalendar, targetTab: 'college-calendar', description: 'Holidays, exams & institutional events' },
@@ -284,6 +288,7 @@ function allRoleNavigation(role: UserRole | string | undefined): {
           { id: 'tests', label: 'Tests', icon: IconTests, targetTab: 'tests' },
           { id: 'board-marks', label: 'Board Marks', icon: IconBoardMarks, targetTab: 'board-marks' },
           { id: 'questions', label: 'Questions', icon: IconQuestions, targetTab: 'questions' },
+          { id: 'qpaper', label: 'Question Paper Generator', icon: IconQuestionPaperGenerator, targetTab: 'qpaper' },
           { id: 'reports', label: 'Reports', icon: IconReports, targetTab: 'reports' },
           { id: 'attendance', label: 'Attendance', icon: IconAttendance, targetTab: 'attendance' },
           { id: 'timetable', label: 'Timetable', icon: IconTimetable, targetTab: 'timetable' },

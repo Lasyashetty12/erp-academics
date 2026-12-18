@@ -8,6 +8,16 @@ This repository covers the first modules in the order of work: project setup, au
 academics (classes, subjects, students, teachers, rooms), timetable with its generator, attendance,
 and exams with seating allocation and marks entry.
 
+## Project layout
+
+```
+backend/    Django API: apps/ (accounts, academics, timetable, attendance, exams, online_tests, questions,
+            common, workers), qpaper/ (Question Paper Generator), config/, tests/, loadtest/
+client/     React + TypeScript app (Vite): src/ (pages, features, components, services, utils), public/
+database/   schema.sql (empty-project setup) and migrations/ (hand-run SQL for Supabase)
+render.yaml Render blueprint for the API; client/vercel.json is the Vercel setup for the client
+```
+
 ## Setup
 
 Requires Python 3.12 or newer. Run these from the `backend/` folder.
@@ -28,15 +38,15 @@ With `DATABASE_URL` empty, Django uses a private `dev.sqlite3` file that is neve
 
 ## Database setup on Supabase
 
-`schema.sql` in the project root creates all 23 tables on an empty Supabase project. It also records the
+`database/schema.sql` creates all 23 tables on an empty Supabase project. It also records the
 24 Django migrations as applied, so Django sees the schema as up to date.
 
-1. In the Supabase dashboard, open **SQL Editor** on the empty project and paste the whole of `schema.sql`. Run it once.
+1. In the Supabase dashboard, open **SQL Editor** on the empty project and paste the whole of `database/schema.sql`. Run it once.
 2. Check the **Table Editor**: the tables should be there, and each has row-level security enabled.
 3. Put the pooled connection string (port 6543) into `backend/.env` as `DATABASE_URL`, with `DB_SSL_MODE=require`.
 4. Create the first admin with `python manage.py setup_college --username admin --password "..."`.
 
-Do not run `manage.py migrate` against a database created from `schema.sql`. For later model changes, run
+Do not run `manage.py migrate` against a database created from `database/schema.sql`. For later model changes, run
 `makemigrations` and `migrate` against the database, or write the new SQL by hand.
 
 Row-level security blocks access through Supabase's public API keys. Django connects as the database owner,
@@ -112,13 +122,13 @@ at the same moment will queue. Stagger the first logins (for example, by class) 
 
 ## Load test
 
-`k6/students-300.js` simulates 300 students, each logged in as `stuN` and reading the timetable, attendance
+`backend/loadtest/students-300.js` simulates 300 students, each logged in as `stuN` and reading the timetable, attendance
 summary and exams every 10 to 20 seconds. It ramps up over a minute, holds for five minutes, and fails the run
 if more than 1% of requests fail or the 95th percentile is over 800 ms.
 
 ```bash
 python manage.py seed_load_test --students 300 --password "Load-Test-Pass1"   # on a test database only
-k6 run -e BASE_URL=https://manchester-api.onrender.com -e LOAD_PASSWORD="Load-Test-Pass1" k6/students-300.js
+k6 run -e BASE_URL=https://manchester-api.onrender.com -e LOAD_PASSWORD="Load-Test-Pass1" backend/loadtest/students-300.js
 ```
 
 Run it on a staging copy before exam week, and note the results. Load tests on free hosting show what the free
@@ -130,7 +140,7 @@ tier can take. They do not guarantee no defects, and they do not replace a rehea
 Render dashboard, never in git. Frontend: Vercel with `VITE_API_URL` set to the Render address.
 
 Before the first real use:
-- Apply `schema.sql` to the Supabase project, then run `setup_college` for the admin.
+- Apply `database/schema.sql` to the Supabase project, then run `setup_college` for the admin.
 - Set a 5-minute uptime monitor on `https://<api>/api/health`.
 - Run `python manage.py clearsessions` now and then, so expired sessions do not fill the database.
 - Confirm Supabase backups (on the free tier there are none, so export the data regularly).
@@ -151,3 +161,4 @@ cd E:\erp-academics\backend
 # python -m venv .venv
 # pip install -r requirements.txt -r requirements-dev.txt
 
+superadmin / EoF0qeUULBxTkp

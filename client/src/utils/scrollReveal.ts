@@ -1,6 +1,6 @@
 // Boxes that start below the visible area fade and rise into place when they are scrolled to.
 // Everything already on screen shows at once, so nothing is held back on first paint.
-const SEL = 'main .grid > *, main [class*="rounded-2xl"][class*="bg-white"], main [class*="rounded-3xl"][class*="bg-white"], main .mt-tile-card';
+const SEL = 'main .grid > *, main [class*="rounded-2xl"][class*="bg-white"], main [class*="rounded-3xl"][class*="bg-white"], main .mt-tile-card, main .qp .qp-card, main .qp .qp-choice';
 const seen = new WeakSet<Element>();
 
 export const initScrollReveal = () => {

@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource/inter/latin-400.css';
 import '@fontsource/inter/latin-500.css';
@@ -51,12 +51,22 @@ initScrollReveal();
 initUiEffects();
 initSelectMenu();
 
+// The question paper module's print page has a real address because the module opens it in a new tab and its PDF
+// worker loads it by URL. It needs no dashboard around it, so it is shown on its own.
+const PrintPage = lazy(() => import('./pages/QuestionPaperGenerator').then((m) => ({ default: m.QuestionPaperPrintPage })));
+
 createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <BrandProvider><AuthProvider>
-      <CallProvider>
-        <App />
-      </CallProvider>
-    </AuthProvider></BrandProvider>
-  </StrictMode>,
+  window.location.pathname.startsWith('/question-papers/print/') ? (
+    <StrictMode>
+      <Suspense fallback={null}><PrintPage /></Suspense>
+    </StrictMode>
+  ) : (
+    <StrictMode>
+      <BrandProvider><AuthProvider>
+        <CallProvider>
+          <App />
+        </CallProvider>
+      </AuthProvider></BrandProvider>
+    </StrictMode>
+  ),
 );

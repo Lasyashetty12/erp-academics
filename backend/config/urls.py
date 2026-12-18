@@ -19,6 +19,7 @@ urlpatterns = [
     path("api/timetable/", include("apps.timetable.urls")),
     path("api/attendance/", include("apps.attendance.urls")),
     path("api/exams/", include("apps.exams.urls")),
+    path("api/qpaper/", include("qpaper.urls")),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="docs"),
 ]

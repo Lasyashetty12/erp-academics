@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ArrowLeft, Trash2 } from 'lucide-react';
 import { apiFetch } from '../../services/api';
+import { PaperPicker } from './PaperPicker';
 
 type Mode = 'ONLINE' | 'OFFLINE';
 type Status = 'SCHEDULED' | 'LIVE' | 'COMPLETED' | 'CANCELLED';
@@ -94,10 +95,12 @@ function TestDetail({
   testId,
   onBack,
   onChanged,
+  onOpenPapers,
 }: {
   testId: number;
   onBack: () => void;
   onChanged: () => void;
+  onOpenPapers?: () => void;
 }) {
   const [test, setTest] = useState<TestRow | null>(null);
   const [questions, setQuestions] = useState<QuestionRow[]>([]);
@@ -252,6 +255,9 @@ function TestDetail({
             ))}
           </ol>
 
+          <div className="mt-5">
+            <PaperPicker testId={testId} onImported={() => { load().catch(() => undefined); onChanged(); }} onOpenPapers={onOpenPapers} />
+          </div>
           <form onSubmit={addQuestion} className="mt-5 space-y-3 border-t border-[#ded9cf] pt-5">
             <h4 className="font-semibold text-slate-900">Add a question</h4>
             <textarea
@@ -346,7 +352,7 @@ function TestDetail({
   );
 }
 
-export function OnlineTestsPage() {
+export function OnlineTestsPage({ onOpenPapers }: { onOpenPapers?: () => void } = {}) {
   const [tests, setTests] = useState<TestRow[]>([]);
   const [classes, setClasses] = useState<ClassRow[]>([]);
   const [subjects, setSubjects] = useState<SubjectRow[]>([]);
@@ -425,6 +431,7 @@ export function OnlineTestsPage() {
     return (
       <TestDetail
         testId={selected}
+        onOpenPapers={onOpenPapers}
         onBack={() => setSelected(null)}
         onChanged={() => {
           loadTests().catch(() => undefined);

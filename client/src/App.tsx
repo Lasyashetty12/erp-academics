@@ -41,6 +41,7 @@ const ReportsModule = lazyWithRetry(() => import('./pages/ReportsModule').then((
 const LiveClassModule = lazyWithRetry(() => import('./pages/LiveClassModule').then((m) => ({ default: m.LiveClassModule })));
 const TestsAndMarksModule = lazyWithRetry(() => import('./pages/TestsAndMarksModule').then((m) => ({ default: m.TestsAndMarksModule })));
 const ClassesPage = lazyWithRetry(() => import('./pages/ClassesPage').then((m) => ({ default: m.ClassesPage })));
+const QuestionPaperGenerator = lazyWithRetry(() => import('./pages/QuestionPaperGenerator').then((m) => ({ default: m.QuestionPaperGenerator })));
 const BatchesPage = lazyWithRetry(() => import('./pages/BatchesPage').then((m) => ({ default: m.BatchesPage })));
 const QuestionsPage = lazyWithRetry(() => import('./features/questions/QuestionsPage').then((m) => ({ default: m.QuestionsPage })));
 const OnlineTestsPage = lazyWithRetry(() => import('./features/online-tests/OnlineTestsPage').then((m) => ({ default: m.OnlineTestsPage })));
@@ -185,6 +186,7 @@ export function App() {
     'board-marks': 'Board Marks',
     questions: 'Questions Bank',
     'question-papers': 'Question Paper & 4-Set Suite',
+    qpaper: 'Question Paper Generator',
     reports: 'Reports',
     attendance: 'Attendance',
     fee: 'Fee',
@@ -575,7 +577,7 @@ export function App() {
                   <p className="text-xs text-slate-500">{brand.collegeName} • Online & Offline Tests</p>
                 </div>
               </div>
-              {user?.role === 'STUDENT' ? <StudentOnlineTestsPage /> : <OnlineTestsPage />}
+              {user?.role === 'STUDENT' ? <StudentOnlineTestsPage /> : <OnlineTestsPage onOpenPapers={() => setActiveTab('qpaper')} />}
             </div>
           ) : activeTab === 'board-marks' ? (
             <div className="space-y-6 max-w-7xl mx-auto">
@@ -594,6 +596,8 @@ export function App() {
               </div>
               <BoardMarksPage />
             </div>
+          ) : activeTab === 'qpaper' ? (
+            <Suspense fallback={<AcademicLoading />}><QuestionPaperGenerator onBack={() => setActiveTab('dashboard-home')} /></Suspense>
           ) : activeTab === 'questions' ? (<QuestionsPage />) : (activeTab === 'question-papers') ? (
             <div className="space-y-6 max-w-7xl mx-auto">
               <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">

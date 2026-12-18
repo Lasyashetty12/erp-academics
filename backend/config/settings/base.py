@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "apps.exams",
     "apps.campus",
     "apps.workers",
+    "qpaper",  # question paper generator (backend/qpaper, added from the OPG module)
 ]
 
 MIDDLEWARE = [
@@ -204,6 +205,20 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
 }
+
+# ---- Question paper generator (backend/qpaper) ----------------------------
+from qpaper.choices import QPAPER_ENUM_NAME_OVERRIDES  # noqa: E402
+
+SPECTACULAR_SETTINGS["ENUM_NAME_OVERRIDES"] = {**SPECTACULAR_SETTINGS.get("ENUM_NAME_OVERRIDES", {}), **QPAPER_ENUM_NAME_OVERRIDES}
+QPAPER_FRONTEND_URL = env("QPAPER_FRONTEND_URL", "http://localhost:3000")  # the PDF worker opens the print screen here
+QPAPER_PRINT_PATH = "/question-papers/print/{id}"  # the real URL the client serves (see client/src/main.tsx)
+QPAPER_DB_SSLROOTCERT = env("QPAPER_DB_SSLROOTCERT") or None  # Supabase CA certificate for the question banks
+QPAPER_OWNER_ONLY = env_bool("QPAPER_OWNER_ONLY", False)  # True: each user sees only their own papers and questions
+QPAPER_MATHPIX_APP_ID = env("MATHPIX_APP_ID", "")  # the Scan / crop reader; without it typing still works
+QPAPER_MATHPIX_APP_KEY = env("MATHPIX_APP_KEY", "")
+# Only staff use the generator. The module's own default would let any signed-in user (students, parents) in.
+QPAPER_PERMISSION_CLASSES = ["apps.common.permissions.QuestionPaperStaff"]
+DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024  # scanned crops arrive as data URLs (Django's default is 2.5 MB)
 
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "Asia/Kolkata"
