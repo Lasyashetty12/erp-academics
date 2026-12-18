@@ -59,6 +59,17 @@ pytest
 ```
 
 The tests use their own settings and a temporary database. They never touch the shared database.
+`pytest` runs `backend/tests` only. `backend/qpaper/tests` is the Question Paper module's own suite; it expects an
+open API while the ERP limits the module to staff, so about 20 of its tests fail unless that permission is relaxed.
+The ERP's own checks for the module are in `backend/tests/test_qpaper_access.py`.
+
+## Question Paper Generator
+
+A dashboard tile for admin, principal, HOD and teachers (`backend/qpaper` and `client/src/features/qpaper`).
+My papers, New paper (NEET, JEE Main, JEE Advanced, assignment), Question bank (your own questions), Previous
+year (JEE papers by exam, year and series) and Grand tests. A test can bring in the questions of one of your papers.
+Set the `DB_*_URL` question banks, `QPAPER_FRONTEND_URL` and `MATHPIX_*` as listed in `.env.example`.
+Making PDFs needs Chromium on a worker, so it is off on the free Render plan.
 
 ## Authentication
 
@@ -84,6 +95,7 @@ Login is rate-limited per username (`LOGIN_USER_RATE`, default `10/min`) and loo
 | exams | `/api/exams/`, `subjects`, `subjects/<id>/marks`, `<id>/seating` (Celery job, 202) | Staff manage exams; subject teacher enters marks; students see their own seat |
 | exams (workspace) | `/api/exam-workspace/*`, `/api/exam-management/*` | Exam office plans exams; HOD picks free faculty (checked against the live timetable); invigilators show a QR and mark their room; floor attender scans; students see their seat |
 | campus | `/api/blueprint/*`, `/api/hostel/*`, `/api/gate-pass/*`, `/api/announcements`, `/api/calendar`, `/api/sms/*`, `/api/floor-issues`, `/api/fee/*`, `/api/notifications/*`, `/api/workspace/academics` | Blueprint: admin, principal (wardens edit hostels). Hostel and gate pass: wardens, head warden decides. Fee: admin, principal, office staff; students see their own |
+| qpaper | `/api/qpaper/*` (papers, own questions, read-only question banks, previous year papers, PDF jobs) | Admin, principal, HOD and teachers only (`QuestionPaperStaff`) |
 
 Schema: `/api/schema/` (OpenAPI). Interactive docs: `/api/docs/`. The client generates its typed
 API from the schema.

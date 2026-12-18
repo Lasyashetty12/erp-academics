@@ -46,6 +46,32 @@ envVarGroups:
         sync: false
       - key: SENTRY_DSN
         sync: false
+      # Question Paper Generator. The question banks are read-only Postgres databases; a bank left empty is hidden.
+      # Making PDFs needs Chromium on a background worker, which the free plan does not have.
+      - key: DB_PHY_11_URL
+        sync: false
+      - key: DB_PHY_12_URL
+        sync: false
+      - key: DB_CHEM_11_URL
+        sync: false
+      - key: DB_CHEM_12_URL
+        sync: false
+      - key: DB_MATH_11_URL
+        sync: false
+      - key: DB_MATH_12_URL
+        sync: false
+      - key: DB_BIO_11_URL
+        sync: false
+      - key: DB_BIO_12_URL
+        sync: false
+      - key: DB_QBP_CONTROL_PG
+        sync: false
+      - key: QPAPER_FRONTEND_URL # the Vercel site, e.g. https://manchester.vercel.app
+        sync: false
+      - key: MATHPIX_APP_ID
+        sync: false
+      - key: MATHPIX_APP_KEY
+        sync: false
 
 services:
   - type: web
