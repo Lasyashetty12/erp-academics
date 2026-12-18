@@ -4,9 +4,9 @@ import { apiFetch } from '../services/api';
 export interface Brand { collegeName: string; tagline: string; campusName: string; logo: string }
 
 export const DEFAULT_BRAND: Brand = {
-  collegeName: 'Manchester PU College',
+  collegeName: 'Demo College',
   tagline: 'Campus ERP',
-  campusName: 'Manchester Campus',
+  campusName: 'Demo Campus',
   logo: '',
 };
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Avatar } from '../academic/uiPeople';
+import { Avatar } from '../academic/ui';
 import { useAuth } from '../context/AuthContext';
 import { getRoleNavigation } from '../utils/rbac';
 import { ArrowRight } from 'lucide-react';
@@ -36,7 +36,7 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onNavigateTab }) =
                 {user?.role?.replace('_', ' ') || 'INSTITUTIONAL ACCESS'}
               </span>
               <span className="text-xs text-white/70 font-medium">
-                {/* TEMPORARY: displaying the campus as "Manchester Campus" regardless of the
+                {/* TEMPORARY: displaying the campus as "Demo Campus" regardless of the
                     account's real assigned branch, per request — swap this
                     back to the plain currentBranch?.name line below once
                     the proper multi-campus display is sorted out. */}
@@ -48,7 +48,7 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onNavigateTab }) =
             </h1>
             <p className="text-sm font-medium text-white/85">{roleTitle}</p>
             <p className="text-xs text-white/65 max-w-2xl leading-relaxed">
-              {roleSubtitle.replace('Manchester PU College - Manchester Campus', `${brand.collegeName} - ${brand.campusName}`).replace('Manchester PU College', brand.collegeName)}
+              {roleSubtitle.replace('Demo College - Demo Campus', `${brand.collegeName} - ${brand.campusName}`).replace('Demo College', brand.collegeName)}
             </p>
           </div>
 

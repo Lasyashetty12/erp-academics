@@ -1,99 +1,90 @@
+"""Celery background tasks for heavy jobs (SMS, push, OCR/OMR, PDFs, timetable, exams)."""
+from __future__ import annotations
+
+import logging
+from typing import Any
+
 from celery import shared_task
-from django.db import transaction
-from django.utils import timezone
+from django.conf import settings
 
-from apps.academics.models import Room, StudentProfile, Subject
-from apps.exams.models import Exam, ExamSeat, ExamSubject
-from apps.timetable.models import PeriodSlot, TimetableEntry
+from apps.workers.engines.media_vision import process_classroom_photo_sync, render_report_card_pdf
+from apps.workers.engines.omr_ocr import evaluate_omr_submission, extract_ocr_text_from_image
+from apps.workers.notifications_service import send_push_to_users_now, send_sms_now
 
-from .engines.exam_allocation import allocate_seats
-from .engines.timetable import Need, Placement, generate_timetable
+logger = logging.getLogger(__name__)
 
 
-@shared_task(name="workers.generate_timetable")
-def generate_timetable_task(school_class_id=None):
-    """Rebuild the timetable for one class, or for every class that has teachers assigned.
-
-    Slots already used by other classes are respected, so a teacher or room is never double-booked.
-    """
-    from apps.timetable.versions import is_blocked, record_version
-
-    if is_blocked():
-        return {"placed": 0, "unplaced": [], "error": "frozen"}
-
-    subjects = Subject.objects.filter(teacher__isnull=False)
-    if school_class_id:
-        subjects = subjects.filter(school_class_id=school_class_id)
-    subjects = list(subjects)
-    in_scope = {s.school_class_id for s in subjects}
-
-    # Track 1 and Track 2 are scheduled as separate needs, so each teacher is booked
-    # only for their own periods. The engine blocks a teacher in any slot already taken.
-    needs = []
-    for s in subjects:
-        needs.append(Need(s.school_class_id, s.id, s.teacher_id, s.weekly_periods))
-        if s.teacher2_id and s.teacher2_id != s.teacher_id:
-            needs.append(Need(s.school_class_id, s.id, s.teacher2_id, s.weekly_periods))
-    periods = list(PeriodSlot.objects.values_list("number", flat=True))
-    room_ids = list(Room.objects.order_by("name").values_list("id", flat=True))
-
-    with transaction.atomic():
-        others = TimetableEntry.objects.exclude(school_class_id__in=in_scope)
-        existing = [
-            Placement(e.school_class_id, e.subject_id, e.teacher_id, e.room_id, e.day_of_week, e.period_number)
-            for e in others
-        ]
-        TimetableEntry.objects.filter(school_class_id__in=in_scope).delete()
-
-        result = generate_timetable(needs, room_ids, periods, existing=existing)
-
-        TimetableEntry.objects.bulk_create(
-            [
-                TimetableEntry(
-                    school_class_id=p.school_class_id,
-                    subject_id=p.subject_id,
-                    teacher_id=p.teacher_id,
-                    room_id=p.room_id,
-                    day_of_week=p.day,
-                    period_number=p.period_number,
-                )
-                for p in result.placements
-            ]
-        )
-
-    from apps.timetable.views import bump_timetable_version
-
-    record_version(label=f"Generated {timezone.localtime():%d %b %Y, %H:%M}")
-    bump_timetable_version()
-    return {
-        "placed": len(result.placements),
-        "unplaced": [
-            {"school_class": n.school_class_id, "subject": n.subject_id, "missing_periods": missing}
-            for n, missing in result.unplaced
-        ],
-    }
-
-
-@shared_task(name="workers.allocate_exam_seating")
-def allocate_exam_seating_task(exam_id):
-    """Assign every student in the exam's classes to a room seat, replacing any earlier plan."""
-    exam = Exam.objects.get(pk=exam_id)
-    class_ids = ExamSubject.objects.filter(exam=exam).values_list("subject__school_class_id", flat=True)
-    students = list(
-        StudentProfile.objects.filter(school_class_id__in=set(class_ids)).values_list(
-            "id", "school_class_id", "roll_number"
-        )
+@shared_task(ignore_result=True)
+def send_sms_task(
+    branch_id: str,
+    phone: str,
+    message: str,
+    trigger: str,
+    recipient_name: str | None = None,
+    related_entity_type: str | None = None,
+    related_entity_id: str | None = None,
+    sent_by_id: str | None = None,
+    skip_workflow_check: bool = False,
+) -> bool:
+    """Async SMS dispatch task executed by Render Celery worker."""
+    sent, _ = send_sms_now(
+        branch_id=branch_id,
+        phone=phone,
+        message=message,
+        trigger=trigger,
+        recipient_name=recipient_name,
+        related_entity_type=related_entity_type,
+        related_entity_id=related_entity_id,
+        sent_by_id=sent_by_id,
+        skip_workflow_check=skip_workflow_check,
     )
-    rooms = list(Room.objects.order_by("name").values_list("id", "capacity"))
+    return sent
 
-    seats = allocate_seats(students, rooms)  # raises CapacityError before anything is written
 
-    with transaction.atomic():
-        ExamSeat.objects.filter(exam=exam).delete()
-        ExamSeat.objects.bulk_create(
-            [
-                ExamSeat(exam=exam, student_id=s.student_id, room_id=s.room_id, seat_number=s.seat_number)
-                for s in seats
-            ]
-        )
-    return {"seated": len(seats)}
+@shared_task(ignore_result=True)
+def send_push_to_users_task(user_ids: list[str], payload: dict[str, Any]) -> int:
+    """Async Web Push delivery task executed by Render Celery worker."""
+    return send_push_to_users_now(user_ids, payload)
+
+
+@shared_task
+def process_classroom_photo_task(lecture_session_id: str, photo_url: str = "") -> dict[str, Any]:
+    """Run vision face/attendance detection outside web requests."""
+    return process_classroom_photo_sync(lecture_session_id, photo_url)
+
+
+@shared_task
+def evaluate_omr_task(payload: dict[str, Any]) -> dict[str, Any]:
+    """Evaluate OMR bubble payload inside Celery worker."""
+    return evaluate_omr_submission(payload)
+
+
+@shared_task
+def ocr_image_task(image_bytes: bytes) -> dict[str, Any]:
+    """Run OpenCV + OCR extraction inside Celery worker."""
+    return extract_ocr_text_from_image(image_bytes)
+
+
+@shared_task
+def generate_report_card_pdf_task(report: dict[str, Any]) -> bytes:
+    """Generate ReportLab PDF report card inside Celery worker."""
+    return render_report_card_pdf(report)
+
+
+@shared_task(ignore_result=True)
+def notify_exam_published_task(exam_id: str) -> int:
+    """Fan out exam-published notifications to invigilators, students, and parents."""
+    from apps.exams.notifications import notify_exam_published
+
+    return notify_exam_published(exam_id)
+
+
+def dispatch_async(task, *args, **kwargs):
+    """Queue Celery task when Redis broker is active, else run inline cleanly."""
+    if getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False):  # no broker here; trying to reach one takes seconds
+        return task(*args, **kwargs)
+    try:
+        return task.delay(*args, **kwargs)
+    except Exception:
+        logger.warning("Celery broker unavailable; executing task %s inline.", task.name)
+        return task(*args, **kwargs)

@@ -1,4 +1,4 @@
-﻿import {
+import {
   IconDashboard,
   IconStaffs,
   IconStudents,
@@ -41,42 +41,7 @@ export interface NavItemConfig {
   isOtherTool?: boolean;
 }
 
-// Tabs whose screens are connected to the Django API. Add a tab here when its screen is wired up.
-export const LIVE_TABS = new Set<string>(['dashboard-home', 'staffs', 'students', 'classes', 'batches', 'admission', 'attendance', 'timetable', 'timetable-generator', 'leaderboard', 'report-card', 'board-marks', 'questions', 'tests']);
-
-// Modules shown in the workspace, sidebar and Ctrl K search. The Dashboard entry stays so the
-// sidebar can always return home.
-export const SHOWN_TABS = new Set<string>([
-  'dashboard-home',
-  'staffs',
-  'students',
-  'classes',
-  'batches',
-  'admission',
-  'attendance',
-  'timetable',
-  'timetable-generator',
-  'tests',
-  'board-marks',
-  'questions',
-  'reports',
-  'report-card',
-  'leaderboard',
-  'live-class'
-]);
-
-// Every role's tiles are shown. Tiles whose screen is not wired to the API yet open the
-// "coming soon" card (see App.tsx), so the workspace is never empty.
-export function getRoleNavigation(role: UserRole | string | undefined): ReturnType<typeof allRoleNavigation> {
-  const nav = allRoleNavigation(role);
-  return {
-    ...nav,
-    menuItems: nav.menuItems.filter((i) => SHOWN_TABS.has(i.targetTab)),
-    otherTools: nav.otherTools.filter((i) => SHOWN_TABS.has(i.targetTab))
-  };
-}
-
-function allRoleNavigation(role: UserRole | string | undefined): {
+export function getRoleNavigation(role: UserRole | string | undefined): {
   menuItems: NavItemConfig[];
   otherTools: NavItemConfig[];
   roleTitle: string;
@@ -97,6 +62,7 @@ function allRoleNavigation(role: UserRole | string | undefined): {
           { id: 'my-exam-duty', label: 'My Exam Duties', icon: IconNotifications, targetTab: 'my-exam-duty', description: 'Duties assigned to you with exam details' },
           { id: 'counsellings', label: 'Counselling', icon: IconCounsellings, targetTab: 'counsellings', description: 'Log & track student counselling sessions' },
           { id: 'college-calendar', label: 'College Calendar', icon: IconCalendar, targetTab: 'college-calendar', description: 'Holidays, exams & institutional events' },
+          { id: 'floor-issues', label: 'Reporting Issues', icon: IconIssues, targetTab: 'floor-issues', description: 'Report a problem and follow what happens' },
           { id: 'noticeboard', label: 'Announcements & Noticeboard', icon: IconNoticeboard, targetTab: 'noticeboard', description: 'Campus circulars & academic notices' },
           { id: 'settings', label: 'Notifications', icon: IconNotifications, targetTab: 'settings', description: 'Your alerts & device notification settings' }
         ],
@@ -119,6 +85,7 @@ function allRoleNavigation(role: UserRole | string | undefined): {
           { id: 'my-exam-duty', label: 'Exam Notifications', icon: IconNotifications, targetTab: 'my-exam-duty', description: 'Exam requests and the duties you were assigned' },
           { id: 'invigilator-requests', label: 'Duty Requests', icon: IconExamManagement, targetTab: 'invigilator-requests', description: 'Pick free faculty when Exam Management asks' },
           { id: 'college-calendar', label: 'College Calendar', icon: IconCalendar, targetTab: 'college-calendar', description: 'Holidays, exams & institutional events' },
+          { id: 'floor-issues', label: 'Reporting Issues', icon: IconIssues, targetTab: 'floor-issues', description: 'Report a problem and follow what happens' },
           { id: 'noticeboard', label: 'Noticeboard', icon: IconNoticeboard, targetTab: 'noticeboard', description: 'Institutional circulars' },
           { id: 'settings', label: 'Notifications', icon: IconNotifications, targetTab: 'settings', description: 'Your alerts & device notification settings' }
         ],
@@ -140,6 +107,8 @@ function allRoleNavigation(role: UserRole | string | undefined): {
           { id: 'gate-pass', label: 'My Outpass Requests', icon: IconGatePass, targetTab: 'gate-pass', description: 'Apply for gate pass & view OTP status' },
           { id: 'exam-seating', label: 'Exam Seating', icon: IconExamManagement, targetTab: 'exam-seating', description: 'Room, floor and seat for upcoming exams' },
           { id: 'hostel', label: 'Hostel Info', icon: IconHostel, targetTab: 'hostel', description: 'Room, floor & mess details' },
+          { id: 'parent-connect', label: 'Parent Connect', icon: IconParentConnect, targetTab: 'parent-connect', description: 'Voice call your parents from the hostel' },
+          { id: 'floor-issues', label: 'Reporting Issues', icon: IconIssues, targetTab: 'floor-issues', description: 'Report a problem and follow what happens' },
           { id: 'noticeboard', label: 'Noticeboard', icon: IconNoticeboard, targetTab: 'noticeboard', description: 'Exam dates & college announcements' }
         ],
         otherTools: [
@@ -156,7 +125,9 @@ function allRoleNavigation(role: UserRole | string | undefined): {
           { id: 'attendance', label: 'Daily Attendance', icon: IconAttendance, targetTab: 'attendance', description: 'Subject-wise class attendance log' },
           { id: 'gate-pass', label: 'Outpass Approvals (OTP)', icon: IconGatePass, targetTab: 'gate-pass', description: 'Verify pickup person & approve outpass' },
           { id: 'exam-seating', label: 'Exam Seating', icon: IconExamManagement, targetTab: 'exam-seating', description: "Your ward's room, floor and seat for upcoming exams" },
+          { id: 'parent-connect', label: 'Parent Connect', icon: IconParentConnect, targetTab: 'parent-connect', description: 'Voice call your ward during calling hours' },
           { id: 'fee', label: 'Fee & Dues', icon: IconFee, targetTab: 'fee', description: 'Fee receipts & payment breakdown' },
+          { id: 'floor-issues', label: 'Reporting Issues', icon: IconIssues, targetTab: 'floor-issues', description: 'Report a problem and follow what happens' },
           { id: 'noticeboard', label: 'College Notices', icon: IconNoticeboard, targetTab: 'noticeboard', description: 'Circulars from Principal office' }
         ],
         otherTools: [
@@ -174,7 +145,7 @@ function allRoleNavigation(role: UserRole | string | undefined): {
           { id: 'attendance', label: 'Daily Lecture Record', icon: IconAttendance, targetTab: 'attendance', description: 'Consolidated classroom log sheet (includes syllabus/topic taught)' },
           { id: 'invigilation-scan', label: 'Exam Invigilation Attendance', icon: IconExamManagement, targetTab: 'invigilation-scan', description: "Scan an invigilator's duty QR to verify attendance" },
           { id: 'timetable', label: 'Floor Timetable', icon: IconTimetable, targetTab: 'timetable', description: 'Room 201-204 scheduled lectures' },
-          { id: 'floor-issues', label: 'Reporting Issues', icon: IconIssues, targetTab: 'floor-issues', description: 'Report maintenance/operational issues on your floor' },
+          { id: 'floor-issues', label: 'Reporting Issues', icon: IconIssues, targetTab: 'floor-issues', description: 'Report a problem and follow what happens' },
           { id: 'noticeboard', label: 'Announcements & Duty Notices', icon: IconNoticeboard, targetTab: 'noticeboard', description: 'Daily floor assignments' },
           { id: 'settings', label: 'Notifications', icon: IconNotifications, targetTab: 'settings', description: 'Your alerts & device notification settings' }
         ],
@@ -189,6 +160,7 @@ function allRoleNavigation(role: UserRole | string | undefined): {
           { id: 'dashboard', label: 'Security Dashboard', icon: IconDashboard, targetTab: 'dashboard-home', description: 'Active gate passes & campus alerts' },
           { id: 'gate-pass', label: 'Gate Pass & Outpass', icon: IconGatePass, targetTab: 'gate-pass', description: 'Scan 4-digit code & record exit/entry' },
           { id: 'students', label: 'Student Identification', icon: IconStudents, targetTab: 'students', description: 'Quick search student ID & photos' },
+          { id: 'floor-issues', label: 'Reporting Issues', icon: IconIssues, targetTab: 'floor-issues', description: 'Report a problem and follow what happens' },
           { id: 'noticeboard', label: 'Security Circulars', icon: IconNoticeboard, targetTab: 'noticeboard', description: 'Gate protocols & instructions' }
         ],
         otherTools: []
@@ -207,6 +179,8 @@ function allRoleNavigation(role: UserRole | string | undefined): {
           { id: 'gate-pass', label: 'Hostel Outpasses', icon: IconGatePass, targetTab: 'gate-pass', description: 'Review hosteller check-in/out' },
           { id: 'students', label: 'Hosteller Registry & Admission', icon: IconStudents, targetTab: 'students', description: 'Resident student profile & emergency contacts' },
           { id: 'discipline', label: 'Student Discipline', icon: IconDiscipline, targetTab: 'discipline', description: 'Log & track hosteller discipline incidents' },
+          { id: 'floor-issues', label: 'Reporting Issues', icon: IconIssues, targetTab: 'floor-issues', description: 'Report a problem and follow what happens' },
+          { id: 'parent-connect', label: 'Parent Connect', icon: IconParentConnect, targetTab: 'parent-connect', description: 'Calling hours, live calls & call log' },
           // Announcements are a Head Warden privilege only — a regular
           // Warden doesn't get to broadcast hostel-wide notices.
           ...(role === 'HEAD_WARDEN'
@@ -226,6 +200,7 @@ function allRoleNavigation(role: UserRole | string | undefined): {
           { id: 'staffs', label: 'Staff Directory', icon: IconStaffs, targetTab: 'staffs', description: 'Non-teaching personnel directory' },
           { id: 'students', label: 'Student Admissions', icon: IconStudents, targetTab: 'students', description: 'Student registry & records' },
           { id: 'fee', label: 'Accounts & Fee Desk', icon: IconFee, targetTab: 'fee', description: 'Fee records & receipts' },
+          { id: 'floor-issues', label: 'Reporting Issues', icon: IconIssues, targetTab: 'floor-issues', description: 'Report a problem and follow what happens' },
           { id: 'noticeboard', label: 'Noticeboard', icon: IconNoticeboard, targetTab: 'noticeboard', description: 'Administrative announcements' }
         ],
         otherTools: [
@@ -236,11 +211,12 @@ function allRoleNavigation(role: UserRole | string | undefined): {
     case 'EXAM_DEPARTMENT':
       return {
         roleTitle: 'Exam Department Workspace',
-        roleSubtitle: 'PU-level examination scheduling, seating and invigilation for Manchester PU College.',
+        roleSubtitle: 'PU-level examination scheduling, seating and invigilation for Demo College.',
         menuItems: [
           { id: 'dashboard', label: 'Dashboard', icon: IconDashboard, targetTab: 'dashboard-home' },
           { id: 'exam-management', label: 'Exam Management', icon: IconExamManagement, targetTab: 'exam-management', description: 'Exams, rooms, seating & invigilation' },
           { id: 'questions', label: 'Question Paper Suite', icon: IconQuestions, targetTab: 'questions', description: 'Institutional 4-Set Question Paper Generator (75k+ Qs)' },
+          { id: 'floor-issues', label: 'Reporting Issues', icon: IconIssues, targetTab: 'floor-issues', description: 'Report a problem and follow what happens' },
           { id: 'noticeboard', label: 'Noticeboard', icon: IconNoticeboard, targetTab: 'noticeboard' },
           { id: 'settings', label: 'Settings', icon: IconSettings, targetTab: 'settings' }
         ],
@@ -252,7 +228,7 @@ function allRoleNavigation(role: UserRole | string | undefined): {
     default:
       return {
         roleTitle: 'Institutional Management ERP',
-        roleSubtitle: 'Complete executive administration of Manchester PU College - Manchester Campus.',
+        roleSubtitle: 'Complete executive administration of Demo College - Demo Campus.',
         menuItems: [
           { id: 'dashboard', label: 'Dashboard', icon: IconDashboard, targetTab: 'dashboard-home' },
           { id: 'staffs', label: 'Staffs', icon: IconStaffs, targetTab: 'staffs' },
@@ -273,17 +249,16 @@ function allRoleNavigation(role: UserRole | string | undefined): {
           { id: 'counsellings', label: 'Counsellings', icon: IconCounsellings, targetTab: 'counsellings' },
           { id: 'college-calendar', label: 'College Calendar', icon: IconCalendar, targetTab: 'college-calendar' },
           { id: 'discipline', label: 'Student Discipline', icon: IconDiscipline, targetTab: 'discipline' },
-          { id: 'floor-issues', label: 'Reported Issues', icon: IconIssues, targetTab: 'floor-issues' },
+          { id: 'floor-issues', label: 'Reporting Issues', icon: IconIssues, targetTab: 'floor-issues' },
           { id: 'hostel', label: 'Hostel', icon: IconHostel, targetTab: 'hostel' },
           { id: 'gate-pass', label: 'Gate Pass', icon: IconGatePass, targetTab: 'gate-pass' },
           { id: 'blueprint', label: 'Blueprint', icon: IconBlueprint, targetTab: 'blueprint' },
           { id: 'admission', label: 'Admission', icon: IconAdmission, targetTab: 'admission' },
           { id: 'leaderboard', label: 'Leaderboard', icon: IconLeaderboard, targetTab: 'leaderboard' },
-          { id: 'report-card', label: 'Report Card', icon: IconReportCard, targetTab: 'report-card', description: 'Enter subject teacher remarks & grades' },
+          { id: 'parent-connect', label: 'Parent Connect', icon: IconParentConnect, targetTab: 'parent-connect' },
           { id: 'settings', label: 'Settings', icon: IconSettings, targetTab: 'settings' },
         ],
         otherTools: []
       };
   }
 }
-

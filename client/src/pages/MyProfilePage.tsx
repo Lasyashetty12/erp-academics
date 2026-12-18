@@ -1,5 +1,5 @@
 import React from 'react';
-import { PhotoBox } from '../academic/uiPeople';
+import { PhotoBox } from '../academic/ui';
 import { useAuth } from '../context/AuthContext';
 import { UserCircle, Mail, Phone, Building2, Briefcase } from 'lucide-react';
 
@@ -19,7 +19,7 @@ const ROLE_LABELS: Record<string, string> = {
 // richer role-specific profile page of their own (e.g. Floor In-Charge).
 // Pulls straight from the already-loaded auth session — no extra fetch.
 export const MyProfilePage: React.FC = () => {
-  const { user, setMyPhoto } = useAuth();
+  const { user, updateMe } = useAuth();
 
   if (!user) return null;
 
@@ -28,7 +28,7 @@ export const MyProfilePage: React.FC = () => {
       <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-5">
         <div className="flex items-center gap-4 border-b border-slate-100 pb-4">
           <div className="rounded-2xl bg-[#8f1218]">
-            <PhotoBox name={user.name} src={user.avatar_url} uploadTo={user.role === 'STUDENT' ? undefined : '/people/me/photo'} onUploaded={setMyPhoto} size={84} />
+            <PhotoBox name={user.name} src={user.avatar_url} uploadTo={user.role === 'STUDENT' ? undefined : '/people/me/photo'} onUploaded={(url) => updateMe({ avatar_url: url })} size={84} />
           </div>
           <div>
             <h2 className="text-lg font-bold text-slate-900">{user.name}</h2>

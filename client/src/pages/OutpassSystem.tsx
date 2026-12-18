@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { showToast } from '../utils/toast';
-import { Avatar } from '../academic/uiPeople';
+import { Avatar } from '../academic/ui';
 import { apiFetch } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { CameraModal } from '../components/CameraModal';

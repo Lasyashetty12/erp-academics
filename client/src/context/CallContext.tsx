@@ -1,7 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useAuth } from './AuthContext';
 import { pcApi, PcContact } from '../services/parentConnect';
-import { PARENT_CONNECT_ENABLED } from '../utils/features';
 
 export type CallPhase = 'calling' | 'ringing' | 'connecting' | 'connected' | 'ended';
 export interface ActiveCall {
@@ -154,7 +153,7 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   useEffect(() => {
-    if (!eligible || !PARENT_CONNECT_ENABLED) return;
+    if (!eligible) return;
     let stop = false; let timer: number | undefined;
     const tick = async () => {
       if (stop) return;

@@ -1,10 +1,11 @@
 {
-  "name": "manchester-erp-client",
+  "name": "demo-erp-client",
   "private": true,
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/bundle-paper-studio.mjs && vite",
+    "prebuild": "node scripts/bundle-paper-studio.mjs",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",

@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Bell, BellOff, BellRing, ImagePlus, Palette, RotateCcw, ShieldAlert, Smartphone } from 'lucide-react';
+import { PageHead, TabBar } from '../academic/ui';
+import { usePS } from '../academic/persist';
 import { useAuth } from '../context/AuthContext';
 import { useBrand } from '../context/BrandContext';
 import {
   getPushStatus, enablePushNotifications, disablePushNotifications, PushStatus
 } from '../utils/pushNotifications';
+import { AccountSettings } from './AccountSettings';
 
 const cardCls = 'bg-white rounded-2xl border border-slate-200 shadow-xs';
 
@@ -47,7 +50,7 @@ const BrandingCard: React.FC = () => {
     setBusy(false);
   };
   const onSave = () => run(async () => { await save({ ...form, ...(logo !== null ? { logo } : {}) }); setLogo(null); }, 'Saved. The new name and logo now show everywhere.');
-  const onReset = () => run(async () => { await reset(); setForm({ collegeName: 'Manchester PU College', tagline: 'Campus ERP', campusName: 'Manchester Campus' }); setLogo(null); }, 'Back to the original name and logo.');
+  const onReset = () => run(async () => { await reset(); setForm({ collegeName: 'Demo College', tagline: 'Campus ERP', campusName: 'Demo Campus' }); setLogo(null); }, 'Back to the original name and logo.');
 
   return (
     <div className={`${cardCls} p-6 space-y-4`}>
@@ -90,8 +93,24 @@ const BrandingCard: React.FC = () => {
   );
 };
 
-export const SettingsPage: React.FC = () => {
+const COLLEGE = 'College settings';
+const NOTIFICATIONS = 'Notifications';
+
+export const SettingsPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const { user } = useAuth();
+  const [tab, setTab] = usePS('settings', 'tab', COLLEGE);
+  if (user?.role !== 'ADMIN' && user?.role !== 'PRINCIPAL') return <div className="max-w-2xl mx-auto"><NotificationSettings /></div>;
+  const account = user.role === 'ADMIN' ? 'Admin settings' : 'My account';
+  return (
+    <div className="space-y-5 max-w-4xl mx-auto">
+      <PageHead title="Settings" sub="College details, your account and notifications" onBack={onBack} />
+      <TabBar items={[COLLEGE, account, NOTIFICATIONS]} value={tab} onChange={setTab} />
+      {tab === COLLEGE ? <BrandingCard /> : tab === account ? <AccountSettings /> : <NotificationSettings />}
+    </div>
+  );
+};
+
+const NotificationSettings: React.FC = () => {
   const [status, setStatus] = useState<PushStatus | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -135,8 +154,7 @@ export const SettingsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 max-w-2xl mx-auto">
-      {(user?.role === 'ADMIN' || user?.role === 'PRINCIPAL') && <BrandingCard />}
+    <div className="space-y-6">
       <div className={`${cardCls} p-6`}>
         <div className="flex items-center gap-2 mb-1">
           <Bell className="w-5 h-5 text-indigo-600" />

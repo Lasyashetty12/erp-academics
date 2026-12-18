@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "demo-erp-backend"
+version = "1.0.0"
+description = "Demo ERP (Campus ERP) Django 5 + DRF + Celery Backend"
+requires-python = ">=3.12"
+dependencies = [
+  "Django>=5.1,<5.2",
+  "djangorestframework>=3.15,<3.17",
+  "djangorestframework-simplejwt>=5.4,<6.0",
+  "drf-spectacular>=0.28,<0.30",
+  "django-cors-headers>=4.6,<5.0",
+  "django-redis>=5.4,<6.0",
+  "django-storages[s3]>=1.14,<2.0",
+  "boto3>=1.35,<2.0",
+  "celery>=5.4,<6.0",
+  "redis>=5.0,<6.0",
+  "psycopg[binary]>=3.2,<4.0",
+  "dj-database-url>=2.3,<4.0",
+  "python-dotenv>=1.0,<2.0",
+  "gunicorn>=23.0,<24.0",
+  "whitenoise>=6.8,<7.0",
+  "Pillow>=11.0,<13.0",
+  "reportlab>=4.2,<5.0",
+  "sentry-sdk[django,celery]>=2.19,<3.0",
+  "pywebpush>=2.0,<3.0",
+]
+
+[project.optional-dependencies]
+vision = [
+  "opencv-python-headless>=4.10,<5.0",
+  "pytesseract>=0.3.13,<1.0",
+  "numpy>=1.26,<3.0",
+]
+ocr-paddle = [
+  "paddleocr>=2.9,<4.0",
+]
+dev = [
+  "pytest>=8.3,<9.0",
+  "pytest-django>=4.9,<5.0",
+  "ruff>=0.8,<1.0",
+]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+python_files = ["tests.py", "test_*.py", "*_tests.py"]
+addopts = "--reuse-db"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"

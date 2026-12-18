@@ -1,10 +1,12 @@
-# Render Blueprint for the free tier: one web service, no Redis, no worker.
-# Free-tier limits: 512 MB RAM, 0.1 CPU, sleeps after 15 minutes idle (about a minute to wake).
-# Background workers have no free plan, so timetable and seating jobs run inline in the web service.
-# Secrets marked `sync: false` are entered in the Render dashboard and never committed.
+# Render Blueprint for the Django API (frontend stays on Vercel).
+# Secrets marked `sync: false` are entered once in the Render dashboard and never committed.
+#
+# Cookie auth: serve the API from a subdomain of the frontend's domain (e.g. app.example.com +
+# api.example.com behind Cloudflare). Same-site cookies keep working in Safari/Firefox, which block
+# third-party cookies between *.vercel.app and *.onrender.com.
 
 envVarGroups:
-  - name: manchester-shared
+  - name: demo-erp-shared
     envVars:
       - key: DJANGO_SETTINGS_MODULE
         value: config.settings.prod
@@ -12,50 +14,102 @@ envVarGroups:
         value: "3.13.1"
       - key: DJANGO_SECRET_KEY
         generateValue: true
-      - key: DJANGO_DEBUG
-        value: "0"
-      - key: DJANGO_ALLOWED_HOSTS # e.g. manchester-api.onrender.com
-        sync: false
-      - key: CORS_ALLOWED_ORIGINS # the Vercel site, e.g. https://manchester.vercel.app
-        sync: false
-      - key: COOKIE_SAMESITE # None while the site is on vercel.app and the API on onrender.com
-        value: None
       - key: DATABASE_URL # Supabase transaction pooler (port 6543)
         sync: false
       - key: DB_SSL_MODE
         value: require
-      - key: DB_CONN_MAX_AGE
-        value: "60"
-      - key: LOGIN_USER_RATE
-        value: 10/min
-      - key: LOGIN_IP_RATE
-        value: 300/min
-      # Photos: set R2_ENABLED to 1 once the Cloudflare R2 bucket and the five R2_* keys below are filled in.
-      # Render's free disk is wiped on every redeploy, so with R2 off uploaded photos are lost.
-      - key: R2_ENABLED
-        value: "0"
+      - key: DJANGO_ALLOWED_HOSTS # e.g. api.example.com,demo-erp-api.onrender.com
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS # exact frontend origin(s), e.g. https://app.example.com
+        sync: false
+      - key: COOKIE_DOMAIN # e.g. .example.com when app/api share a parent domain
+        sync: false
+      - key: COOKIE_SAMESITE # None while the app is on *.vercel.app and the API on *.onrender.com; Lax once both share your domain
+        sync: false
+      - key: R2_ENABLED # False until the Cloudflare R2 bucket and the R2_* keys below are set, then True
+        sync: false
       - key: R2_BUCKET
         sync: false
-      - key: R2_ENDPOINT # https://<account-id>.r2.cloudflarestorage.com
+      - key: R2_ENDPOINT
         sync: false
       - key: R2_ACCESS_KEY_ID
         sync: false
       - key: R2_SECRET_ACCESS_KEY
         sync: false
-      - key: R2_PUBLIC_BASE_URL # public bucket URL, e.g. https://photos.example.com or https://pub-xxxx.r2.dev
+      - key: R2_PUBLIC_BASE_URL
         sync: false
       - key: SENTRY_DSN
         sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: EMAIL_HOST # e.g. smtp.gmail.com; password change codes need it
+        sync: false
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: SMS_WEBHOOK_URL
+        sync: false
+      - key: SMS_API_KEY
+        sync: false
+      # 8 read-only question-bank databases (Paper Studio / question papers)
+      - key: DB_MATH_11_URL
+        sync: false
+      - key: DB_MATH_12_URL
+        sync: false
+      - key: DB_PHY_11_URL
+        sync: false
+      - key: DB_PHY_12_URL
+        sync: false
+      - key: DB_CHEM_11_URL
+        sync: false
+      - key: DB_CHEM_12_URL
+        sync: false
+      - key: DB_BIO_11_URL
+        sync: false
+      - key: DB_BIO_12_URL
+        sync: false
 
 services:
+  # Redis: sessions/cache, DRF rate limits, Celery broker + results.
+  - type: keyvalue
+    name: demo-erp-redis
+    region: singapore # same region as the Supabase database (ap-southeast-1)
+    plan: starter
+    maxmemoryPolicy: noeviction # Celery queues must never be evicted
+    ipAllowList: [] # internal network only
+
+  # Regular, always-on API.
   - type: web
-    name: manchester-api
-    region: singapore # same region as the Supabase project
+    name: demo-erp-api
+    region: singapore # same region as the Supabase database (ap-southeast-1)
     runtime: python
     rootDir: backend
-    plan: free
+    plan: standard
     buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
-    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 8 --timeout 30 --max-requests 1000 --max-requests-jitter 100
+    preDeployCommand: python manage.py migrate --noinput
+    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 3 --threads 4 --timeout 60
     healthCheckPath: /api/health
     envVars:
-      - fromGroup: manchester-shared
+      - fromGroup: demo-erp-shared
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: demo-erp-redis, property: connectionString }
+
+  # A separate scaled-out "peak" API for exam days (plan: pro, 2-6 instances) was removed to keep costs
+  # down. Before results/seating publish days, raise demo-erp-api's plan or instance count instead.
+
+  # Background jobs: SMS, Web Push, exam-publish fan-out, OMR/OCR, report-card PDFs.
+  - type: worker
+    name: demo-erp-celery
+    region: singapore # same region as the Supabase database (ap-southeast-1)
+    runtime: python
+    rootDir: backend
+    plan: standard
+    buildCommand: pip install -r requirements.txt
+    startCommand: celery -A config worker -l info --concurrency 2
+    envVars:
+      - fromGroup: demo-erp-shared
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: demo-erp-redis, property: connectionString }

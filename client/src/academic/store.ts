@@ -5,8 +5,6 @@ const read = <T,>(key: string, fallback: T): T => {
 };
 const write = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
 
-export const getPhoto = (id?: string): string | undefined => (id ? read<string | undefined>('mt-photo:' + id, undefined) : undefined);
-export const savePhoto = (id: string, dataUrl: string) => write('mt-photo:' + id, dataUrl);
 export const getEdits = (id: string): Record<string, string> => read('mt-edit:' + id, {});
 export const saveEdits = (id: string, edits: Record<string, string>) => write('mt-edit:' + id, edits);
 
@@ -24,7 +22,7 @@ export const compressImage = (file: File, max = 360): Promise<string> =>
     img.src = url;
   });
 
-/** Shrink a picked photo and save it on the server; resolves to the saved photo address. */
+/** Shrink a picked photo and save it on the server; resolves to the saved photo's address. */
 export const uploadPhoto = async (path: string, file: File): Promise<string> => {
   const small = await (await fetch(await compressImage(file, 480))).blob();
   const body = new FormData();

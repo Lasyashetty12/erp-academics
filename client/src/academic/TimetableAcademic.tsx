@@ -2,7 +2,6 @@ import { usePS } from './persist';
 import React, { useState } from 'react';
 import { SLOTS, WEEKDAYS, staffWeekLoad, allSections, getStandards, getTimetables, sectionById, staffById, standardTotals } from './sampleData';
 import { TimetableGenerator } from './TimetableGenerator';
-import { TimetableAdmin } from './TimetableAdmin';
 import { DeptWorkload, collegePeriods, sectionPeriods, teacherPeriods } from './workload';
 import { MyClassGroups } from './ClassPicker';
 import { Avatar, Chip, PageHead, PickCard, Pill, StandardIcon, SubjectIcon, Card } from './ui';
@@ -10,8 +9,6 @@ import { Avatar, Chip, PageHead, PickCard, Pill, StandardIcon, SubjectIcon, Card
 type Nav = { v: 'gen' } | { v: 'home' } | { v: 'std'; std: string } | { v: 'sec'; sec: string };
 
 export const TimetableAcademic: React.FC<{ onExit: () => void; only?: string[]; staffId?: string }> = ({ onExit, only, staffId }) => {
-  // The admin view reads the real timetable from the API. The teacher view (only) still uses sample data for now.
-  if (!only) return <TimetableAdmin onExit={onExit} />;
   const [nav, setNav] = usePS<Nav>('timetable', 'nav', { v: 'home' });
 
   if (only && (nav.v === 'home' || nav.v === 'std')) {
@@ -30,7 +27,7 @@ export const TimetableAcademic: React.FC<{ onExit: () => void; only?: string[]; 
   if (nav.v === 'home') {
     return (
       <div className="space-y-6 max-w-7xl mx-auto">
-        <PageHead title="Timetable" sub={`Manchester PU College · ${allSections().length} sections`} onBack={onExit} right={<button onClick={() => setNav({ v: 'gen' })} className="px-4 py-2 rounded-xl bg-[#a3161b] text-white text-xs font-semibold">Timetable generator</button>} />
+        <PageHead title="Timetable" sub={`Demo College · ${allSections().length} sections`} onBack={onExit} right={<button onClick={() => setNav({ v: 'gen' })} className="px-4 py-2 rounded-xl bg-[#a3161b] text-white text-xs font-semibold">Timetable generator</button>} />
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {standards.map((s) => { const t = standardTotals(s); return <PickCard key={s.id} icon={<StandardIcon id={s.id} />} title={s.full} lines={[`${t.classes} Classes`, `${t.students} Students`]} onClick={() => setNav({ v: 'std', std: s.id })} />; })}
         </div>

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { ALL_DEPTS, NewStaff, SubjectName, TEACHING_SUBJECTS, STREAM_LABEL, addSection, addStaff, addStudent, allSections, getStaff, getStandards, Staff, Student } from './sampleData';
-import { NumberInput } from '../components/NumberInput';
 
 const input = 'w-full px-3 py-2 rounded-xl border border-[#ded9cf] bg-white text-sm text-slate-900 outline-none focus:border-[#a3161b]';
 
@@ -56,7 +55,7 @@ export const AddStaffModal: React.FC<{ dept?: SubjectName; onClose: () => void; 
       <F label="Email"><input className={input} type="email" value={f.email} onChange={(e) => set('email', e.target.value)} /></F>
       <F label="Employee ID"><input className={input} value={f.empId} onChange={(e) => set('empId', e.target.value)} placeholder="Auto if empty" /></F>
       <F label="Qualification"><input className={input} value={f.qualification} onChange={(e) => set('qualification', e.target.value)} /></F>
-      <F label="Experience (years)"><NumberInput className={input} type="number" min={0} value={f.experience} onChange={(e) => set('experience', Number(e.target.value) || 0)} /></F>
+      <F label="Experience (years)"><input className={input} type="number" min={0} value={f.experience} onChange={(e) => set('experience', Number(e.target.value) || 0)} /></F>
       <F label="Region"><input className={input} value={f.region} onChange={(e) => set('region', e.target.value)} /></F>
       <F label="Date of joining"><input className={input} type="date" value={f.joined} onChange={(e) => set('joined', e.target.value)} /></F>
     </Modal>

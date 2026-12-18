@@ -5,7 +5,7 @@ import { apiFetch } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { showToast } from '../utils/toast';
 import { doneOpen, hasReturn, peekOpen, returnBack, usePS } from './persist';
-import { Avatar, Card, Chip, EditableCard, Empty, PageHead, PhotoBox, PickCard, Pill, StandardIcon, TabBar } from './uiPeople';
+import { Avatar, Card, Chip, EditableCard, Empty, PageHead, PhotoBox, PickCard, Pill, StandardIcon, TabBar } from './ui';
 
 interface ApiSection {
   id: string;

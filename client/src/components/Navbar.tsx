@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useBrand } from '../context/BrandContext';
 import { apiFetch } from '../services/api';
-import { Avatar } from '../academic/uiPeople';
+import { Avatar } from '../academic/ui';
 import {
   Building2,
   ChevronDown,
@@ -63,26 +63,22 @@ export const Navbar: React.FC<NavbarProps> = ({ onMenuClick, onNavigate }) => {
     };
   }, [showNotifications]);
 
-  const notificationsOff = useRef(false);
   const loadNotifications = async () => {
     try {
       const res = await apiFetch<{ notifications: Notification[]; unreadCount: number }>('/notifications/me');
       setNotifications(res.notifications);
       setUnreadCount(res.unreadCount);
     } catch (err) {
-      // A 404 means the notifications endpoint is not deployed: stop asking instead of retrying every minute.
-      if ((err as { status?: number }).status === 404) notificationsOff.current = true;
+      // Silent — the bell just stays empty if this fails, no need to interrupt the page
       console.error('Failed to load notifications', err);
     }
   };
 
   useEffect(() => {
     if (!user) return;
-    if (!notificationsOff.current) loadNotifications();
-    // Light polling so the badge updates without a full page refresh; paused while the tab is hidden.
-    const interval = setInterval(() => {
-      if (!document.hidden && !notificationsOff.current) loadNotifications();
-    }, 60000);
+    loadNotifications();
+    // Light polling so the badge updates without a full page refresh
+    const interval = setInterval(loadNotifications, 60000);
     return () => clearInterval(interval);
   }, [user?.id]);
 

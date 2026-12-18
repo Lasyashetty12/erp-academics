@@ -7,7 +7,7 @@ import { showToast } from '../utils/toast';
 import { usePS } from './persist';
 import {
   Avatar, Card, Chip, Empty, GroupIcon, PageHead, PickCard, Pill, StandardIcon, StatCard, TabBar,
-} from './uiPeople';
+} from './ui';
 
 interface ApiSection {
   id: string;

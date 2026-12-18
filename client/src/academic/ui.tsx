@@ -1,9 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Camera, Pencil } from 'lucide-react';
-import { compressImage, getEdits, getPhoto, saveEdits, savePhoto } from './store';
-import { findStudent, staffById, getStaff } from './sampleData';
-import { guessGender } from '../utils/userPortrait';
-import { portraitUrl, type PortraitSpec } from '../utils/portrait';
+import { getEdits, saveEdits, uploadPhoto } from './store';
+import { showToast } from '../utils/toast';
 import { ArrowLeft, ChevronRight, X } from 'lucide-react';
 import { useBrand } from '../context/BrandContext';
 import type { SubjectName } from './sampleData';
@@ -14,53 +12,18 @@ export const AMBER = '#e6b23a';
 export const GREY = '#cfd4dc';
 export const MAROON = '#a3161b';
 
-// ---------- avatar (initials now; image once photos come from the database) ----------
+// ---------- avatar: the person's own uploaded photo, otherwise their initials (never a made-up face) ----------
 const TINTS = ['#a3161b', '#c28535', '#8c1118', '#b4533a', '#7a4a1c', '#c7222a'];
-// who a record is, so a fitting portrait can be drawn when there is no photo
-const identityOf = (pid?: string): PortraitSpec | null => {
-  if (!pid) return null;
-  try {
-    const stf = pid.startsWith('stf-') ? staffById(pid) : null;
-    if (stf) {
-      const n = hash32(pid);
-      const age = Math.min(62, 24 + stf.experience + (n % 4));
-      return { seed: pid, gender: stf.gender, age, role: stf.role === 'HOD' ? 'hod' : stf.role === 'Teacher' ? 'teacher' : 'staff' };
-    }
-    if (/-\d+$/.test(pid) && !/-t\d+$/.test(pid)) {
-      const st = findStudent(pid);
-      if (st) return { seed: pid, gender: st.gender, age: Math.max(15, new Date().getFullYear() - Number(st.dob.slice(0, 4))), role: 'student' };
-    }
-  } catch { /* fall through to initials */ }
-  return null;
-};
-// no id given: a staff member with this exact name, otherwise a fitting guess from the name
-const staffByName = new Map<string, string>();
-const identityByName = (name: string): PortraitSpec | null => {
-  if (!name || !name.trim()) return null;
-  try {
-    if (staffByName.size === 0) getStaff().forEach((s) => staffByName.set(s.name.toLowerCase(), s.id));
-    const id = staffByName.get(name.trim().toLowerCase());
-    if (id) return identityOf(id);
-  } catch { /* fall back */ }
-  const titled = /^(mr|mrs|ms|dr|smt|shri|sri)\b/i.test(name.trim());
-  return { seed: name, gender: guessGender(name), age: titled ? 40 : 17, role: titled ? 'teacher' : 'student' };
-};
-const hash32 = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
 
-export const portraitSrc = (pid: string, name: string): string | undefined => { const spec = identityOf(pid) || identityByName(name); return spec ? portraitUrl(spec) : undefined; };
-
-export const Avatar: React.FC<{ name: string; src?: string; pid?: string; size?: number; square?: boolean; person?: PortraitSpec }> = ({ name, src: srcIn, pid, size = 48, square, person }) => {
-  const spec = person || identityOf(pid) || identityByName(name);
-  const [bad, setBad] = useState(false); // a saved picture that no longer exists falls back to the portrait
-  const own = srcIn || getPhoto(pid);
-  const src = (own && !bad ? own : undefined) || (spec ? portraitUrl(spec) : undefined);
+export const Avatar: React.FC<{ name: string; src?: string | null; pid?: string; size?: number; square?: boolean }> = ({ name, src, size = 48, square }) => {
+  const [badSrc, setBadSrc] = useState<string | null>(null); // a photo that no longer loads falls back to initials
   const initials = name.replace(/^(Mr|Mrs|Ms|Dr)\.?\s+/i, '').split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase();
-  const tint = TINTS[(name.charCodeAt(0) + name.length) % TINTS.length];
-  const style: React.CSSProperties = { width: size, height: size, borderRadius: square ? 14 : size, background: src ? undefined : tint, fontSize: size * 0.36 };
-  return src ? (
-    <img src={src} alt={name} style={style} className="object-cover shrink-0" decoding="async" loading="lazy" onError={() => setBad(true)} />
+  const tint = TINTS[((name.charCodeAt(0) || 0) + name.length) % TINTS.length];
+  const style: React.CSSProperties = { width: size, height: size, borderRadius: square ? 14 : size, fontSize: size * 0.36 };
+  return src && src !== badSrc ? (
+    <img src={src} alt={name} style={style} className="object-cover shrink-0" decoding="async" loading="lazy" onError={() => setBadSrc(src)} />
   ) : (
-    <span style={style} className="inline-flex items-center justify-center shrink-0 text-white font-semibold select-none ring-2 ring-white shadow-sm">{initials}</span>
+    <span style={{ ...style, background: tint }} className="inline-flex items-center justify-center shrink-0 text-white font-semibold select-none ring-2 ring-white shadow-sm">{initials}</span>
   );
 };
 
@@ -82,7 +45,7 @@ export const Crumbs: React.FC<{ items: { label: string; onClick?: () => void }[]
 
 export const PageHead: React.FC<{ title: string; sub?: string; onBack: () => void; crumbs?: { label: string; onClick?: () => void }[]; right?: React.ReactNode }> = ({ title, sub, onBack, crumbs, right }) => {
   const { brand } = useBrand();
-  const subText = sub?.replace(/^Manchester PU College/, brand.collegeName);
+  const subText = sub?.replace(/^Demo College/, brand.collegeName);
   return (
   <div className="pb-3 border-b border-[#ded9cf] space-y-2">
     {crumbs && <Crumbs items={crumbs} />}
@@ -146,7 +109,7 @@ export const StatCard: React.FC<{ label: string; value: string | number; suffix?
     : <div className="rounded-2xl border border-[#ece4da] bg-white p-4">{body}</div>;
 };
 
-export interface PersonRow { id: string; name: string; sub?: string; status?: 'P' | 'A' | 'L' | 'H'; note?: string }
+export interface PersonRow { id: string; name: string; sub?: string; status?: 'P' | 'A' | 'L' | 'H'; note?: string; photo?: string | null }
 const ST_STYLE = { P: ['Present', 'bg-emerald-50 text-emerald-700'], A: ['Absent', 'bg-red-50 text-red-700'], L: ['Leave', 'bg-amber-50 text-amber-700'], H: ['Holiday', 'bg-slate-100 text-slate-600'] } as const;
 
 // pop-up list of people (e.g. everyone present / absent today), filterable by status
@@ -173,7 +136,7 @@ export const PeopleModal: React.FC<{ title: string; rows: PersonRow[]; initial?:
           {shown.map((r) => (
             <li key={r.id}>
               <button disabled={!onOpen} onClick={() => onOpen?.(r.id)} className="w-full flex items-center gap-3 py-2 px-2 text-left rounded-xl enabled:hover:bg-[#fff8f4]">
-                <Avatar name={r.name} pid={r.id} size={34} />
+                <Avatar name={r.name} src={r.photo} pid={r.id} size={34} />
                 <span className="min-w-0 flex-1"><b className="block text-[13px] text-slate-900 truncate">{r.name}</b>{r.sub && <span className="text-[11px] text-slate-500 truncate block">{r.sub}</span>}</span>
                 {r.note && <span className="text-[11px] text-slate-500">{r.note}</span>}
                 {r.status && <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${ST_STYLE[r.status][1]}`}>{ST_STYLE[r.status][0]}</span>}
@@ -358,19 +321,37 @@ export const PickCard: React.FC<{ icon: React.ReactNode; title: string; lines?: 
 
 export const Empty: React.FC<{ text: string }> = ({ text }) => <div className="text-center text-sm text-slate-500 py-10">{text}</div>;
 
-// photo box: shows the saved picture or an "Add photo" placeholder; picking a file saves it
-export const PhotoBox: React.FC<{ pid: string; name: string; size?: number }> = ({ pid, name, size = 96 }) => {
-  const [src, setSrc] = useState<string | undefined>(getPhoto(pid) || portraitSrc(pid, name));
+// photo box: the uploaded photo, or an "Add photo" box. Picking a file saves it on the server at `uploadTo`.
+export const PhotoBox: React.FC<{ name: string; src?: string | null; uploadTo?: string; onUploaded?: (url: string) => void; size?: number }> = ({ name, src, uploadTo, onUploaded, size = 96 }) => {
+  const [uploaded, setUploaded] = useState<string | null>(null);
+  const [badSrc, setBadSrc] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
-  const pick = async (f?: File) => { if (!f) return; try { const d = await compressImage(f); savePhoto(pid, d); setSrc(d); } catch { /* ignore bad file */ } };
+  const current = uploaded || src;
+  const shown = current && current !== badSrc ? current : null;
+  if (!uploadTo) return <Avatar name={name} src={src} size={size} square />;
+  const pick = async (f?: File) => {
+    if (!f) return;
+    setBusy(true);
+    try {
+      const url = await uploadPhoto(uploadTo, f);
+      setUploaded(url);
+      onUploaded?.(url);
+      showToast('Photo saved.', 'success');
+    } catch (e: any) {
+      showToast(e?.message === 'bad image' ? 'This file is not a photo. Use a JPG, PNG or WEBP.' : e?.message || 'Could not save the photo.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
-    <button type="button" onClick={() => ref.current?.click()} title="Add or change photo" style={{ width: size, height: size }}
-      className="relative shrink-0 rounded-2xl overflow-hidden bg-white/15 border-2 border-dashed border-white/50 hover:border-white transition group">
-      {src ? <img src={src} alt={name} className="w-full h-full object-cover" /> : (
-        <span className="w-full h-full flex flex-col items-center justify-center gap-1 text-white/80"><Camera className="w-6 h-6" /><span className="text-[10px] font-medium">Add photo</span></span>
+    <button type="button" disabled={busy} onClick={() => ref.current?.click()} aria-label={shown ? `Change photo of ${name}` : `Add photo of ${name}`} style={{ width: size, height: size }}
+      className="relative shrink-0 rounded-2xl overflow-hidden bg-white/15 border-2 border-dashed border-white/50 hover:border-white transition">
+      {shown ? <img src={shown} alt={name} className="w-full h-full object-cover" onError={() => setBadSrc(shown)} /> : (
+        <span className="w-full h-full flex flex-col items-center justify-center gap-1 text-white"><Camera className="w-6 h-6" /><span className="text-[11px] font-semibold">{busy ? 'Saving…' : 'Add photo'}</span></span>
       )}
-      {src && <span className="absolute inset-x-0 bottom-0 bg-black/45 text-white text-[10px] py-1 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1"><Camera className="w-3 h-3" />Change</span>}
-      <input ref={ref} type="file" accept="image/*" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+      {shown && <span className="absolute inset-x-0 bottom-0 bg-black/55 text-white text-[11px] py-1 flex items-center justify-center gap-1"><Camera className="w-3 h-3" />{busy ? 'Saving…' : 'Change'}</span>}
+      <input ref={ref} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
     </button>
   );
 };

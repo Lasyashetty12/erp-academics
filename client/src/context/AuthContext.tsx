@@ -68,7 +68,7 @@ interface AuthContextType {
   login: (identifier: string, password?: string) => Promise<void>;
   logout: () => void;
   switchBranch: (branchId: string) => void;
-  setMyPhoto: (url: string) => void;
+  updateMe: (patch: Partial<User>) => void;
 }
 
 // The server may spell a role in another case or style ("admin", "Super Admin"); the screens compare against the codes above.
@@ -76,9 +76,7 @@ const normUser = (u: User | null | undefined): User | null => {
   if (!u) return null;
   const r = String(u.role || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
   const role = (r === 'SUPERUSER' || r === 'SUPER_ADMIN' || r === 'ADMINISTRATOR' ? 'ADMIN' : r) as UserRole;
-  // Django sends full_name; the screens read name and branch_id.
-  const name = u.name || (u as { full_name?: string }).full_name || u.username || '';
-  return { ...u, name, branch_id: u.branch_id || 'branch-default', role };
+  return { ...u, role };
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -113,9 +111,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     async function checkAuth() {
       try {
-        // Django returns the user object itself, without a wrapper.
-        const res = await apiFetch<User>('/auth/me');
-        setUser(normUser(res));
+        const res = await apiFetch<{ user: User; csrfToken?: string }>('/auth/me');
+        setUser(normUser(res?.user));
+        setCsrfToken(res?.csrfToken);
       } catch {
         setUser(null);
       } finally {
@@ -139,12 +137,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (identifier: string, password: string = '', silent = false) => {
     if (!silent) setIsLoading(true);
     try {
-      // Django authenticates by username, and returns the signed-in user.
-      const res = await apiFetch<User>('/auth/login', {
+      const res = await apiFetch<{ user: User; csrfToken?: string }>('/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ username: identifier, password })
+        body: JSON.stringify({ email: identifier, username: identifier, password })
       });
-      setUser(normUser(res));
+      setCsrfToken(res.csrfToken);
+      setUser(normUser(res.user));
     } catch (err) {
       console.error('Login error', err);
       throw err;
@@ -159,7 +157,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
   };
 
-  const setMyPhoto = (url: string) => setUser((u) => (u ? { ...u, avatar_url: url } : u));
+  const updateMe = (patch: Partial<User>) => setUser((u) => (u ? { ...u, ...patch } : u));
 
   const switchBranch = (branchId: string) => {
     const b = branches.find((item) => item.id === branchId) || branches[0] || DEFAULT_BRANCHES[0];
@@ -178,7 +176,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         login,
         logout,
-        setMyPhoto, switchBranch
+        updateMe, switchBranch
       }}
     >
       {children}

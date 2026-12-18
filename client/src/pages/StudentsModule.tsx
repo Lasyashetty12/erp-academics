@@ -21,7 +21,6 @@ import {
   CalendarCheck2
 } from 'lucide-react';
 import { IconStudents } from '../components/ModuleIcons';
-import { INITIAL_STUDENTS } from '../data/mockInstitutionalData';
 
 const DOC_TYPES = ['AADHAR', 'STUDY_CERTIFICATE', 'SSLC_MARKS_CARD', 'TC', 'CASTE_INCOME_CERTIFICATE', 'EWS', 'PWD'];
 const DOC_LABELS: Record<string, string> = {
@@ -53,7 +52,8 @@ export const StudentsModule: React.FC = () => {
   const { user, currentBranch } = useAuth();
 
   // State
-  const [students, setStudents] = useState<any[]>(INITIAL_STUDENTS);
+  const [students, setStudents] = useState<any[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [options, setOptions] = useState<{ classes: any[]; sections: any[]; batches: any[] }>({
     classes: [],
     sections: [],
@@ -122,19 +122,20 @@ export const StudentsModule: React.FC = () => {
 
   // Load Metadata Options & Student Roster
   const loadData = async () => {
+    setIsLoading(true);
+    setLoadError(null);
     try {
       const [optRes, stdRes] = await Promise.all([
         apiFetch<any>(`/students/options/classes-batches?branch_id=${currentBranch?.id || ''}`).catch(() => null),
-        apiFetch<any>(`/students?branch_id=${currentBranch?.id || ''}`).catch(() => null)
+        // Students and parents only see their own profile (loaded below), never the whole roster.
+        isStudentOrParent
+          ? Promise.resolve({ students: [] })
+          : apiFetch<any>(`/students?branch_id=${currentBranch?.id || ''}`)
       ]);
       if (optRes && optRes.classes) {
         setOptions(optRes);
       }
-      if (stdRes && stdRes.students && stdRes.students.length > 0) {
-        setStudents(stdRes.students);
-      } else {
-        setStudents(INITIAL_STUDENTS);
-      }
+      setStudents(stdRes?.students || []);
 
       if (isStudentOrParent) {
         try {
@@ -149,12 +150,12 @@ export const StudentsModule: React.FC = () => {
             }
           }
         } catch (_) {
-          setMyProfileData({ profile: INITIAL_STUDENTS[0] });
+          setMyProfileData(null);
         }
       }
     } catch (err: any) {
-      console.error('Using institutional student records', err);
-      setStudents(INITIAL_STUDENTS);
+      setLoadError(err?.message || 'Failed to load student records.');
+      setStudents([]);
     } finally {
       setIsLoading(false);
     }
@@ -187,7 +188,7 @@ export const StudentsModule: React.FC = () => {
       setBoardMarks(boardRes.exams || []);
       setAttendanceSummary(attendanceRes);
     } catch (err: any) {
-      const found = students.find((s) => s.id === id) || INITIAL_STUDENTS.find((s) => s.id === id);
+      const found = students.find((s) => s.id === id);
       setStudentDetail({ profile: found || null, documents: [] });
     } finally {
       setDetailLoading(false);
@@ -593,6 +594,16 @@ export const StudentsModule: React.FC = () => {
       {isLoading ? (
         <div className="flex items-center justify-center p-12">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+        </div>
+      ) : loadError ? (
+        <div className="p-10 text-center bg-rose-50 rounded-3xl border border-rose-200 space-y-3">
+          <p className="text-sm font-semibold text-rose-800">{loadError}</p>
+          <button
+            onClick={loadData}
+            className="px-4 py-2 rounded-xl bg-[#a3161b] hover:bg-[#8f1218] text-white text-xs font-bold transition"
+          >
+            Try again
+          </button>
         </div>
       ) : filteredStudents.length === 0 ? (
         <div className="p-12 text-center bg-[#fdfcfb] rounded-3xl border border-[#ded9cf] text-slate-500 text-sm">

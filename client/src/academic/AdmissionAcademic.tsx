@@ -4,7 +4,7 @@ import { useLatestRequest } from './latest';
 import { apiFetch } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { showToast } from '../utils/toast';
-import { Avatar, Card, Chip, Empty, PageHead, Pill, StatCard } from './uiPeople';
+import { Avatar, Card, Chip, Empty, PageHead, Pill, StatCard } from './ui';
 import { usePS } from './persist';
 
 interface ApiStudent {

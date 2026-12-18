@@ -14,7 +14,6 @@ import { PATTERNS, RoomPlan, Seat, autoRooms, buildSeating, groupName, seatsFor 
 import { dutyPdf, studentListPdf } from './examPdf';
 import { gotoDetail, usePS } from './persist';
 import { Avatar, Card, PageHead, Pill, StatCard, TabBar } from './ui';
-import { NumberInput } from '../components/NumberInput';
 
 // Which campus the exam is conducted at (each campus has its own classrooms from Blueprint).
 const CampusPick: React.FC<{ value: string; onChange: (id: string) => void; label?: string }> = ({ value, onChange, label = 'Exam conducting campus' }) => (
@@ -206,7 +205,7 @@ const Setup: React.FC<{ onSaved: () => void; onOpenBlueprint?: () => void }> = (
             <tbody>{TEACHING_SUBJECTS.map((d) => { const hod = staffOf(d).hod; return (
               <tr key={d} className="border-b border-[#f7f2ec]">
                 <td className="py-2 pr-3 font-semibold text-slate-900">{d}</td><td className="pr-3">{hod ? <StaffLink s={hod} /> : '-'}</td>
-                <td><NumberInput type="number" min={0} max={20} value={plan.demand[d] || 0} onChange={(e) => set({ demand: { ...plan.demand, [d]: Math.max(0, Math.min(20, +e.target.value || 0)) } })} className="w-20 px-2 py-1.5 rounded-lg border border-[#ded9cf] text-sm" /></td>
+                <td><input type="number" min={0} max={20} value={plan.demand[d] || 0} onChange={(e) => set({ demand: { ...plan.demand, [d]: Math.max(0, Math.min(20, +e.target.value || 0)) } })} className="w-20 px-2 py-1.5 rounded-lg border border-[#ded9cf] text-sm" /></td>
               </tr>); })}</tbody>
           </table></div>
           <p className={`mt-3 text-sm font-semibold ${total === used.length ? 'text-emerald-700' : 'text-amber-700'}`}>{total} of {used.length} faculty requested</p>
@@ -227,7 +226,8 @@ const Setup: React.FC<{ onSaved: () => void; onOpenBlueprint?: () => void }> = (
 // ---------- halls tab ----------
 const Halls: React.FC<{ onOpenBlueprint?: () => void }> = ({ onOpenBlueprint }) => {
   const plan = loadPlan();
-  const [hallCampus, setHallCampus] = usePS<string>(T, 'hall-campus', plan?.campus || activeSiteId());
+  const [pickedCampus, setHallCampus] = usePS<string>(T, 'hall-campus', plan?.campus || activeSiteId());
+  const hallCampus = loadSites().some((x) => x.id === pickedCampus) ? pickedCampus : activeSiteId(); // the remembered one may have been deleted
   const rooms = useMemo(() => loadClassroomsFor(hallCampus), [hallCampus]);
   const [openId, setOpenId] = usePS<string>(T, 'hall-room', '');
   const secs = plan ? allSections().filter((s) => plan.sectionIds.includes(s.id)) : allSections();
@@ -243,7 +243,7 @@ const Halls: React.FC<{ onOpenBlueprint?: () => void }> = ({ onOpenBlueprint }) 
     rooms.forEach((r, i) => {
       const rp = seating.plans.find((p) => p.room.id === r.id); const assigned = rp?.count || 0; const cp = r.benches * r.perBench;
       const fr: FloorRoom = { roomId: r.id, roomNumber: r.name.replace(/^\D+/, '') || r.name, floor: r.floor, benches: r.benches, seatsPerBench: r.perBench, capacity: cp, studentsAssigned: assigned,
-        status: plan?.roomIds.includes(r.id) ? (assigned >= cp ? 'FULL' : 'PARTIALLY_ALLOCATED') : 'AVAILABLE', homeClassLabel: allSections()[i % allSections().length].title };
+        status: plan?.roomIds.includes(r.id) ? (assigned >= cp ? 'FULL' : 'PARTIALLY_ALLOCATED') : 'AVAILABLE', homeClassLabel: allSections()[i % allSections().length]?.title ?? '' };
       (out[r.floor] = out[r.floor] || []).push(fr);
     });
     return out;

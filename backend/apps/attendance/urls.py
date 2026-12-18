@@ -1,16 +1,26 @@
+"""Attendance and evening study routes."""
 from django.urls import path
 
-from . import daily_views, leaderboard_views, views
+from apps.attendance.views import (
+    AttendancePhotoSuggestionsView,
+    EveningStudyMarkView,
+    EveningStudyReportsView,
+    EveningStudySessionView,
+    FinalizeAttendanceView,
+    LectureAttendanceSheetView,
+    SaveAttendanceDraftView,
+    StudentAttendanceCalendarView,
+    StudentAttendanceDayView,
+)
 
 urlpatterns = [
-    path("sessions", views.LectureSessionCreateView.as_view(), name="attendance-session-create"),
-    path("sessions/<int:pk>/marks", views.LectureSessionMarkView.as_view(), name="attendance-marks"),
-    path("me/summary", views.MyAttendanceSummaryView.as_view(), name="attendance-me"),
-    path("daily/students/overview", daily_views.StudentDailyOverviewView.as_view(), name="daily-students-overview"),
-    path("daily/students", daily_views.StudentDailyListView.as_view(), name="daily-students-list"),
-    path("daily/students/leaderboard", leaderboard_views.StudentLeaderboardView.as_view(), name="daily-students-leaderboard"),
-    path("daily/students/mark", daily_views.StudentDailyMarkView.as_view(), name="daily-students-mark"),
-    path("daily/staff/overview", daily_views.StaffDailyOverviewView.as_view(), name="daily-staff-overview"),
-    path("daily/staff", daily_views.StaffDailyListView.as_view(), name="daily-staff-list"),
-    path("daily/staff/mark", daily_views.StaffDailyMarkView.as_view(), name="daily-staff-mark"),
+    path("attendance/lecture/<str:lecture_session_id>", LectureAttendanceSheetView.as_view()),
+    path("attendance/save-draft", SaveAttendanceDraftView.as_view()),
+    path("attendance/photo-suggestions", AttendancePhotoSuggestionsView.as_view()),
+    path("attendance/finalize", FinalizeAttendanceView.as_view()),
+    path("attendance/student/<str:student_id>/calendar", StudentAttendanceCalendarView.as_view()),
+    path("attendance/student/<str:student_id>/day", StudentAttendanceDayView.as_view()),
+    path("evening-study/session", EveningStudySessionView.as_view()),
+    path("evening-study/mark", EveningStudyMarkView.as_view()),
+    path("evening-study/reports", EveningStudyReportsView.as_view()),
 ]

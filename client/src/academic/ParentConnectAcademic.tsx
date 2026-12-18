@@ -3,18 +3,13 @@ import { Phone, PhoneIncoming, PhoneMissed, PhoneOutgoing, ShieldCheck, Wifi, Se
 import { useAuth } from '../context/AuthContext';
 import { useCall } from '../context/CallContext';
 import { pcApi, fmtDuration, PcAvailability, PcContact, PcDay, PcHistory, PcLive, PcParent, PcStudent, PcCallRow } from '../services/parentConnect';
-import { personFor } from '../components/CallOverlay';
 import { Avatar, Card, Empty, PageHead, Pill, StatCard, TabBar } from './ui';
 import { usePS } from './persist';
-import type { PortraitSpec } from '../utils/portrait';
 
 const T = 'parent-connect';
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const ADMINS = ['ADMIN', 'PRINCIPAL', 'WARDEN', 'HEAD_WARDEN'];
 
-// portrait for a person we know from the contact list (student or parent of a pair)
-const studentSpec = (c: PcContact): PortraitSpec => ({ seed: c.studentUserId, gender: /^f/i.test(c.studentGender || '') ? 'Female' : 'Male', age: c.dob ? Math.max(15, new Date().getFullYear() - Number(c.dob.slice(0, 4))) : 17, role: 'student' });
-const parentSpec = (c: PcContact): PortraitSpec => ({ seed: c.parentUserId, gender: /^(mrs|ms|smt|miss)\b/i.test(c.parentName.trim()) ? 'Female' : 'Male', age: 46, role: 'parent' });
 
 const isAuthErr = (e: any) => /token|expired|unauthori[sz]ed/i.test(e?.message || '');
 const SessionNotice: React.FC = () => {
@@ -92,7 +87,7 @@ const FamilyView: React.FC<{ onExit: () => void }> = ({ onExit }) => {
           <div className="grid sm:grid-cols-2 gap-3">
             {contacts.map((c) => (
               <div key={c.pairKey} className="mt-tile-card rounded-2xl border border-[#ece4da] bg-[#fffdfa] p-4 flex items-center gap-3.5">
-                <Avatar name={c.name} src={c.avatarUrl || undefined} person={isStudent ? parentSpec(c) : studentSpec(c)} size={64} />
+                <Avatar name={c.name} src={c.avatarUrl || undefined} size={64} />
                 <div className="min-w-0 flex-1">
                   <b className="block text-[15px] text-slate-900 truncate">{c.name}</b>
                   <span className="text-[11px] text-slate-500 block">{c.relationship}{!isStudent && c.classLabel ? ` · ${c.classLabel}` : ''}</span>
@@ -117,7 +112,6 @@ const FamilyView: React.FC<{ onExit: () => void }> = ({ onExit }) => {
 // ------------------------------------------------------------------ admin
 const mins = (sec: number) => (sec >= 3600 ? `${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m` : sec >= 60 ? `${Math.floor(sec / 60)}m ${sec % 60}s` : `${sec}s`);
 const clock = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true });
-const stuSpec = (s: PcStudent): PortraitSpec => ({ seed: s.userId || s.id, gender: /^f/i.test(s.gender || '') ? 'Female' : 'Male', age: s.dob ? Math.max(15, new Date().getFullYear() - Number(s.dob.slice(0, 4))) : 17, role: 'student' });
 const levelPill = (l: string) => l ? <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${l === 'II PU' ? 'bg-violet-50 text-violet-700' : 'bg-sky-50 text-sky-700'}`}>{l}</span> : <span className="text-slate-300">—</span>;
 
 const Modal: React.FC<{ onClose: () => void; children: React.ReactNode }> = ({ onClose, children }) => (
@@ -152,7 +146,7 @@ const Dossier: React.FC<{ s: PcStudent; onClose: () => void; onChanged: () => vo
       <div className="p-5 sm:p-6 space-y-5">
         {err && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">{err}</div>}
         <div className="flex items-center gap-4">
-          <Avatar name={s.name} src={s.photo || undefined} person={stuSpec(s)} size={72} />
+          <Avatar name={s.name} src={s.photo || undefined} size={72} />
           <div className="min-w-0">
             <b className="block text-base text-slate-900 truncate">{s.name}</b>
             <div className="flex flex-wrap items-center gap-2 mt-1">{levelPill(s.level)}<span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">{s.tab}</span></div>
@@ -324,7 +318,7 @@ const AdminView: React.FC<{ onExit: () => void }> = ({ onExit }) => {
                   <tbody>
                     {shown.map((s) => (
                       <tr key={s.id} className="border-b border-[#f7f2ec] hover:bg-[#fffaf8]">
-                        <td className="py-2.5"><button onClick={() => setOpen(s)} className="flex items-center gap-3 text-left group"><Avatar name={s.name} src={s.photo || undefined} person={stuSpec(s)} size={40} /><b className="text-[13px] text-slate-900 group-hover:text-[#a3161b] group-hover:underline">{s.name}</b></button></td>
+                        <td className="py-2.5"><button onClick={() => setOpen(s)} className="flex items-center gap-3 text-left group"><Avatar name={s.name} src={s.photo || undefined} size={40} /><b className="text-[13px] text-slate-900 group-hover:text-[#a3161b] group-hover:underline">{s.name}</b></button></td>
                         <td className="text-xs text-slate-600 tabular-nums">{s.registerNumber}</td>
                         <td>{levelPill(s.level)}</td>
                         <td className="text-xs font-bold text-slate-700">{s.tab}</td>

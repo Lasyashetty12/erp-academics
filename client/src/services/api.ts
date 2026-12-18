@@ -61,30 +61,7 @@ async function refreshSession(): Promise<boolean> {
 
 const NO_REFRESH = ['/auth/login', '/auth/refresh', '/auth/logout', '/auth/csrf'];
 
-// Short-lived cache for reads. Several screens ask for the same list at once (classes, versions, plans),
-// so one request serves them all. Any write clears it, so a save is never hidden behind a stale read.
-const GET_CACHE_MS = 15_000;
-const getCache = new Map<string, { at: number; value: Promise<unknown> }>();
-export function clearApiCache() { getCache.clear(); }
-
 export async function apiFetch<T>(endpoint: string, options: RequestInit = {}, _retried = false): Promise<T> {
-  const method = (options.method || 'GET').toUpperCase();
-  if (!SAFE_METHODS.has(method)) {
-    clearApiCache();
-    const result = await rawFetch<T>(endpoint, options, _retried);
-    clearApiCache();
-    return result;
-  }
-  const cacheable = !_retried && !options.body && !endpoint.startsWith('/auth/');
-  if (!cacheable) return rawFetch<T>(endpoint, options, _retried);
-  const hit = getCache.get(endpoint);
-  if (hit && Date.now() - hit.at < GET_CACHE_MS) return structuredClone(await (hit.value as Promise<T>));
-  const value = rawFetch<T>(endpoint, options, _retried).catch((err) => { getCache.delete(endpoint); throw err; });
-  getCache.set(endpoint, { at: Date.now(), value });
-  return structuredClone(await value);
-}
-
-async function rawFetch<T>(endpoint: string, options: RequestInit = {}, _retried = false): Promise<T> {
   const method = (options.method || 'GET').toUpperCase();
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string> || {})

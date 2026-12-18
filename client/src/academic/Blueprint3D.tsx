@@ -67,7 +67,7 @@ export const Blueprint3D: React.FC<{ floors: Floor3D[]; selected?: string | null
         <div style={{ position: 'absolute', left: '50%', top: originY, perspective: 1800, width: 0, height: 0 }}>
           <div style={{ position: 'absolute', left: 0, top: 0, transformStyle: 'preserve-3d', transform: `scale(${scale}) rotateX(58deg) rotateZ(${spin}deg)`, transition: 'transform .35s' }}>
             {shown.map(({ f, i }, k) => {
-              const z = (shown.length - 1 - k) * zStep;
+              const z = k * zStep; // ground floor at the bottom
               return (
                 <div key={f.name} style={{ position: 'absolute', left: -fw / 2, top: -fd / 2, width: fw, height: fd, transformStyle: 'preserve-3d', transform: `translateZ(${z}px)` }}>
                   <div style={{ position: 'absolute', inset: 0, background: '#fff', border: '2px solid #8c1118', borderRadius: 8, boxShadow: '0 0 0 4px rgba(194,133,53,.18)' }} />

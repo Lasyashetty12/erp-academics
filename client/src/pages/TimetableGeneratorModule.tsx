@@ -6,7 +6,6 @@ import {
   CalendarClock, Plus, Settings2, Users, BookOpen, Play, RefreshCw,
   AlertTriangle, CheckCircle2, Send, Trash2, ArrowLeft, ClipboardList
 } from 'lucide-react';
-import { NumberInput } from '../components/NumberInput';
 
 const DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
 const dayLabel = (d: string) => (d ? d.charAt(0) + d.slice(1).toLowerCase() : d);
@@ -421,7 +420,7 @@ export const TimetableGeneratorModule: React.FC = () => {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-xs font-semibold text-slate-600">Period Duration (minutes)</label>
-              <NumberInput type="number" className={inputCls} value={config.period_duration_minutes} onChange={(e) => setConfig({ ...config, period_duration_minutes: e.target.value })} />
+              <input type="number" className={inputCls} value={config.period_duration_minutes} onChange={(e) => setConfig({ ...config, period_duration_minutes: e.target.value })} />
             </div>
             <div className="flex items-end pb-2">
               <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
@@ -475,7 +474,7 @@ export const TimetableGeneratorModule: React.FC = () => {
                       </select>
                     </td>
                     <td className="py-1.5 pr-2">
-                      <NumberInput type="number" className={inputCls} style={{ width: 70 }} value={r.periods_per_week} onChange={(e) => { const next = [...requirements]; next[i] = { ...r, periods_per_week: Number(e.target.value) }; setRequirements(next); }} />
+                      <input type="number" className={inputCls} style={{ width: 70 }} value={r.periods_per_week} onChange={(e) => { const next = [...requirements]; next[i] = { ...r, periods_per_week: Number(e.target.value) }; setRequirements(next); }} />
                     </td>
                     <td className="py-1.5 pr-2 text-center">
                       <input type="checkbox" checked={!!r.avoid_repeat_same_day} onChange={(e) => { const next = [...requirements]; next[i] = { ...r, avoid_repeat_same_day: e.target.checked }; setRequirements(next); }} />
@@ -545,7 +544,7 @@ export const TimetableGeneratorModule: React.FC = () => {
                       </div>
                     </td>
                     <td className="py-1.5 pr-2">
-                      <NumberInput type="number" className={inputCls} style={{ width: 70 }} value={a.max_hours_per_week} onChange={(e) => { const next = [...availability]; next[i] = { ...a, max_hours_per_week: Number(e.target.value) }; setAvailability(next); }} />
+                      <input type="number" className={inputCls} style={{ width: 70 }} value={a.max_hours_per_week} onChange={(e) => { const next = [...availability]; next[i] = { ...a, max_hours_per_week: Number(e.target.value) }; setAvailability(next); }} />
                     </td>
                   </tr>
                   );

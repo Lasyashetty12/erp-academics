@@ -12,7 +12,7 @@ import {
 import {
   Avatar, Bar, BarChart, Card, Chip, Donut, EditableCard, Empty, GREEN, AMBER, RED, GREY, Legend,
   PageHead, PeopleModal, PersonRow, PhotoBox, Pill, StatCard, SubjectIcon, TabBar,
-} from './uiPeople';
+} from './ui';
 
 interface ApiDepartment {
   id: string;

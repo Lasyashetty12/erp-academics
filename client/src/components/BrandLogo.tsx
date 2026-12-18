@@ -54,7 +54,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 animate-live-dot"></span>
             <span className="font-semibold text-slate-700">{campus}</span>
             <span className="text-slate-300">•</span>
-            <span className="text-slate-500">Manchester Campus</span>
+            <span className="text-slate-500">Demo Campus</span>
           </div>
         </div>
       )}

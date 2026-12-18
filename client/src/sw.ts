@@ -70,7 +70,7 @@ interface PushPayload {
 }
 
 self.addEventListener('push', (event: PushEvent) => {
-  let payload: PushPayload = { title: 'Manchester PU College', body: 'You have a new notification.' };
+  let payload: PushPayload = { title: 'Demo College', body: 'You have a new notification.' };
   try {
     if (event.data) payload = event.data.json();
   } catch {

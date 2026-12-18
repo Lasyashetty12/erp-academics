@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { showToast } from '../utils/toast';
 import { apiFetch } from '../services/api';
+import { useLatestRequest } from '../academic/latest';
 import { useAuth } from '../context/AuthContext';
 import { Plus, X, CheckCircle2, ShieldAlert } from 'lucide-react';
 
@@ -18,20 +19,26 @@ export const DisciplineRecordsPage: React.FC = () => {
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState({ student_id: '', incident_date: '', category: CATEGORIES[0], description: '', action_taken: '' });
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const startLoad = useLatestRequest();
 
   const branchId = currentBranch?.id || '';
 
   const load = async () => {
+    const isCurrent = startLoad();
     try {
       const [recRes, stdRes] = await Promise.all([
         apiFetch<any>(`/discipline?branch_id=${branchId}`),
         apiFetch<any>(`/students?branch_id=${branchId}`).catch(() => ({ students: [] }))
       ]);
+      if (!isCurrent()) return;
+      setLoadError(false);
       setRecords(recRes.records || []);
       // Discipline is a hostel-warden concern — only show resident students in the picker.
       setStudents((stdRes.students || []).filter((s: any) => (s.residence_status || s.residential_status) !== 'NON_RESIDENT'));
     } catch (err) {
       console.error(err);
+      if (isCurrent()) setLoadError(true);
     }
   };
   useEffect(() => { if (branchId) load(); }, [branchId]);
@@ -71,7 +78,10 @@ export const DisciplineRecordsPage: React.FC = () => {
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs divide-y divide-slate-100">
-        {records.length === 0 && (
+        {loadError && (
+          <p className="text-sm text-rose-700 text-center py-10">Could not load the records. <button onClick={load} className="underline font-semibold">Try again</button></p>
+        )}
+        {!loadError && records.length === 0 && (
           <p className="text-sm text-slate-500 text-center py-10">No discipline records logged yet.</p>
         )}
         {records.map((r) => (

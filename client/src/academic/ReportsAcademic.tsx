@@ -3,7 +3,6 @@ import React, { useMemo, useState } from 'react';
 import { CalendarDays, CheckCircle2, FileText, Filter, LayoutGrid, Network, Plus, Settings, User, Pencil, FileSpreadsheet } from 'lucide-react';
 import { SectionDef, Student, allSections, getStaff, getStudents } from './sampleData';
 import { Avatar, PageHead, SubjectIcon } from './ui';
-import { NumberInput } from '../components/NumberInput';
 
 interface Report { id: string; name: string; sectionIds: string[]; tests: number; theories: number; staff: string; date: string }
 const KEY = 'mt-reports-custom';
@@ -75,8 +74,8 @@ const ReportModal: React.FC<{ initial?: Report; onClose: () => void; onSave: (r:
         <p className="mt-4 text-xs text-slate-500">Sections</p>
         <div className="mt-1 flex flex-wrap gap-2">{secs.map((s) => <button key={s.id} onClick={() => toggle(s.id)} data-active={ids.includes(s.id) ? 'true' : undefined} className="mt-chip px-3 py-1.5 rounded-full border border-[#ded9cf] bg-white text-xs font-semibold text-slate-700"><span>{s.title}</span></button>)}</div>
         <div className="mt-4 grid grid-cols-2 gap-3">
-          <label className="text-xs text-slate-500">Tests<NumberInput type="number" min={0} max={20} value={tests} onChange={(e) => setTests(+e.target.value || 0)} className="mt-1 w-full px-3 py-2.5 rounded-xl border border-[#ded9cf] text-sm text-slate-900" /></label>
-          <label className="text-xs text-slate-500">Theories<NumberInput type="number" min={0} max={20} value={theories} onChange={(e) => setTheories(+e.target.value || 0)} className="mt-1 w-full px-3 py-2.5 rounded-xl border border-[#ded9cf] text-sm text-slate-900" /></label>
+          <label className="text-xs text-slate-500">Tests<input type="number" min={0} max={20} value={tests} onChange={(e) => setTests(+e.target.value || 0)} className="mt-1 w-full px-3 py-2.5 rounded-xl border border-[#ded9cf] text-sm text-slate-900" /></label>
+          <label className="text-xs text-slate-500">Theories<input type="number" min={0} max={20} value={theories} onChange={(e) => setTheories(+e.target.value || 0)} className="mt-1 w-full px-3 py-2.5 rounded-xl border border-[#ded9cf] text-sm text-slate-900" /></label>
         </div>
         <div className="mt-5 flex justify-end gap-3"><button onClick={onClose} className="px-4 py-2 rounded-xl border border-[#ded9cf] text-xs font-semibold text-slate-600">Cancel</button>
           <button disabled={!name.trim() || ids.length === 0} onClick={() => onSave({ id: initial?.id || 'c' + Date.now(), name: name.trim(), sectionIds: ids, tests, theories, staff: initial?.staff || 'You', date: initial?.date || fmtD(new Date()) })} className="px-5 py-2 rounded-xl bg-[#a3161b] text-white text-xs font-semibold disabled:opacity-40">Save</button></div>

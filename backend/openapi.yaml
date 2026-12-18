@@ -1,0 +1,6200 @@
+openapi: 3.0.3
+info:
+  title: Demo ERP API
+  version: 1.0.0
+  description: Campus ERP API (Django 5 + DRF) serving React Vite web and future Expo
+    mobile clients.
+paths:
+  /api/announcements:
+    get:
+      operationId: announcements_retrieve
+      description: List and publish branch announcements with targeted notification
+        fan-out.
+      tags:
+      - core
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    post:
+      operationId: announcements_create
+      description: List and publish branch announcements with targeted notification
+        fan-out.
+      tags:
+      - core
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/announcements/{announcement_id}:
+    delete:
+      operationId: announcements_destroy
+      description: Delete an announcement (author or Admin/Principal).
+      parameters:
+      - in: path
+        name: announcement_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - core
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/attendance/finalize:
+    post:
+      operationId: attendance_finalize_create
+      tags:
+      - attendance
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/attendance/lecture/{lecture_session_id}:
+    get:
+      operationId: attendance_lecture_retrieve
+      parameters:
+      - in: path
+        name: lecture_session_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - attendance
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/attendance/photo-suggestions:
+    post:
+      operationId: attendance_photo_suggestions_create
+      tags:
+      - attendance
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/attendance/save-draft:
+    post:
+      operationId: attendance_save_draft_create
+      tags:
+      - attendance
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/attendance/student/{student_id}/calendar:
+    get:
+      operationId: attendance_student_calendar_retrieve
+      parameters:
+      - in: path
+        name: student_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - attendance
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/attendance/student/{student_id}/day:
+    get:
+      operationId: attendance_student_day_retrieve
+      parameters:
+      - in: path
+        name: student_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - attendance
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/audit/logs:
+    get:
+      operationId: audit_logs_retrieve
+      description: List audit trail logs (Admin and Principal only).
+      tags:
+      - core
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/auth/csrf:
+    get:
+      operationId: auth_csrf_retrieve
+      description: Ensure the browser has a valid CSRF cookie and return the header
+        token.
+      tags:
+      - auth
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsrfTokenResponse'
+          description: ''
+  /api/auth/login:
+    post:
+      operationId: auth_login_create
+      description: Authenticate campus user and issue httpOnly JWT cookies (or mobile
+        tokens).
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginRequestRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+          description: ''
+  /api/auth/logout:
+    post:
+      operationId: auth_logout_create
+      description: Clear auth cookies and record audit event.
+      tags:
+      - auth
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/auth/me:
+    get:
+      operationId: auth_me_retrieve
+      description: Return currently authenticated user profile.
+      tags:
+      - auth
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/auth/refresh:
+    post:
+      operationId: auth_refresh_create
+      description: Rotate access token from httpOnly refresh cookie (or body for Expo
+        mobile).
+      tags:
+      - auth
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsrfTokenResponse'
+          description: ''
+  /api/batches:
+    get:
+      operationId: batches_retrieve
+      description: List batches with student counts or create a new batch.
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    post:
+      operationId: batches_create
+      description: List batches with student counts or create a new batch.
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/batches/{batch_id}:
+    get:
+      operationId: batches_retrieve_2
+      description: Batch detail with students and derived coverage, update, or delete.
+      parameters:
+      - in: path
+        name: batch_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    put:
+      operationId: batches_update
+      description: Batch detail with students and derived coverage, update, or delete.
+      parameters:
+      - in: path
+        name: batch_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    delete:
+      operationId: batches_destroy
+      description: Batch detail with students and derived coverage, update, or delete.
+      parameters:
+      - in: path
+        name: batch_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/batches/name-presets:
+    get:
+      operationId: batches_name_presets_retrieve
+      description: Unused preset batch codes for a branch.
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/board-marks/class/{class_id}/cycle/{exam_id}:
+    get:
+      operationId: board_marks_class_cycle_retrieve
+      parameters:
+      - in: path
+        name: class_id
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: exam_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - board-marks
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/board-marks/cycles:
+    get:
+      operationId: board_marks_cycles_retrieve
+      tags:
+      - board-marks
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    post:
+      operationId: board_marks_cycles_create
+      tags:
+      - board-marks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/board-marks/cycles/{exam_id}:
+    put:
+      operationId: board_marks_cycles_update
+      parameters:
+      - in: path
+        name: exam_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - board-marks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/board-marks/cycles/{exam_id}/subjects:
+    get:
+      operationId: board_marks_cycles_subjects_retrieve
+      parameters:
+      - in: path
+        name: exam_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - board-marks
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    post:
+      operationId: board_marks_cycles_subjects_create
+      parameters:
+      - in: path
+        name: exam_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - board-marks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/board-marks/cycles/{exam_id}/subjects/{exam_subject_id}:
+    put:
+      operationId: board_marks_cycles_subjects_update
+      parameters:
+      - in: path
+        name: exam_id
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: exam_subject_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - board-marks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/board-marks/entry/{exam_subject_id}:
+    get:
+      operationId: board_marks_entry_retrieve
+      parameters:
+      - in: path
+        name: exam_subject_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - board-marks
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    post:
+      operationId: board_marks_entry_create
+      parameters:
+      - in: path
+        name: exam_subject_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - board-marks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/board-marks/entry/{exam_subject_id}/{student_id}/upload-paper:
+    post:
+      operationId: board_marks_entry_upload_paper_create
+      parameters:
+      - in: path
+        name: exam_subject_id
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: student_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - board-marks
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/board-marks/scope:
+    get:
+      operationId: board_marks_scope_retrieve
+      tags:
+      - board-marks
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/board-marks/setup:
+    post:
+      operationId: board_marks_setup_create
+      tags:
+      - board-marks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/branches:
+    get:
+      operationId: branches_retrieve
+      description: Public branch selector list displayed on login page.
+      tags:
+      - core
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/branches/{branch_id}/meta:
+    get:
+      operationId: branches_meta_retrieve
+      description: Branch academic metadata (classes, sections, batches, departments,
+        subjects, rooms).
+      parameters:
+      - in: path
+        name: branch_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - core
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/branding:
+    get:
+      operationId: branding_retrieve
+      description: Institution branding configuration (public GET for login, Admin/Principal
+        PUT).
+      tags:
+      - core
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    put:
+      operationId: branding_update
+      description: Institution branding configuration (public GET for login, Admin/Principal
+        PUT).
+      tags:
+      - core
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/calendar:
+    get:
+      operationId: calendar_retrieve
+      description: List and create branch calendar events.
+      tags:
+      - core
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    post:
+      operationId: calendar_create
+      description: List and create branch calendar events.
+      tags:
+      - core
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/calendar/{event_id}:
+    put:
+      operationId: calendar_update
+      description: Update or delete a calendar event (Management only).
+      parameters:
+      - in: path
+        name: event_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - core
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    delete:
+      operationId: calendar_destroy
+      description: Update or delete a calendar event (Management only).
+      parameters:
+      - in: path
+        name: event_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - core
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/classes:
+    get:
+      operationId: classes_retrieve
+      description: List classes with nested sections/rooms/student counts or create
+        a new class.
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    post:
+      operationId: classes_create
+      description: List classes with nested sections/rooms/student counts or create
+        a new class.
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/classes/{class_id}:
+    put:
+      operationId: classes_update
+      description: Update or delete an academic class.
+      parameters:
+      - in: path
+        name: class_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    delete:
+      operationId: classes_destroy
+      description: Update or delete an academic class.
+      parameters:
+      - in: path
+        name: class_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/classes/{class_id}/sections:
+    post:
+      operationId: classes_sections_create
+      description: Add a section to a class.
+      parameters:
+      - in: path
+        name: class_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/classes/name-presets:
+    get:
+      operationId: classes_name_presets_retrieve
+      description: Unused preset class names for Add Class dropdown.
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/classes/rooms:
+    get:
+      operationId: classes_rooms_retrieve
+      description: Rooms available for section classroom assignment.
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/classes/sections/{section_id}:
+    delete:
+      operationId: classes_sections_destroy
+      description: Delete an empty section.
+      parameters:
+      - in: path
+        name: section_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/classes/sections/{section_id}/default-batch:
+    put:
+      operationId: classes_sections_default_batch_update
+      description: Assign or clear default batch for a section.
+      parameters:
+      - in: path
+        name: section_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/classes/sections/{section_id}/room:
+    put:
+      operationId: classes_sections_room_update
+      description: Assign or clear a classroom for a section.
+      parameters:
+      - in: path
+        name: section_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/counselling:
+    get:
+      operationId: counselling_retrieve
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    post:
+      operationId: counselling_create
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/counselling/{record_id}:
+    put:
+      operationId: counselling_update
+      parameters:
+      - in: path
+        name: record_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/discipline:
+    get:
+      operationId: discipline_retrieve
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    post:
+      operationId: discipline_create
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/discipline/{record_id}:
+    put:
+      operationId: discipline_update
+      parameters:
+      - in: path
+        name: record_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/evening-study/mark:
+    post:
+      operationId: evening_study_mark_create
+      tags:
+      - evening-study
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/evening-study/reports:
+    get:
+      operationId: evening_study_reports_retrieve
+      tags:
+      - evening-study
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/evening-study/session:
+    get:
+      operationId: evening_study_session_retrieve
+      tags:
+      - evening-study
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/academic-years:
+    get:
+      operationId: exam_management_academic_years_retrieve
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/child-seating:
+    get:
+      operationId: exam_management_child_seating_retrieve
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/dashboard:
+    get:
+      operationId: exam_management_dashboard_retrieve
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/duties/{assignment_id}/qr-token:
+    post:
+      operationId: exam_management_duties_qr_token_create
+      parameters:
+      - in: path
+        name: assignment_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/exams:
+    get:
+      operationId: exam_management_exams_retrieve
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    post:
+      operationId: exam_management_exams_create
+      tags:
+      - exam-management
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/exams/{exam_id}:
+    get:
+      operationId: exam_management_exams_retrieve_2
+      parameters:
+      - in: path
+        name: exam_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    put:
+      operationId: exam_management_exams_update
+      parameters:
+      - in: path
+        name: exam_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    delete:
+      operationId: exam_management_exams_destroy
+      parameters:
+      - in: path
+        name: exam_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/exams/{exam_id}/invigilator-report:
+    get:
+      operationId: exam_management_exams_invigilator_report_retrieve
+      parameters:
+      - in: path
+        name: exam_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/exams/{exam_id}/mark-ready:
+    post:
+      operationId: exam_management_exams_mark_ready_create
+      parameters:
+      - in: path
+        name: exam_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/exams/{exam_id}/notify-changes:
+    post:
+      operationId: exam_management_exams_notify_changes_create
+      parameters:
+      - in: path
+        name: exam_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/exams/{exam_id}/publish:
+    post:
+      operationId: exam_management_exams_publish_create
+      parameters:
+      - in: path
+        name: exam_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/exams/{exam_id}/seating-report:
+    get:
+      operationId: exam_management_exams_seating_report_retrieve
+      parameters:
+      - in: path
+        name: exam_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/exams/{exam_id}/seating-visualization:
+    get:
+      operationId: exam_management_exams_seating_visualization_retrieve
+      parameters:
+      - in: path
+        name: exam_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/invigilation-scan:
+    post:
+      operationId: exam_management_invigilation_scan_create
+      tags:
+      - exam-management
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/invigilator-requests:
+    get:
+      operationId: exam_management_invigilator_requests_retrieve
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    post:
+      operationId: exam_management_invigilator_requests_create
+      tags:
+      - exam-management
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/invigilator-requests/{request_id}/assign-room:
+    post:
+      operationId: exam_management_invigilator_requests_assign_room_create
+      parameters:
+      - in: path
+        name: request_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/invigilator-requests/{request_id}/candidates:
+    get:
+      operationId: exam_management_invigilator_requests_candidates_retrieve
+      parameters:
+      - in: path
+        name: request_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/invigilator-requests/{request_id}/fulfill:
+    put:
+      operationId: exam_management_invigilator_requests_fulfill_update
+      parameters:
+      - in: path
+        name: request_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/my-duties:
+    get:
+      operationId: exam_management_my_duties_retrieve
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/my-seating:
+    get:
+      operationId: exam_management_my_seating_retrieve
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/rooms:
+    get:
+      operationId: exam_management_rooms_retrieve
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    post:
+      operationId: exam_management_rooms_create
+      tags:
+      - exam-management
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/rooms/{room_id}/config:
+    put:
+      operationId: exam_management_rooms_config_update
+      parameters:
+      - in: path
+        name: room_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/sessions/{session_id}/allocate-rooms-auto:
+    post:
+      operationId: exam_management_sessions_allocate_rooms_auto_create
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/sessions/{session_id}/allocate-seats:
+    post:
+      operationId: exam_management_sessions_allocate_seats_create
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/sessions/{session_id}/attendance:
+    post:
+      operationId: exam_management_sessions_attendance_create
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/sessions/{session_id}/attendance/bulk:
+    post:
+      operationId: exam_management_sessions_attendance_bulk_create
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/sessions/{session_id}/invigilator-options:
+    get:
+      operationId: exam_management_sessions_invigilator_options_retrieve
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/sessions/{session_id}/invigilators:
+    get:
+      operationId: exam_management_sessions_invigilators_retrieve
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/sessions/{session_id}/invigilators/auto:
+    post:
+      operationId: exam_management_sessions_invigilators_auto_create
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/sessions/{session_id}/invigilators/manual:
+    put:
+      operationId: exam_management_sessions_invigilators_manual_update
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/sessions/{session_id}/room-options:
+    get:
+      operationId: exam_management_sessions_room_options_retrieve
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/sessions/{session_id}/rooms:
+    put:
+      operationId: exam_management_sessions_rooms_update
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/sessions/{session_id}/seating:
+    get:
+      operationId: exam_management_sessions_seating_retrieve
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/sessions/{session_id}/seats/move:
+    put:
+      operationId: exam_management_sessions_seats_move_update
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/sessions/{session_id}/seats/swap:
+    put:
+      operationId: exam_management_sessions_seats_swap_update
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/sessions/{session_id}/summary:
+    get:
+      operationId: exam_management_sessions_summary_retrieve
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/exam-management/subjects:
+    get:
+      operationId: exam_management_subjects_retrieve
+      tags:
+      - exam-management
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/floor-attender/dashboard:
+    get:
+      operationId: floor_attender_dashboard_retrieve
+      tags:
+      - lectures
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/floor-attender/lecture-session:
+    post:
+      operationId: floor_attender_lecture_session_create
+      tags:
+      - lectures
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/floor-attender/upload-photo:
+    post:
+      operationId: floor_attender_upload_photo_create
+      tags:
+      - lectures
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/floor-issues:
+    get:
+      operationId: floor_issues_retrieve
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    post:
+      operationId: floor_issues_create
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/floor-issues/{issue_id}:
+    put:
+      operationId: floor_issues_update
+      parameters:
+      - in: path
+        name: issue_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/grievances:
+    get:
+      operationId: grievances_retrieve
+      tags:
+      - grievances
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    post:
+      operationId: grievances_create
+      tags:
+      - grievances
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/grievances/{grievance_id}/respond:
+    put:
+      operationId: grievances_respond_update
+      parameters:
+      - in: path
+        name: grievance_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - grievances
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/grievances/mine:
+    get:
+      operationId: grievances_mine_retrieve
+      tags:
+      - grievances
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/health:
+    get:
+      operationId: health_retrieve
+      description: Unauthenticated liveness/readiness endpoint for Render and UptimeRobot.
+      tags:
+      - system
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+          description: ''
+  /api/health/:
+    get:
+      operationId: health_retrieve_2
+      description: Unauthenticated liveness/readiness endpoint for Render and UptimeRobot.
+      tags:
+      - system
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+          description: ''
+  /api/hostel/attendance:
+    get:
+      operationId: hostel_attendance_retrieve
+      tags:
+      - hostel
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/hostel/beds/{bed_id}/allocate:
+    post:
+      operationId: hostel_beds_allocate_create
+      parameters:
+      - in: path
+        name: bed_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - hostel
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/hostel/beds/{bed_id}/vacate:
+    post:
+      operationId: hostel_beds_vacate_create
+      parameters:
+      - in: path
+        name: bed_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - hostel
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/hostel/hierarchy:
+    get:
+      operationId: hostel_hierarchy_retrieve
+      tags:
+      - hostel
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/hostel/maintenance:
+    get:
+      operationId: hostel_maintenance_retrieve
+      tags:
+      - hostel
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    post:
+      operationId: hostel_maintenance_create
+      tags:
+      - hostel
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/hostel/maintenance/{req_id}:
+    put:
+      operationId: hostel_maintenance_update
+      parameters:
+      - in: path
+        name: req_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - hostel
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/hostel/maintenance/mine:
+    get:
+      operationId: hostel_maintenance_mine_retrieve
+      tags:
+      - hostel
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/hostel/mark:
+    post:
+      operationId: hostel_mark_create
+      tags:
+      - hostel
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/hostel/my-room:
+    get:
+      operationId: hostel_my_room_retrieve
+      tags:
+      - hostel
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/hostel/reports:
+    get:
+      operationId: hostel_reports_retrieve
+      tags:
+      - hostel
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/hostel/rooms:
+    post:
+      operationId: hostel_rooms_create
+      tags:
+      - hostel
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/hostel/unallocated-students:
+    get:
+      operationId: hostel_unallocated_students_retrieve
+      tags:
+      - hostel
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/lectures:
+    get:
+      operationId: lectures_retrieve
+      tags:
+      - lectures
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/lectures/{lecture_id}:
+    get:
+      operationId: lectures_retrieve_2
+      parameters:
+      - in: path
+        name: lecture_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - lectures
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/lectures/student/missed-classes:
+    get:
+      operationId: lectures_student_missed_classes_retrieve
+      tags:
+      - lectures
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/notifications:
+    post:
+      operationId: notifications_create
+      description: Send an ad-hoc notification to a specific user.
+      tags:
+      - core
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/notifications/{notification_id}/read:
+    post:
+      operationId: notifications_read_create
+      description: Mark one notification read.
+      parameters:
+      - in: path
+        name: notification_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - core
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/notifications/me:
+    get:
+      operationId: notifications_me_retrieve
+      description: Fetch current user's recent 50 notifications and unread count.
+      tags:
+      - core
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/notifications/read-all:
+    post:
+      operationId: notifications_read_all_create
+      description: Mark all unread notifications for the signed-in user as read.
+      tags:
+      - core
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/notifications/status:
+    get:
+      operationId: notifications_status_retrieve
+      description: Report active Web Push device subscriptions for the current user.
+      tags:
+      - core
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/notifications/subscribe:
+    post:
+      operationId: notifications_subscribe_create
+      description: Register or refresh a browser Web Push subscription.
+      tags:
+      - core
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/notifications/unsubscribe:
+    post:
+      operationId: notifications_unsubscribe_create
+      description: Remove the caller's device Web Push subscription.
+      tags:
+      - core
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/notifications/vapid-public-key:
+    get:
+      operationId: notifications_vapid_public_key_retrieve
+      description: Expose Web Push VAPID public key when configured.
+      tags:
+      - core
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/outpass/{outpass_id}/approve:
+    post:
+      operationId: outpass_approve_create
+      parameters:
+      - in: path
+        name: outpass_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - outpass
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/outpass/{outpass_id}/print:
+    get:
+      operationId: outpass_print_retrieve
+      parameters:
+      - in: path
+        name: outpass_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - outpass
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/outpass/{outpass_id}/record-exit:
+    post:
+      operationId: outpass_record_exit_create
+      parameters:
+      - in: path
+        name: outpass_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - outpass
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/outpass/{outpass_id}/record-return:
+    post:
+      operationId: outpass_record_return_create
+      parameters:
+      - in: path
+        name: outpass_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - outpass
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/outpass/{outpass_id}/reject:
+    post:
+      operationId: outpass_reject_create
+      parameters:
+      - in: path
+        name: outpass_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - outpass
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/outpass/{outpass_id}/send-otp:
+    post:
+      operationId: outpass_send_otp_create
+      parameters:
+      - in: path
+        name: outpass_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - outpass
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/outpass/{outpass_id}/verify-otp:
+    post:
+      operationId: outpass_verify_otp_create
+      parameters:
+      - in: path
+        name: outpass_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - outpass
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/outpass/gate-verify/{query_str}:
+    get:
+      operationId: outpass_gate_verify_retrieve
+      parameters:
+      - in: path
+        name: query_str
+        schema:
+          type: string
+        required: true
+      tags:
+      - outpass
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/outpass/pending-principal:
+    get:
+      operationId: outpass_pending_principal_retrieve
+      tags:
+      - outpass
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/outpass/register:
+    get:
+      operationId: outpass_register_retrieve
+      tags:
+      - outpass
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/outpass/request:
+    post:
+      operationId: outpass_request_create
+      tags:
+      - outpass
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/outpass/student/{student_id}:
+    get:
+      operationId: outpass_student_retrieve
+      parameters:
+      - in: path
+        name: student_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - outpass
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/outpass/upload-photo:
+    post:
+      operationId: outpass_upload_photo_create
+      tags:
+      - outpass
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/paper-studio/db/{key}/chapters:
+    get:
+      operationId: paper_studio_db_chapters_retrieve
+      parameters:
+      - in: path
+        name: key
+        schema:
+          type: string
+        required: true
+      tags:
+      - paper-studio
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/paper-studio/db/{key}/questions:
+    get:
+      operationId: paper_studio_db_questions_retrieve
+      parameters:
+      - in: path
+        name: key
+        schema:
+          type: string
+        required: true
+      tags:
+      - paper-studio
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/paper-studio/db/sources:
+    get:
+      operationId: paper_studio_db_sources_retrieve
+      tags:
+      - paper-studio
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/paper-studio/store/{kind}:
+    get:
+      operationId: paper_studio_store_retrieve
+      parameters:
+      - in: path
+        name: kind
+        schema:
+          type: string
+        required: true
+      tags:
+      - paper-studio
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/paper-studio/store/{kind}/{doc_id}:
+    get:
+      operationId: paper_studio_store_retrieve_2
+      parameters:
+      - in: path
+        name: doc_id
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: kind
+        schema:
+          type: string
+        required: true
+      tags:
+      - paper-studio
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    put:
+      operationId: paper_studio_store_update
+      parameters:
+      - in: path
+        name: doc_id
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: kind
+        schema:
+          type: string
+        required: true
+      tags:
+      - paper-studio
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    delete:
+      operationId: paper_studio_store_destroy
+      parameters:
+      - in: path
+        name: doc_id
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: kind
+        schema:
+          type: string
+        required: true
+      tags:
+      - paper-studio
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/paper-studio/tests-bank:
+    get:
+      operationId: paper_studio_tests_bank_retrieve
+      tags:
+      - paper-studio
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/paper-studio/wizard/autofetch:
+    post:
+      operationId: paper_studio_wizard_autofetch_create
+      tags:
+      - paper-studio
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/paper-studio/wizard/browse:
+    post:
+      operationId: paper_studio_wizard_browse_create
+      tags:
+      - paper-studio
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/paper-studio/wizard/chapters:
+    get:
+      operationId: paper_studio_wizard_chapters_retrieve
+      tags:
+      - paper-studio
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/paper-studio/wizard/topics:
+    post:
+      operationId: paper_studio_wizard_topics_create
+      tags:
+      - paper-studio
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/parent-connect/availability:
+    get:
+      operationId: parent_connect_availability_retrieve
+      tags:
+      - parent-connect
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/parent-connect/calls:
+    post:
+      operationId: parent_connect_calls_create
+      tags:
+      - parent-connect
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/parent-connect/calls/{call_id}/accept:
+    post:
+      operationId: parent_connect_calls_accept_create
+      parameters:
+      - in: path
+        name: call_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - parent-connect
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/parent-connect/calls/{call_id}/end:
+    post:
+      operationId: parent_connect_calls_end_create
+      parameters:
+      - in: path
+        name: call_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - parent-connect
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/parent-connect/calls/{call_id}/reject:
+    post:
+      operationId: parent_connect_calls_reject_create
+      parameters:
+      - in: path
+        name: call_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - parent-connect
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/parent-connect/calls/{call_id}/signal:
+    post:
+      operationId: parent_connect_calls_signal_create
+      parameters:
+      - in: path
+        name: call_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - parent-connect
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/parent-connect/contacts:
+    get:
+      operationId: parent_connect_contacts_retrieve
+      tags:
+      - parent-connect
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/parent-connect/contacts/{contact_id}:
+    put:
+      operationId: parent_connect_contacts_update
+      parameters:
+      - in: path
+        name: contact_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - parent-connect
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/parent-connect/contacts/{contact_id}/authorize:
+    post:
+      operationId: parent_connect_contacts_authorize_create
+      parameters:
+      - in: path
+        name: contact_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - parent-connect
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/parent-connect/history:
+    get:
+      operationId: parent_connect_history_retrieve
+      tags:
+      - parent-connect
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/parent-connect/live:
+    get:
+      operationId: parent_connect_live_retrieve
+      tags:
+      - parent-connect
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/parent-connect/poll:
+    get:
+      operationId: parent_connect_poll_retrieve
+      tags:
+      - parent-connect
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/parent-connect/register:
+    get:
+      operationId: parent_connect_register_retrieve
+      tags:
+      - parent-connect
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/parent-connect/register/{student_id}:
+    get:
+      operationId: parent_connect_register_retrieve_2
+      parameters:
+      - in: path
+        name: student_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - parent-connect
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/parent-connect/register/{student_id}/contacts:
+    post:
+      operationId: parent_connect_register_contacts_create
+      parameters:
+      - in: path
+        name: student_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - parent-connect
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/parent-connect/schedule:
+    get:
+      operationId: parent_connect_schedule_retrieve
+      tags:
+      - parent-connect
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    put:
+      operationId: parent_connect_schedule_update
+      tags:
+      - parent-connect
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/parent-connect/students/{student_user_id}/block:
+    post:
+      operationId: parent_connect_students_block_create
+      parameters:
+      - in: path
+        name: student_user_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - parent-connect
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/question-papers/evaluate-omr:
+    post:
+      operationId: question_papers_evaluate_omr_create
+      tags:
+      - question-papers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/question-papers/generate:
+    post:
+      operationId: question_papers_generate_create
+      tags:
+      - question-papers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/question-papers/meta:
+    get:
+      operationId: question_papers_meta_retrieve
+      tags:
+      - question-papers
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/question-papers/pools-health:
+    get:
+      operationId: question_papers_pools_health_retrieve
+      tags:
+      - question-papers
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/question-papers/saved:
+    get:
+      operationId: question_papers_saved_retrieve
+      tags:
+      - question-papers
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/question-papers/saved/{exam_id}:
+    get:
+      operationId: question_papers_saved_retrieve_2
+      parameters:
+      - in: path
+        name: exam_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - question-papers
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/question-papers/search:
+    post:
+      operationId: question_papers_search_create
+      tags:
+      - question-papers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/reports/attendance-summary:
+    get:
+      operationId: reports_attendance_summary_retrieve
+      tags:
+      - reports
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/reports/bulk-generate:
+    post:
+      operationId: reports_bulk_generate_create
+      tags:
+      - reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/reports/evaluated-paper/{student_id}/{exam_subject_id}:
+    get:
+      operationId: reports_evaluated_paper_retrieve
+      parameters:
+      - in: path
+        name: exam_subject_id
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: student_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - reports
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/reports/evaluated-paper/upload:
+    post:
+      operationId: reports_evaluated_paper_upload_create
+      tags:
+      - reports
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/reports/exam/{exam_id}/summary:
+    get:
+      operationId: reports_exam_summary_retrieve
+      parameters:
+      - in: path
+        name: exam_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - reports
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/reports/exams:
+    get:
+      operationId: reports_exams_retrieve
+      tags:
+      - reports
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/reports/generate:
+    post:
+      operationId: reports_generate_create
+      tags:
+      - reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/reports/leaderboard:
+    get:
+      operationId: reports_leaderboard_retrieve
+      tags:
+      - reports
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/sms/logs:
+    get:
+      operationId: sms_logs_retrieve
+      tags:
+      - sms
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/sms/send:
+    post:
+      operationId: sms_send_create
+      tags:
+      - sms
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/sms/workflows:
+    get:
+      operationId: sms_workflows_retrieve
+      tags:
+      - sms
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/sms/workflows/{trigger_key}:
+    put:
+      operationId: sms_workflows_update
+      parameters:
+      - in: path
+        name: trigger_key
+        schema:
+          type: string
+        required: true
+      tags:
+      - sms
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/staff:
+    get:
+      operationId: staff_retrieve
+      tags:
+      - staff
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    post:
+      operationId: staff_create
+      tags:
+      - staff
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/staff/{staff_id}:
+    get:
+      operationId: staff_retrieve_2
+      parameters:
+      - in: path
+        name: staff_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    put:
+      operationId: staff_update
+      parameters:
+      - in: path
+        name: staff_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/staff/{staff_id}/attendance:
+    post:
+      operationId: staff_attendance_create
+      parameters:
+      - in: path
+        name: staff_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/staff/categories:
+    get:
+      operationId: staff_categories_retrieve
+      tags:
+      - staff
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/students:
+    get:
+      operationId: students_retrieve
+      tags:
+      - students
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    post:
+      operationId: students_create
+      tags:
+      - students
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/students/{student_id}:
+    get:
+      operationId: students_retrieve_2
+      parameters:
+      - in: path
+        name: student_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - students
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    put:
+      operationId: students_update
+      parameters:
+      - in: path
+        name: student_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - students
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    delete:
+      operationId: students_destroy
+      parameters:
+      - in: path
+        name: student_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - students
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/students/{student_id}/documents:
+    get:
+      operationId: students_documents_retrieve
+      parameters:
+      - in: path
+        name: student_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - students
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/students/{student_id}/documents/{doc_type}:
+    delete:
+      operationId: students_documents_destroy
+      parameters:
+      - in: path
+        name: doc_type
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: student_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - students
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/students/{student_id}/documents/upload:
+    post:
+      operationId: students_documents_upload_create
+      parameters:
+      - in: path
+        name: student_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - students
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/students/{student_id}/marks/{category}:
+    get:
+      operationId: students_marks_retrieve
+      parameters:
+      - in: path
+        name: category
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: student_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - students
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/students/{student_id}/marks/{category}/{exam_id}:
+    get:
+      operationId: students_marks_retrieve_2
+      parameters:
+      - in: path
+        name: category
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: exam_id
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: student_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - students
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/students/me/profile:
+    get:
+      operationId: students_me_profile_retrieve
+      tags:
+      - students
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/students/options/classes-batches:
+    get:
+      operationId: students_options_classes_batches_retrieve
+      tags:
+      - students
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/students/photo/upload:
+    post:
+      operationId: students_photo_upload_create
+      tags:
+      - students
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/substitutions/absence:
+    post:
+      operationId: substitutions_absence_create
+      tags:
+      - substitutions
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/substitutions/assign:
+    post:
+      operationId: substitutions_assign_create
+      tags:
+      - substitutions
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/substitutions/available-teachers:
+    get:
+      operationId: substitutions_available_teachers_retrieve
+      tags:
+      - substitutions
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/substitutions/center:
+    get:
+      operationId: substitutions_center_retrieve
+      tags:
+      - substitutions
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/teachers:
+    get:
+      operationId: teachers_retrieve
+      tags:
+      - teachers
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    post:
+      operationId: teachers_create
+      tags:
+      - teachers
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/teachers/{teacher_id}:
+    get:
+      operationId: teachers_retrieve_2
+      parameters:
+      - in: path
+        name: teacher_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - teachers
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    put:
+      operationId: teachers_update
+      parameters:
+      - in: path
+        name: teacher_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - teachers
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/teachers/{teacher_id}/assign:
+    post:
+      operationId: teachers_assign_create
+      parameters:
+      - in: path
+        name: teacher_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - teachers
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/teachers/departments:
+    get:
+      operationId: teachers_departments_retrieve
+      tags:
+      - teachers
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/teachers/designations:
+    get:
+      operationId: teachers_designations_retrieve
+      tags:
+      - teachers
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/teachers/me/profile:
+    get:
+      operationId: teachers_me_profile_retrieve
+      tags:
+      - teachers
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/teachers/me/timetable:
+    get:
+      operationId: teachers_me_timetable_retrieve
+      tags:
+      - teachers
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/teachers/metadata/options:
+    get:
+      operationId: teachers_metadata_options_retrieve
+      tags:
+      - teachers
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/teachers/substitutions/{sub_id}/acknowledge:
+    post:
+      operationId: teachers_substitutions_acknowledge_create
+      parameters:
+      - in: path
+        name: sub_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - teachers
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/tests:
+    get:
+      operationId: tests_retrieve
+      tags:
+      - tests
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    post:
+      operationId: tests_create
+      tags:
+      - tests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/tests/{test_id}:
+    get:
+      operationId: tests_retrieve_2
+      parameters:
+      - in: path
+        name: test_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - tests
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    put:
+      operationId: tests_update
+      parameters:
+      - in: path
+        name: test_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - tests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    delete:
+      operationId: tests_destroy
+      parameters:
+      - in: path
+        name: test_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - tests
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/tests/{test_id}/my-submission:
+    get:
+      operationId: tests_my_submission_retrieve
+      parameters:
+      - in: path
+        name: test_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - tests
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/tests/{test_id}/questions:
+    post:
+      operationId: tests_questions_create
+      parameters:
+      - in: path
+        name: test_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - tests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/tests/{test_id}/results:
+    get:
+      operationId: tests_results_retrieve
+      parameters:
+      - in: path
+        name: test_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - tests
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/tests/{test_id}/submit:
+    post:
+      operationId: tests_submit_create
+      parameters:
+      - in: path
+        name: test_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - tests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/tests/{test_id}/upload-paper:
+    post:
+      operationId: tests_upload_paper_create
+      parameters:
+      - in: path
+        name: test_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - tests
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/tests/questions/{question_id}:
+    put:
+      operationId: tests_questions_update
+      parameters:
+      - in: path
+        name: question_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - tests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+              description: Unspecified request body
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    delete:
+      operationId: tests_questions_destroy
+      parameters:
+      - in: path
+        name: question_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - tests
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/timetable-generator/academic-years:
+    get:
+      operationId: timetable_generator_academic_years_retrieve
+      tags:
+      - timetable
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/timetable-generator/all-classes:
+    get:
+      operationId: timetable_generator_all_classes_retrieve
+      tags:
+      - timetable
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/timetable-generator/configs:
+    get:
+      operationId: timetable_generator_configs_retrieve
+      tags:
+      - timetable
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    post:
+      operationId: timetable_generator_configs_create
+      tags:
+      - timetable
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/timetable-generator/configs/{config_id}:
+    get:
+      operationId: timetable_generator_configs_retrieve_2
+      parameters:
+      - in: path
+        name: config_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - timetable
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    put:
+      operationId: timetable_generator_configs_update
+      parameters:
+      - in: path
+        name: config_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - timetable
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    delete:
+      operationId: timetable_generator_configs_destroy
+      parameters:
+      - in: path
+        name: config_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - timetable
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/timetable-generator/configs/{config_id}/availability:
+    put:
+      operationId: timetable_generator_configs_availability_update
+      parameters:
+      - in: path
+        name: config_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - timetable
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/timetable-generator/configs/{config_id}/generate:
+    post:
+      operationId: timetable_generator_configs_generate_create
+      parameters:
+      - in: path
+        name: config_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - timetable
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/timetable-generator/configs/{config_id}/periods-preview:
+    get:
+      operationId: timetable_generator_configs_periods_preview_retrieve
+      parameters:
+      - in: path
+        name: config_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - timetable
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/timetable-generator/configs/{config_id}/requirements:
+    put:
+      operationId: timetable_generator_configs_requirements_update
+      parameters:
+      - in: path
+        name: config_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - timetable
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/timetable-generator/configs/{config_id}/suggested-availability:
+    get:
+      operationId: timetable_generator_configs_suggested_availability_retrieve
+      parameters:
+      - in: path
+        name: config_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - timetable
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/timetable-generator/configs/{config_id}/suggested-requirements:
+    get:
+      operationId: timetable_generator_configs_suggested_requirements_retrieve
+      parameters:
+      - in: path
+        name: config_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - timetable
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/timetable-generator/drafts/{draft_id}:
+    get:
+      operationId: timetable_generator_drafts_retrieve
+      parameters:
+      - in: path
+        name: draft_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - timetable
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/timetable-generator/drafts/{draft_id}/conflicts:
+    get:
+      operationId: timetable_generator_drafts_conflicts_retrieve
+      parameters:
+      - in: path
+        name: draft_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - timetable
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/timetable-generator/drafts/{draft_id}/entries:
+    post:
+      operationId: timetable_generator_drafts_entries_create
+      parameters:
+      - in: path
+        name: draft_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - timetable
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/timetable-generator/drafts/{draft_id}/entries/{entry_id}:
+    put:
+      operationId: timetable_generator_drafts_entries_update
+      parameters:
+      - in: path
+        name: draft_id
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: entry_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - timetable
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+    delete:
+      operationId: timetable_generator_drafts_entries_destroy
+      parameters:
+      - in: path
+        name: draft_id
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: entry_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - timetable
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/timetable-generator/drafts/{draft_id}/mark-ready:
+    post:
+      operationId: timetable_generator_drafts_mark_ready_create
+      parameters:
+      - in: path
+        name: draft_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - timetable
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/timetable-generator/drafts/{draft_id}/publish:
+    post:
+      operationId: timetable_generator_drafts_publish_create
+      parameters:
+      - in: path
+        name: draft_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - timetable
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/timetable-generator/drafts/{draft_id}/regenerate-conflicts:
+    post:
+      operationId: timetable_generator_drafts_regenerate_conflicts_create
+      parameters:
+      - in: path
+        name: draft_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - timetable
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/timetable-generator/drafts/{draft_id}/workload:
+    get:
+      operationId: timetable_generator_drafts_workload_retrieve
+      parameters:
+      - in: path
+        name: draft_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - timetable
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+  /api/timetable-generator/mine:
+    get:
+      operationId: timetable_generator_mine_retrieve
+      tags:
+      - timetable
+      security:
+      - cookieAuth: []
+        bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+components:
+  schemas:
+    AuthUser:
+      type: object
+      description: Canonical ERP user profile returned by /auth/login and /auth/me.
+      properties:
+        id:
+          type: string
+          readOnly: true
+        username:
+          type: string
+          maxLength: 128
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        name:
+          type: string
+          maxLength: 128
+        email:
+          type: string
+          nullable: true
+          maxLength: 128
+        phone:
+          type: string
+          nullable: true
+          maxLength: 64
+        branch_id:
+          type: string
+          nullable: true
+          readOnly: true
+        branch_name:
+          type: string
+          readOnly: true
+        branch_code:
+          type: string
+          readOnly: true
+        branch_city:
+          type: string
+          readOnly: true
+        avatar_url:
+          type: string
+          nullable: true
+        staff_category:
+          type: string
+          nullable: true
+          maxLength: 64
+        teacher_id:
+          type: string
+          nullable: true
+          readOnly: true
+        student_id:
+          type: string
+          nullable: true
+          readOnly: true
+      required:
+      - branch_city
+      - branch_code
+      - branch_id
+      - branch_name
+      - id
+      - name
+      - student_id
+      - teacher_id
+      - username
+    CsrfTokenResponse:
+      type: object
+      description: CSRF bootstrap payload.
+      properties:
+        csrfToken:
+          type: string
+      required:
+      - csrfToken
+    HealthResponse:
+      type: object
+      description: OpenAPI schema serializer for /api/health.
+      properties:
+        status:
+          type: string
+        institution:
+          type: string
+        database:
+          type: string
+        cache:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+      required:
+      - cache
+      - database
+      - institution
+      - status
+      - timestamp
+    LoginRequestRequest:
+      type: object
+      description: Accepts email, username, or identifier alongside password.
+      properties:
+        email:
+          type: string
+        username:
+          type: string
+        identifier:
+          type: string
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - password
+    LoginResponse:
+      type: object
+      description: Response schema for login (httpOnly cookies set for web; optional
+        token for Expo mobile).
+      properties:
+        user:
+          $ref: '#/components/schemas/AuthUser'
+        csrfToken:
+          type: string
+        token:
+          type: string
+        refresh:
+          type: string
+      required:
+      - csrfToken
+      - user
+    RoleEnum:
+      enum:
+      - ADMIN
+      - PRINCIPAL
+      - HOD
+      - TEACHER
+      - FLOOR_ATTENDER
+      - NON_TEACHING_STAFF
+      - GATE_STAFF
+      - WARDEN
+      - HEAD_WARDEN
+      - STUDENT
+      - PARENT
+      - EXAM_DEPARTMENT
+      type: string
+      description: |-
+        * `ADMIN` - Admin
+        * `PRINCIPAL` - Principal
+        * `HOD` - HOD
+        * `TEACHER` - Teacher
+        * `FLOOR_ATTENDER` - Floor Attender
+        * `NON_TEACHING_STAFF` - Non-Teaching Staff
+        * `GATE_STAFF` - Gate Staff
+        * `WARDEN` - Warden
+        * `HEAD_WARDEN` - Head Warden
+        * `STUDENT` - Student
+        * `PARENT` - Parent
+        * `EXAM_DEPARTMENT` - Exam Department
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: demo_erp_access

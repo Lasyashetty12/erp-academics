@@ -15,7 +15,6 @@ import {
 } from './PrintableQuestionPaper';
 import { PrintableOMRSheet } from './PrintableOMRSheet';
 import { MathRenderer } from './MathRenderer';
-import { NumberInput } from '../NumberInput';
 
 export interface GeneratedExamSuite {
   examId: string;
@@ -516,7 +515,7 @@ export const QuestionPaperSuite: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Duration (Mins)</label>
-                <NumberInput
+                <input
                   type="number"
                   value={durationMinutes}
                   onChange={(e) => setDurationMinutes(parseInt(e.target.value, 10) || 60)}
@@ -606,7 +605,7 @@ export const QuestionPaperSuite: React.FC = () => {
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
                             <div className="flex items-center gap-1">
                               <span className="text-slate-500 text-[11px]">Questions:</span>
-                              <NumberInput
+                              <input
                                 type="number"
                                 value={subj.questionCount}
                                 onChange={(e) => {
@@ -618,7 +617,7 @@ export const QuestionPaperSuite: React.FC = () => {
                             </div>
                             <div className="flex items-center gap-1">
                               <span className="text-slate-500 text-[11px]">Marks/Q:</span>
-                              <NumberInput
+                              <input
                                 type="number"
                                 value={subj.marksPerQuestion}
                                 onChange={(e) => {
@@ -630,7 +629,7 @@ export const QuestionPaperSuite: React.FC = () => {
                             </div>
                             <div className="flex items-center gap-1">
                               <span className="text-slate-500 text-[11px]">Negative:</span>
-                              <NumberInput
+                              <input
                                 type="number"
                                 step="0.25"
                                 value={subj.negativeMarks}

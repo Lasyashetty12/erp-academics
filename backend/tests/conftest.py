@@ -1,86 +1,74 @@
+"""Shared fixtures: a small self-contained campus (no demo seed) on the isolated SQLite test DB."""
+from __future__ import annotations
+
+from types import SimpleNamespace
+
 import pytest
-from django.core.cache import cache
 from rest_framework.test import APIClient
 
-from apps.academics.models import Room, SchoolClass, StudentProfile, Subject, TeacherProfile
-from apps.accounts.models import Role, User
+from apps.academics.models import Batch, ClassRoom, Section, StudentProfile, Subject, TeacherAssignment, TeacherProfile
+from apps.accounts.models import User
+from apps.core.models import AcademicYear, Branch, Department, Room
 
-PASSWORD = "Strong-Passw0rd!"
-
-
-@pytest.fixture(autouse=True)
-def _clear_cache():
-    # Login throttling is stored in the cache, so each test starts with a clean slate.
-    cache.clear()
-    yield
-    cache.clear()
+PASSWORD = "Str0ng-Test-Passw0rd!"
 
 
-def make_user(username, role, **extra):
-    user = User.objects.create_user(username=username, password=PASSWORD, role=role, **extra)
-    return user
+def make_user(username: str, role: str, branch: Branch, **extra) -> User:
+    return User.objects.create_user(username=username, password=PASSWORD, role=role, name=username.title(), branch=branch, **extra)
 
 
 @pytest.fixture
-def school_class(db):
-    return SchoolClass.objects.create(name="Class 11", code="11A", academic_year="2026-27")
-
-
-@pytest.fixture
-def other_class(db):
-    return SchoolClass.objects.create(name="Class 12", code="12A", academic_year="2026-27")
-
-
-@pytest.fixture
-def teacher(db):
-    user = make_user("teacher1", Role.TEACHER, first_name="Asha", last_name="Rao")
-    return TeacherProfile.objects.create(user=user, employee_code="T001")
-
-
-@pytest.fixture
-def other_teacher(db):
-    user = make_user("teacher2", Role.TEACHER, first_name="Ravi", last_name="Kumar")
-    return TeacherProfile.objects.create(user=user, employee_code="T002")
-
-
-@pytest.fixture
-def maths(db, school_class, teacher):
-    return Subject.objects.create(school_class=school_class, name="Mathematics", code="MAT", teacher=teacher)
-
-
-@pytest.fixture
-def students(db, school_class, other_class):
-    made = []
-    for i in range(1, 4):
-        user = make_user(f"stu{i}", Role.STUDENT, first_name=f"Student{i}")
-        made.append(StudentProfile.objects.create(user=user, school_class=school_class, roll_number=i))
-    outsider_user = make_user("outsider", Role.STUDENT)
-    made.append(StudentProfile.objects.create(user=outsider_user, school_class=other_class, roll_number=1))
-    return made
-
-
-@pytest.fixture
-def admin(db):
-    return make_user("admin", Role.ADMIN, is_staff=True)
-
-
-def login_client(user, password=PASSWORD):
-    """A client with a session, and the CSRF token that unsafe requests must echo back."""
-    client = APIClient(enforce_csrf_checks=True)
-    client.get("/api/auth/csrf")
-    token = client.cookies["csrftoken"].value
-    response = client.post(
-        "/api/auth/login",
-        {"username": user.username, "password": password},
-        format="json",
-        HTTP_X_CSRFTOKEN=token,
+def campus(db):
+    branch = Branch.objects.create(
+        id="branch-t", name="Test Campus", code="T-1", city="Davangere", address="Addr", phone="1", email="t@example.com",
+        principal_name="Principal",
     )
-    assert response.status_code == 200, response.content
-    # Django rotates the CSRF token on login, so the client must read the new cookie.
-    client.csrf_token = client.cookies["csrftoken"].value
-    return client
+    year = AcademicYear.objects.create(id="ay-1", name="2026-27", is_current=True)
+    admin = make_user("admin", "ADMIN", branch)
+    exam_dept = make_user("examdept", "EXAM_DEPARTMENT", branch)
+    hod_user = make_user("hod", "HOD", branch)
+    floor = make_user("floor", "FLOOR_ATTENDER", branch)
+    dept = Department.objects.create(id="dept-phy", branch=branch, name="Physics", code="PHY", hod_user=hod_user)
+    subject = Subject.objects.create(id="sub-phy", department=dept, name="Physics", code="PHY")
+    klass = ClassRoom.objects.create(id="cls-2pu", branch=branch, name="2 PU")
+    batch = Batch.objects.create(id="batch-neet", branch=branch, name="NEET", code="NEET")
+    rooms = [Room.objects.create(id=f"room-{n}", branch=branch, room_number=str(n), floor=1) for n in (101, 102)]
+    sec_a = Section.objects.create(id="sec-a", class_ref=klass, name="A", room=rooms[0])
+    sec_b = Section.objects.create(id="sec-b", class_ref=klass, name="B")
+
+    teachers = []
+    for i in range(3):
+        u = make_user(f"teacher{i}", "TEACHER", branch)
+        tp = TeacherProfile.objects.create(id=f"tp-{i}", user=u, employee_id=f"EMP-{i}", designation="Faculty", department=dept)
+        TeacherAssignment.objects.create(
+            id=f"ta-{i}", teacher=tp, department=dept, subject=subject, class_ref=klass, section=sec_a, batch=batch, academic_year=year,
+        )
+        teachers.append(tp)
+
+    parent = make_user("parent", "PARENT", branch)
+    students = []
+    for i in range(8):
+        sec = sec_a if i < 5 else sec_b
+        u = make_user(f"student{i}", "STUDENT", branch)
+        students.append(StudentProfile.objects.create(
+            id=f"sp-{i}", user=u, branch=branch, register_number=f"REG{i:03d}", name=f"Student {i}",
+            parent_name="Parent", parent_phone="9", parent_user=parent if i == 0 else None,
+            class_ref=klass, section=sec, batch=batch, gender="MALE" if i % 2 else "FEMALE",
+        ))
+    return SimpleNamespace(
+        branch=branch, year=year, admin=admin, exam_dept=exam_dept, hod=hod_user, floor=floor, dept=dept, subject=subject,
+        klass=klass, batch=batch, rooms=rooms, sec_a=sec_a, sec_b=sec_b, teachers=teachers, students=students, parent=parent,
+    )
 
 
 @pytest.fixture
-def rooms(db):
-    return [Room.objects.create(name=f"R{i}", capacity=2) for i in range(1, 3)]
+def api():
+    """Return a factory producing an APIClient force-authenticated as the given user (or anonymous)."""
+
+    def _client(user=None) -> APIClient:
+        client = APIClient()
+        if user is not None:
+            client.force_authenticate(user)
+        return client
+
+    return _client

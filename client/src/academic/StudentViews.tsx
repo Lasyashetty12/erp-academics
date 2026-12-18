@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { DbReportCard } from './DbReportCard';
+import { ProgressReportCard } from './ProgressReportCard';
 import { ArrowLeft, Award, ClipboardCheck, Crosshair, Download, FileText, Pencil, Phone, XCircle } from 'lucide-react';
 import {
   Student, SubjectName, TestResult, examFamily, QResult, chapterReport, chapterRanks, chapterTests, leaderboard, ordinal, pct, sectionById, sectionResults, studentTests, getStudents, staffById,
 } from './sampleData';
-import { Avatar, ChapterIcon, SubjectIcon, EditableCard, PhotoBox, Bar, BarChart, Card, Chip, Donut, GREEN, GREY, AMBER, RED, Legend, LineChart, Pill, StatCard, Stacked, TabBar } from './ui';
+import { Avatar, ChapterIcon, SubjectIcon, EditableCard, Bar, BarChart, Card, Chip, Donut, GREEN, GREY, AMBER, RED, Legend, LineChart, Pill, StatCard, Stacked, TabBar } from './ui';
 
 // ---------- student grid (photo + roll number) ----------
 export const StudentGrid: React.FC<{ sectionId: string; onOpen: (id: string) => void }> = ({ sectionId, onOpen }) => {
@@ -101,7 +101,7 @@ export const StudentProfile: React.FC<{ student: Student }> = ({ student }) => {
     <div className="space-y-5">
       {/* header card */}
       <div className="rounded-3xl bg-[#8f1218] text-white p-5 sm:p-6 flex flex-col sm:flex-row gap-5">
-        <PhotoBox pid={student.id} name={student.name} size={96} />
+        <Avatar name={student.name} size={96} square />
         <div className="min-w-0 flex-1">
           <h2 className="text-xl font-bold font-heading">{student.name}</h2>
           <dl className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1 text-[13px] text-white/85">
@@ -131,7 +131,7 @@ export const StudentProfile: React.FC<{ student: Student }> = ({ student }) => {
         : view.kind === 'chapter' ? <ChapterAnalysis student={student} group={group} setGroup={setGroup} subject={view.subject} chapter={view.chapter} onBack={back} onTest={(t) => go({ kind: 'test', testId: t })} />
         : <TestAnalysis student={student} testId={view.testId} onBack={back} />
       )}
-      {tab === 'Report Card' && <DbReportCard student={student} />}
+      {tab === 'Report Card' && <ProgressReportCard student={student} />}
       {tab === 'Documents' && <Documents student={student} />}
       {tab === 'Personal Details' && (
         <EditableCard id={student.id} title="Personal details" fields={([['name', 'Full name', student.name], ['gender', 'Gender', student.gender], ['dob', 'Date of birth', student.dob], ['blood', 'Blood group', student.blood], ['father', "Father's name", student.fatherName], ['occ', 'Father occupation', student.fatherOccupation], ['phone', 'Parent mobile', student.phone], ['sslc', 'SSLC board', student.sslc], ['ct', 'Class teacher', staffById(sec.classTeacherId)?.name || '-'], ['batch', 'Batch', sec.batch]] as [string, string, string][]).map(([key, label, value]) => ({ key, label, value, locked: key === 'ct' || key === 'batch' }))} />

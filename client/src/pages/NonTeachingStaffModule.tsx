@@ -18,11 +18,11 @@ import {
   CheckCheck
 } from 'lucide-react';
 import { IconStaffs } from '../components/ModuleIcons';
-import { INITIAL_NON_TEACHING_STAFF } from '../data/mockInstitutionalData';
 
 export const NonTeachingStaffModule: React.FC = () => {
   const { user, currentBranch } = useAuth();
-  const [staffMembers, setStaffMembers] = useState<any[]>(INITIAL_NON_TEACHING_STAFF);
+  const [staffMembers, setStaffMembers] = useState<any[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedRole, setSelectedRole] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -44,22 +44,20 @@ export const NonTeachingStaffModule: React.FC = () => {
   const isManagement = ['ADMIN', 'PRINCIPAL'].includes(user?.role || '');
 
   const loadStaff = async () => {
+    setIsLoading(true);
+    setLoadError(null);
     try {
       const [staffRes, catRes] = await Promise.all([
-        apiFetch<any>(`/staff?branch_id=${currentBranch?.id || ''}`).catch(() => null),
+        apiFetch<any>(`/staff?branch_id=${currentBranch?.id || ''}`),
         apiFetch<any>('/staff/categories').catch(() => null)
       ]);
-      if (staffRes && staffRes.staffMembers && staffRes.staffMembers.length > 0) {
-        setStaffMembers(staffRes.staffMembers);
-      } else {
-        setStaffMembers(INITIAL_NON_TEACHING_STAFF);
-      }
+      setStaffMembers(staffRes?.staffMembers || []);
       if (catRes?.categories?.length > 0) {
         setCategories(catRes.categories);
       }
     } catch (err: any) {
-      console.error('Using institutional non-teaching staff records', err);
-      setStaffMembers(INITIAL_NON_TEACHING_STAFF);
+      setLoadError(err?.message || 'Failed to load non-teaching staff records.');
+      setStaffMembers([]);
     } finally {
       setIsLoading(false);
     }
@@ -226,6 +224,16 @@ export const NonTeachingStaffModule: React.FC = () => {
       {isLoading ? (
         <div className="flex items-center justify-center p-12">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+        </div>
+      ) : loadError ? (
+        <div className="p-10 text-center bg-rose-50 rounded-3xl border border-rose-200 space-y-3">
+          <p className="text-sm font-semibold text-rose-800">{loadError}</p>
+          <button
+            onClick={loadStaff}
+            className="px-4 py-2 rounded-xl bg-[#a3161b] hover:bg-[#8f1218] text-white text-xs font-bold transition"
+          >
+            Try again
+          </button>
         </div>
       ) : filteredStaff.length === 0 ? (
         <div className="p-12 text-center bg-[#fdfcfb] rounded-3xl border border-[#ded9cf] text-slate-500 text-sm">

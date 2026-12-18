@@ -409,31 +409,23 @@ export const staffWeekLoad = (staffId: string) => {
 };
 
 // ---------- hostel blocks (blueprint) ----------
-export interface FloorDef { name: string; rooms: number; share: number }
+export interface FloorDef { name: string; rooms: { label: string; share: number }[] }
 export interface BlockDef { id: string; name: string; gender: 'Male' | 'Female'; warden: { name: string; phone: string }; floors: FloorDef[]; shape: 'bar' | 'L' | 'U' }
-const DEFAULT_BLOCKS: BlockDef[] = [
-  { id: 'D', name: 'NEW CAMPUS - D-BLOCK - 2026-27', gender: 'Male', warden: WARDENS[0], shape: 'bar', floors: [{ name: 'Ground Floor', rooms: 10, share: 2 }, { name: '1st Floor', rooms: 10, share: 3 }, { name: '2nd Floor', rooms: 10, share: 4 }, { name: '3rd Floor', rooms: 10, share: 4 }] },
-  { id: 'A', name: 'MAIN CAMPUS - A-BLOCK - 2026-27', gender: 'Male', warden: WARDENS[2], shape: 'L', floors: [{ name: 'Ground Floor', rooms: 8, share: 3 }, { name: '1st Floor', rooms: 8, share: 3 }, { name: '2nd Floor', rooms: 8, share: 3 }] },
-  { id: 'C', name: 'NEW CAMPUS - C-BLOCK - 2026-27', gender: 'Female', warden: WARDENS[1], shape: 'U', floors: [{ name: 'Ground Floor', rooms: 10, share: 3 }, { name: '1st Floor', rooms: 10, share: 3 }, { name: '2nd Floor', rooms: 10, share: 4 }, { name: '3rd Floor', rooms: 10, share: 4 }] },
-];
-const BLOCKS_KEY = 'mt-hostel-blocks';
-const savedBlocks = (): BlockDef[] | null => { try { const v = localStorage.getItem(BLOCKS_KEY); return v ? (JSON.parse(v) as BlockDef[]) : null; } catch { return null; } };
-export const hasSavedBlocks = () => savedBlocks() !== null;
-export const BLOCKS: BlockDef[] = savedBlocks() ?? [];
+// The hostels entered in Blueprint; filled by campuses.ts when they load from the server.
+export const BLOCKS: BlockDef[] = [];
 export const setBlocks = (list: BlockDef[]) => {
   BLOCKS.splice(0, BLOCKS.length, ...list);
-  try { localStorage.setItem(BLOCKS_KEY, JSON.stringify(list)); } catch { /* ignore */ }
   allocateHostel();
 };
 export const floorLabel = (i: number) => (i === 0 ? 'Ground Floor' : ordinal(i) + ' Floor');
 export interface RoomDef { block: string; floorIdx: number; floor: string; no: number; label: string; share: number }
 export const blockRooms = (b: BlockDef): RoomDef[] => {
   const out: RoomDef[] = []; let n = 0;
-  b.floors.forEach((f, fi) => { for (let i = 0; i < f.rooms; i++) { n++; out.push({ block: b.id, floorIdx: fi, floor: f.name, no: n, label: `Room ${n}`, share: f.share }); } });
+  b.floors.forEach((f, fi) => f.rooms.forEach((r) => { n++; out.push({ block: b.id, floorIdx: fi, floor: f.name, no: n, label: r.label, share: r.share }); }));
   return out;
 };
 export const bedName = (share: number, i: number) => (share === 1 ? 'Single Cot' : i % 2 === 0 ? 'Bunk Lower Bed' : 'Bunk Upper Bed');
-export const blockCapacity = (b: BlockDef) => b.floors.reduce((a, f) => a + f.rooms * f.share, 0);
+export const blockCapacity = (b: BlockDef) => blockRooms(b).reduce((a, r) => a + r.share, 0);
 
 const allocateHostel = () => {
   const all = store.students;

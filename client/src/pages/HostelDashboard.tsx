@@ -21,7 +21,7 @@ import { HostelFloor3D, Hostel3DRoom } from '../components/HostelFloor3D';
 // available view, and adding rooms / allocating or vacating students.
 export const HostelDashboard: React.FC = () => {
   const { user, currentBranch } = useAuth();
-  const [floor, setFloor] = useState<number>(2);
+  const [pickedFloor, setFloor] = useState<number>(1);
 
   // Real hostel hierarchy (hostels -> blocks -> rooms -> beds).
   const [hierarchy, setHierarchy] = useState<{ hostels: any[]; blocks: any[]; rooms: any[]; beds: any[] }>({
@@ -142,6 +142,8 @@ export const HostelDashboard: React.FC = () => {
 
   // Rooms on the currently-selected floor, each with its real occupied/available
   // bed breakdown computed from the hierarchy.
+  const floorList: number[] = hierarchy.rooms.length ? [...new Set(hierarchy.rooms.map((r) => r.floor as number))].sort((a, b) => a - b) : [1, 2, 3];
+  const floor = floorList.includes(pickedFloor) ? pickedFloor : floorList[0];
   const roomsOnFloor = hierarchy.rooms
     .filter((r) => r.floor === floor)
     .map((r) => {
@@ -182,7 +184,7 @@ export const HostelDashboard: React.FC = () => {
         <div className="flex items-center gap-3 flex-wrap">
           {/* Floor Selector */}
           <div className="flex bg-slate-100 p-1 rounded-xl">
-            {[1, 2, 3].map((f) => (
+            {floorList.map((f) => (
               <button
                 key={f}
                 onClick={() => setFloor(f)}
@@ -190,7 +192,7 @@ export const HostelDashboard: React.FC = () => {
                   floor === f ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Floor {f}
+                {f === 0 ? 'Ground' : `Floor ${f}`}
               </button>
             ))}
           </div>

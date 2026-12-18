@@ -37,8 +37,6 @@ import {
   LayoutGrid
 } from 'lucide-react';
 import { IconStaffs, IconTimetable } from '../components/ModuleIcons';
-import { INITIAL_TEACHERS } from '../data/mockInstitutionalData';
-import { NumberInput } from '../components/NumberInput';
 
 const DEFAULT_DEPTS = [
   { id: 'dept-phy', name: 'Physics Department', code: 'PHY' },
@@ -80,7 +78,8 @@ export const TeachersModule: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'directory' | 'my-schedule' | 'substitutions'>('directory');
   
   // Directory state
-  const [teachers, setTeachers] = useState<any[]>(INITIAL_TEACHERS);
+  const [teachers, setTeachers] = useState<any[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [departments, setDepartments] = useState<any[]>(DEFAULT_DEPTS);
   const [designations, setDesignations] = useState<string[]>(DEFAULT_DESIGNATIONS);
   // '' = no department picked yet (directory tile grid is shown instead of
@@ -144,10 +143,12 @@ export const TeachersModule: React.FC = () => {
 
   // Load Directory & Departments
   const loadDirectory = async () => {
+    setIsLoading(true);
+    setLoadError(null);
     try {
       const [deptRes, teachersRes, desigRes] = await Promise.all([
         apiFetch<any>(`/teachers/departments?branch_id=${currentBranch?.id || ''}`).catch(() => null),
-        apiFetch<any>(`/teachers?branch_id=${currentBranch?.id || ''}`).catch(() => null),
+        apiFetch<any>(`/teachers?branch_id=${currentBranch?.id || ''}`),
         apiFetch<any>('/teachers/designations').catch(() => null)
       ]);
       if (deptRes && deptRes.departments?.length > 0) {
@@ -156,14 +157,10 @@ export const TeachersModule: React.FC = () => {
       if (desigRes && desigRes.designations?.length > 0) {
         setDesignations(desigRes.designations);
       }
-      if (teachersRes && teachersRes.teachers && teachersRes.teachers.length > 0) {
-        setTeachers(teachersRes.teachers);
-      } else {
-        setTeachers(INITIAL_TEACHERS);
-      }
+      setTeachers(teachersRes?.teachers || []);
     } catch (err: any) {
-      console.error('Using institutional faculty directory', err);
-      setTeachers(INITIAL_TEACHERS);
+      setLoadError(err?.message || 'Failed to load the faculty directory.');
+      setTeachers([]);
     } finally {
       setIsLoading(false);
     }
@@ -198,7 +195,7 @@ export const TeachersModule: React.FC = () => {
     if (isFaculty) {
       loadMySchedule();
     }
-    loadSubstitutionCenter();
+    if (isManagement) loadSubstitutionCenter(); // the substitution centre is for management only (403 otherwise)
   }, [currentBranch, subDate]);
 
   // Load Single Teacher Details
@@ -209,7 +206,7 @@ export const TeachersModule: React.FC = () => {
       const res = await apiFetch<any>(`/teachers/${tId}`);
       setSelectedTeacherDetail(res);
     } catch (err: any) {
-      const found = teachers.find((t) => t.id === tId) || INITIAL_TEACHERS.find((t) => t.id === tId);
+      const found = teachers.find((t) => t.id === tId);
       if (found) {
         setSelectedTeacherDetail({
           profile: found,
@@ -575,6 +572,16 @@ export const TeachersModule: React.FC = () => {
           {isLoading ? (
             <div className="flex items-center justify-center p-12">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+            </div>
+          ) : loadError ? (
+            <div className="p-10 text-center bg-rose-50 rounded-3xl border border-rose-200 space-y-3">
+              <p className="text-sm font-semibold text-rose-800">{loadError}</p>
+              <button
+                onClick={loadDirectory}
+                className="px-4 py-2 rounded-xl bg-[#a3161b] hover:bg-[#8f1218] text-white text-xs font-bold transition"
+              >
+                Try again
+              </button>
             </div>
           ) : !hasPickedDept ? (
             <div className="p-12 text-center bg-[#fdfcfb] rounded-3xl border border-[#ded9cf] text-slate-500 text-sm">
@@ -1467,7 +1474,7 @@ export const TeachersModule: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Experience (Years)</label>
-                  <NumberInput
+                  <input
                     type="number"
                     value={formData.experience_years}
                     onChange={(e) =>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { brandName } from '../context/BrandContext';
 import { showToast } from '../utils/toast';
-import { Avatar } from '../academic/uiPeople';
+import { Avatar } from '../academic/ui';
 import { apiFetch } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -62,7 +62,7 @@ export const ReportCardGenerator: React.FC = () => {
     async function loadMeta() {
       try {
         const branchId = currentBranch?.id || '';
-        const examRes = await apiFetch<any>(`/exams/reports/exams?branch_id=${branchId}`);
+        const examRes = await apiFetch<any>(`/reports/exams?branch_id=${branchId}`);
         setExams(examRes.exams || []);
         setExamSubjects(examRes.examSubjects || []);
         if (examRes.exams?.length > 0) {
@@ -102,7 +102,7 @@ export const ReportCardGenerator: React.FC = () => {
         subjectIdsToSend = selectedMultiSubjects;
       }
 
-      const res = await apiFetch<any>('/exams/reports/generate', {
+      const res = await apiFetch<any>('/reports/generate', {
         method: 'POST',
         body: JSON.stringify({
           student_id: selectedStudentId,
@@ -135,7 +135,7 @@ export const ReportCardGenerator: React.FC = () => {
   // Bulk Generation
   const handleBulkGenerate = async () => {
     try {
-      const res = await apiFetch<any>('/exams/reports/bulk-generate', {
+      const res = await apiFetch<any>('/reports/bulk-generate', {
         method: 'POST',
         body: JSON.stringify({
           class_id: bulkClassId || undefined,
