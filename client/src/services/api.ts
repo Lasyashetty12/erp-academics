@@ -23,6 +23,12 @@ export function setCsrfToken(token: string | null | undefined) {
   try { sessionStorage.setItem(CSRF_STORAGE_KEY, token); } catch { /* storage blocked */ }
 }
 
+/** Django changes the CSRF token whenever someone logs in or out, so drop the one we kept and fetch a fresh one next time. */
+export function forgetCsrfToken() {
+  csrfToken = null;
+  try { sessionStorage.removeItem(CSRF_STORAGE_KEY); } catch { /* storage blocked */ }
+}
+
 function currentCsrfToken(): string | null {
   if (csrfToken) return csrfToken;
   try { csrfToken = sessionStorage.getItem(CSRF_STORAGE_KEY); } catch { /* storage blocked */ }
@@ -104,16 +110,18 @@ async function rawFetch<T>(endpoint: string, options: RequestInit = {}, _retried
     credentials: 'include'
   });
 
-  if (!response.ok && !_retried && !NO_REFRESH.some((p) => endpoint.startsWith(p))) {
-    if (response.status === 401 && (await refreshSession())) {
-      return apiFetch<T>(endpoint, options, true);
-    }
+  if (!response.ok && !_retried) {
+    // A stale CSRF token is fixed by fetching a new one and trying once more. This includes login and logout,
+    // which is where the token changes, so the page must recover there too.
     if (response.status === 403 && !SAFE_METHODS.has(method)) {
       const body = await response.clone().json().catch(() => null);
-      if (String(body?.error || body?.detail || '').startsWith('CSRF Failed')) {
+      if (/^CSRF (Failed|check failed)/i.test(String(body?.error || body?.detail || ''))) {
         await ensureCsrfToken(true);
         return apiFetch<T>(endpoint, options, true);
       }
+    }
+    if (response.status === 401 && !NO_REFRESH.some((p) => endpoint.startsWith(p)) && (await refreshSession())) {
+      return apiFetch<T>(endpoint, options, true);
     }
   }
 
@@ -127,5 +135,6 @@ async function rawFetch<T>(endpoint: string, options: RequestInit = {}, _retried
     throw Object.assign(new Error(errorMessage), { status: response.status });
   }
 
+  if (endpoint.startsWith('/auth/login') || endpoint.startsWith('/auth/logout')) forgetCsrfToken();
   return response.json();
 }
