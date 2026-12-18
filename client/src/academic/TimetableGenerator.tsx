@@ -739,7 +739,7 @@ export const TimetableGenerator: React.FC<{ onBack: () => void; onViewVersion?: 
           if (cells[gk]) classCells[gk] = cells[gk];
         }
       }
-      grid[String(r.classId)] = { slots: current.slots, cells: classCells };
+      grid[String(r.classId)] = { slots: current.slots, sat_slots: saturdaySlots(current.settings, current.slots), cells: classCells };
       for (const day of current.settings.days) {
         for (const x of current.slots) {
           if (x.kind !== 'class') continue;

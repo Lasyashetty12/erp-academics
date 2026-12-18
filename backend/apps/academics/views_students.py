@@ -21,7 +21,7 @@ from rest_framework.views import APIView
 from apps.accounts.models import Role, User
 from apps.common.permissions import roles
 from apps.exams.models import StudentMark
-from apps.timetable.models import TimetableEntry
+from apps.timetable.models import TimetableEntry, TimetableVersion
 
 from apps.timetable.models import PeriodSlot
 
@@ -138,15 +138,65 @@ class TeacherMeProfileView(APIView):
         )
 
 
-def _timetable_entry(e, times) -> dict:
+def _to_24h(text: str) -> str:
+    """"01:00 PM" -> "13:00". Text without AM/PM (the fixed period table) is returned as it is."""
+    m = re.fullmatch(r"\s*(\d{1,2}):(\d{2})\s*([AaPp][Mm])?\s*", text or "")
+    if not m:
+        return text or ""
+    hour, minute, mer = int(m.group(1)), m.group(2), (m.group(3) or "").upper()
+    if mer == "PM" and hour < 12:
+        hour += 12
+    elif mer == "AM" and hour == 12:
+        hour = 0
+    return f"{hour:02d}:{minute}"
+
+
+def live_layouts() -> dict[int, dict]:
+    """Period times and breaks per section from the live timetable's saved generator grid.
+
+    Result: {section_id: {"times": {False: {period: (start, end)}, True: {...}}, "breaks": [...]}}, where the
+    True side is Saturday (shorter periods). Empty when the live timetable was not made in the generator, and
+    then the fixed PeriodSlot times are used instead.
+    """
+    version = TimetableVersion.objects.filter(is_live=True).first()
+    layouts: dict[int, dict] = {}
+    for class_id, grid in ((version.grid if version else None) or {}).items():
+        if not str(class_id).isdigit() or not isinstance(grid, dict):
+            continue
+        layout = {"times": {False: {}, True: {}}, "breaks": []}
+        regular = grid.get("slots") or []
+        for saturday, slots in ((False, regular), (True, grid.get("sat_slots") or regular)):
+            last_period = 0
+            for slot in slots:
+                key = str(slot.get("key", ""))
+                start, end = _to_24h(slot.get("start", "")), _to_24h(slot.get("end", ""))
+                if slot.get("kind") == "class" and key[1:].isdigit():
+                    last_period = int(key[1:])
+                    layout["times"][saturday][last_period] = (start, end)
+                else:
+                    layout["breaks"].append(
+                        {"after_period": last_period, "label": slot.get("label", "Break"), "kind": slot.get("kind", "break"),
+                         "start": start, "end": end, "saturday": saturday}
+                    )
+        layouts[int(class_id)] = layout
+    return layouts
+
+
+def _timetable_entry(e, times, layouts=None) -> dict:
     slot = times.get(e.period_number)
+    start, end = (slot.start_time, slot.end_time) if slot else ("", "")
+    layout = (layouts or {}).get(e.school_class_id)
+    if layout:  # the generator's own times win over the fixed period table
+        made = layout["times"][e.day_of_week == "Saturday"].get(e.period_number)
+        if made:
+            start, end = made
     return {
         "id": str(e.id),
         "section_id": str(e.school_class_id),
         "day_of_week": e.day_of_week,
         "period_number": e.period_number,
-        "start_time": slot.start_time if slot else "",
-        "end_time": slot.end_time if slot else "",
+        "start_time": start,
+        "end_time": end,
         "subject_name": e.subject.name,
         "room_number": e.room.name,
         "teacher_name": e.teacher.user.full_name,
@@ -170,8 +220,13 @@ class TeacherMeTimetableView(APIView):
         if not profile:
             return Response({"timetable": []})
         times = {s.number: s for s in PeriodSlot.objects.all()}
+        layouts = live_layouts()
         entries = TimetableEntry.objects.select_related("subject", "room", "teacher__user").filter(teacher=profile)
-        return Response({"timetable": [_timetable_entry(e, times) for e in _ordered(entries)]})
+        rows = [_timetable_entry(e, times, layouts) for e in _ordered(entries)]
+        sections = {r["section_id"] for r in rows}
+        return Response(
+            {"timetable": rows, "breaks": {str(sid): lay["breaks"] for sid, lay in layouts.items() if str(sid) in sections}}
+        )
 
 
 class AllClassesTimetableView(APIView):
@@ -181,11 +236,19 @@ class AllClassesTimetableView(APIView):
 
     def get(self, request):
         times = {s.number: s for s in PeriodSlot.objects.all()}
+        layouts = live_layouts()
         grouped: dict[int, list] = {}
         entries = TimetableEntry.objects.select_related("subject", "room", "teacher__user")
         for e in _ordered(entries):
-            grouped.setdefault(e.school_class_id, []).append(_timetable_entry(e, times))
-        return Response({"groups": [{"section_id": str(sid), "entries": rows} for sid, rows in grouped.items()]})
+            grouped.setdefault(e.school_class_id, []).append(_timetable_entry(e, times, layouts))
+        return Response(
+            {
+                "groups": [
+                    {"section_id": str(sid), "entries": rows, "breaks": (layouts.get(sid) or {}).get("breaks", [])}
+                    for sid, rows in grouped.items()
+                ]
+            }
+        )
 
 
 class RoomListView(APIView):

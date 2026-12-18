@@ -54,6 +54,8 @@ interface ApiTimetableEntry {
   room_number: string;
   teacher_name?: string;
 }
+// A break between periods (lunch, washroom, tea…), as the timetable generator saved it.
+interface ApiBreak { after_period: number; label: string; kind: string; start: string; end: string; saturday: boolean }
 
 type Nav =
   | { v: 'home' }
@@ -292,6 +294,7 @@ const SectionDetailPage: React.FC<{
 }> = ({ branchId, sec, isAdminOrPrincipal, tab, setTab, onBack, onHome }) => {
   const [students, setStudents] = useState<ApiStudent[]>([]);
   const [ttEntries, setTtEntries] = useState<ApiTimetableEntry[]>([]);
+  const [ttBreaks, setTtBreaks] = useState<ApiBreak[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
 
@@ -303,19 +306,21 @@ const SectionDetailPage: React.FC<{
       .catch(() => (active ? setStudents([]) : undefined));
 
     const loadTt = isAdminOrPrincipal
-      ? apiFetch<{ groups: { section_id: string; entries: ApiTimetableEntry[] }[] }>(`/timetable-generator/all-classes?branch_id=${branchId}`)
+      ? apiFetch<{ groups: { section_id: string; entries: ApiTimetableEntry[]; breaks?: ApiBreak[] }[] }>(`/timetable-generator/all-classes?branch_id=${branchId}`)
           .then((r) => {
             if (!active) return;
             const grp = (r.groups || []).find((g) => g.section_id === sec.id);
             setTtEntries(grp?.entries || []);
+            setTtBreaks(grp?.breaks || []);
           })
-          .catch(() => (active ? setTtEntries([]) : undefined))
-      : apiFetch<{ timetable: (ApiTimetableEntry & { section_id: string })[] }>('/teachers/me/timetable')
+          .catch(() => { if (active) { setTtEntries([]); setTtBreaks([]); } })
+      : apiFetch<{ timetable: (ApiTimetableEntry & { section_id: string })[]; breaks?: Record<string, ApiBreak[]> }>('/teachers/me/timetable')
           .then((r) => {
             if (!active) return;
             setTtEntries((r.timetable || []).filter((e) => e.section_id === sec.id));
+            setTtBreaks(r.breaks?.[sec.id] || []);
           })
-          .catch(() => (active ? setTtEntries([]) : undefined));
+          .catch(() => { if (active) { setTtEntries([]); setTtBreaks([]); } });
 
     Promise.all([loadStu, loadTt]).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -387,17 +392,27 @@ const SectionDetailPage: React.FC<{
               {ttEntries
                 .filter((e) => e.day_of_week === activeDay)
                 .map((e) => (
-                  <li key={e.id} className="py-2.5 flex items-center gap-3">
-                    <span className="w-36 shrink-0 text-xs">
-                      <b className="block text-slate-900">{e.start_time} – {e.end_time}</b>
-                      <span className="text-slate-500">Period {e.period_number}</span>
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <b className="block text-sm text-slate-900 truncate">{e.subject_name}</b>
-                      {e.teacher_name && <span className="text-xs text-slate-500 truncate block">{e.teacher_name}</span>}
-                    </span>
-                    <Pill tone="grey">Room {e.room_number}</Pill>
-                  </li>
+                  <React.Fragment key={e.id}>
+                    <li className="py-2.5 flex items-center gap-3">
+                      <span className="w-36 shrink-0 text-xs">
+                        <b className="block text-slate-900">{e.start_time} – {e.end_time}</b>
+                        <span className="text-slate-500">Period {e.period_number}</span>
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <b className="block text-sm text-slate-900 truncate">{e.subject_name}</b>
+                        {e.teacher_name && <span className="text-xs text-slate-500 truncate block">{e.teacher_name}</span>}
+                      </span>
+                      <Pill tone="grey">Room {e.room_number}</Pill>
+                    </li>
+                    {ttBreaks
+                      .filter((b) => b.after_period === e.period_number && b.saturday === (activeDay === 'Saturday'))
+                      .map((b, i) => (
+                        <li key={`${e.id}-b${i}`} className="py-1.5 flex items-center gap-3 bg-[#faf6ef]">
+                          <span className="w-36 shrink-0 text-xs text-slate-600">{b.start} – {b.end}</span>
+                          <span className="min-w-0 flex-1 text-xs font-semibold text-[#8a5a14]">{b.label}</span>
+                        </li>
+                      ))}
+                  </React.Fragment>
                 ))}
             </ul>
           )}

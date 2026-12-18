@@ -194,3 +194,56 @@ def test_all_classes_timetable_and_teacher_timetable(admin, sections, teacher):
     mine = login("teacher1").get("/api/teachers/me/timetable").json()["timetable"]
     assert mine[0]["section_id"] == str(a.id) and mine[0]["subject_name"] == "Physics"
     assert login("teacher1").get("/api/timetable-generator/all-classes").status_code == 403
+
+
+def test_class_timetable_uses_the_generators_times_and_named_breaks(admin, sections, teacher):
+    """What the generator saved (period times and its named breaks) shows on the class timetable, including Saturday."""
+    from apps.academics.models import Room
+    from apps.timetable.models import PeriodSlot, TimetableEntry, TimetableVersion
+    a, _ = sections
+    subj = Subject.objects.create(school_class=a, name="Physics", code="PHY", teacher=teacher)
+    room = Room.objects.create(name="R-9")
+    PeriodSlot.objects.create(number=1, start_time="08:00", end_time="08:45")  # the fixed table says something else
+    PeriodSlot.objects.create(number=2, start_time="08:45", end_time="09:30")
+    for day in ("Monday", "Saturday"):
+        TimetableEntry.objects.create(school_class=a, subject=subj, teacher=teacher, room=room, day_of_week=day, period_number=2)
+    slot = lambda key, label, s, e, kind: {"key": key, "label": label, "start": s, "end": e, "kind": kind}  # noqa: E731
+    TimetableVersion.objects.create(
+        label="made in the generator", is_live=True,
+        grid={str(a.id): {
+            "slots": [slot("P1", "Period 1", "08:30 AM", "09:20 AM", "class"), slot("B1", "Tea", "09:20 AM", "09:30 AM", "break"),
+                      slot("P2", "Period 2", "09:30 AM", "01:00 PM", "class"), slot("L", "Lunch break", "01:00 PM", "01:40 PM", "lunch")],
+            "sat_slots": [slot("P1", "Period 1", "08:30 AM", "09:00 AM", "class"), slot("B1", "Tea", "09:00 AM", "09:10 AM", "break"),
+                          slot("P2", "Period 2", "09:10 AM", "09:40 AM", "class")],
+            "cells": {},
+        }},
+    )
+    group = admin.get("/api/timetable-generator/all-classes").json()["groups"][0]
+    by_day = {e["day_of_week"]: e for e in group["entries"]}
+    assert (by_day["Monday"]["start_time"], by_day["Monday"]["end_time"]) == ("09:30", "13:00")
+    assert (by_day["Saturday"]["start_time"], by_day["Saturday"]["end_time"]) == ("09:10", "09:40")
+    regular = [(b["after_period"], b["label"], b["start"], b["end"]) for b in group["breaks"] if not b["saturday"]]
+    assert regular == [(1, "Tea", "09:20", "09:30"), (2, "Lunch break", "13:00", "13:40")]
+    assert [(b["after_period"], b["label"]) for b in group["breaks"] if b["saturday"]] == [(1, "Tea")]
+    mine = login("teacher1").get("/api/teachers/me/timetable").json()
+    assert mine["timetable"][0]["start_time"] in ("09:30", "09:10")
+    assert [b["label"] for b in mine["breaks"][str(a.id)] if not b["saturday"]] == ["Tea", "Lunch break"]
+
+
+def test_class_timetable_falls_back_to_the_fixed_times_without_a_saved_grid(admin, sections, teacher):
+    from apps.academics.models import Room
+    from apps.timetable.models import PeriodSlot, TimetableEntry
+    a, _ = sections
+    subj = Subject.objects.create(school_class=a, name="Physics", code="PHY", teacher=teacher)
+    PeriodSlot.objects.create(number=1, start_time="08:00", end_time="08:45")
+    TimetableEntry.objects.create(school_class=a, subject=subj, teacher=teacher, room=Room.objects.create(name="R-9"), day_of_week="Monday", period_number=1)
+    group = admin.get("/api/timetable-generator/all-classes").json()["groups"][0]
+    assert (group["entries"][0]["start_time"], group["breaks"]) == ("08:00", [])
+
+
+def test_saved_generator_grid_keeps_saturday_slots():
+    from apps.timetable.views import _clean_grid
+    slot = {"key": "P1", "label": "Period 1", "start": "08:30 AM", "end": "09:20 AM", "kind": "class"}
+    out = _clean_grid({"7": {"slots": [slot], "sat_slots": [{**slot, "end": "09:00 AM"}], "cells": {"Mon|7|P1": "Physics"}}})
+    assert out["7"]["sat_slots"][0]["end"] == "09:00 AM" and out["7"]["slots"][0]["end"] == "09:20 AM"
+    assert _clean_grid({"7": {"slots": [slot], "cells": {}}})["7"]["sat_slots"] == []  # older saves still load

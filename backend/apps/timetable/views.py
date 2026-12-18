@@ -157,17 +157,23 @@ def _clean_grid(raw):
     for class_id, g in raw.items():
         if not isinstance(g, dict):
             continue
-        slots = [s for s in (g.get("slots") or []) if isinstance(s, dict)][:60]
         cells = g.get("cells") if isinstance(g.get("cells"), dict) else {}
         total += len(cells)
         if total > MAX_GRID_CELLS:
             return None
-        out[str(class_id)] = {
-            "slots": [
+
+        def clean_slots(raw_slots):
+            return [
                 {"key": str(s.get("key", ""))[:12], "label": str(s.get("label", ""))[:60], "start": str(s.get("start", ""))[:8],
                  "end": str(s.get("end", ""))[:8], "kind": str(s.get("kind", ""))[:10]}
-                for s in slots
-            ],
+                for s in (raw_slots or [])[:60]
+                if isinstance(s, dict)
+            ]
+
+        out[str(class_id)] = {
+            "slots": clean_slots(g.get("slots")),
+            # Saturday runs shorter periods, so its times are saved too (older saves have none).
+            "sat_slots": clean_slots(g.get("sat_slots")),
             "cells": {str(k)[:60]: str(v)[:600] for k, v in cells.items()},
         }
     return out
