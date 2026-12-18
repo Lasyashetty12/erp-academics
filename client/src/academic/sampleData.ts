@@ -18,7 +18,7 @@ const loadStore = (): Store => {
 const store: Store = loadStore();
 const listeners = new Set<() => void>();
 export const useStoreVersion = () => { const [, set] = useState(0); useEffect(() => { const f = () => set((n) => n + 1); listeners.add(f); return () => { listeners.delete(f); }; }, []); };
-const persist = () => { listeners.forEach((f) => f()); try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch { /* storage blocked */ } stdCache = null; ttCache = null; };
+const persist = () => { listeners.forEach((f) => f()); if (!hydrated) try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch { /* storage blocked */ } stdCache = null; ttCache = null; };
 
 // ---------- helpers ----------
 const hash = (s: string) => {
@@ -143,7 +143,7 @@ export const standardTotals = (std: StandardDef) => {
 export interface DocItem { name: string; status: 'Verified' | 'Pending' | 'Missing'; size: string; updated: string }
 export interface Student {
   id: string; sectionId: string; no: number; name: string; roll: string; gender: 'Male' | 'Female';
-  sslc: string; hostel: null | { block: string; floor: string; room: string; bed: string };
+  sslc: string; hostel: null | { block: string; floor: string; room: string; bed: string; campusId?: string; roomId?: string; position?: number };
   warden: null | { name: string; phone: string };
   fatherName: string; fatherOccupation: string; phone: string; dob: string; blood: string; active: boolean; boarder: boolean;
   deact: null | { reason: string; staff: string; date: string };
@@ -166,10 +166,7 @@ export const addStudent = (n: NewStudent): Student => {
   };
   store.students.push(st); persist(); return st;
 };
-export const findStudent = (id: string): Student | null => {
-  const sid = id.slice(0, id.lastIndexOf('-'));
-  return getStudents(sid).find((s) => s.id === id) || null;
-};
+export const findStudent = (id: string): Student | null => store.students.find((s) => s.id === id) || null;
 export const standardStudents = (stdId: string) => allSections().filter((s) => s.std === stdId).flatMap((s) => getStudents(s.id));
 
 // ---------- tests ----------
@@ -394,11 +391,32 @@ export const SLOTS: Slot[] = [
 export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export interface Cell { subject: SubjectName; staffId: string; room: string }
 let ttCache: Map<string, Cell[][]> | null = null; // sectionId -> [day][classPeriod]
-// No timetable exists until the college builds one; every period is an empty cell.
+/** One lecture of the live timetable, as the server sends it (day 0 = Monday, real period times). */
+export interface TimetableRow { sectionId: string; day: number; period: number; start: string; end: string; staffId: string; subject: SubjectName; room: string }
+let serverRows: TimetableRow[] = [];
+let hydrated = false;
+let serverHostel = new Map<string, { hostel: Student['hostel']; warden: Student['warden'] }>();
+/** The live timetable from the server (empty until CampusGate has loaded it). */
+export const timetableRows = (): TimetableRow[] => serverRows;
+export const isHydrated = () => hydrated;
+/** Fills the store with the college's real staff, classes, students, timetable and hostel beds. Nothing is kept in this browser. */
+export const hydrateAcademics = (d: { staff: Staff[]; sections: SectionDef[]; students: Student[]; timetable: TimetableRow[] }) => {
+  store.staff = d.staff; store.sections = d.sections; store.students = d.students;
+  serverRows = d.timetable || [];
+  serverHostel = new Map(d.students.map((s) => [s.id, { hostel: s.hostel, warden: s.warden }]));
+  hydrated = true; stdCache = null; ttCache = null;
+  allocateHostel();
+  listeners.forEach((f) => f());
+};
+// The grid shows the live timetable; periods nobody has filled stay empty.
 export const getTimetables = () => {
   if (ttCache) return ttCache;
   ttCache = new Map();
   allSections().forEach((sec) => ttCache!.set(sec.id, WEEKDAYS.map(() => Array.from({ length: 7 }, () => ({ subject: '' as SubjectName, staffId: '', room: '' })))));
+  serverRows.forEach((r) => {
+    const grid = ttCache!.get(r.sectionId);
+    if (grid && r.day >= 0 && r.day < WEEKDAYS.length && r.period >= 1 && r.period <= 7) grid[r.day][r.period - 1] = { subject: r.subject, staffId: r.staffId, room: r.room };
+  });
   return ttCache;
 };
 export const classSlots = SLOTS.filter((s) => s.kind === 'class');
@@ -409,34 +427,28 @@ export const staffWeekLoad = (staffId: string) => {
 };
 
 // ---------- hostel blocks (blueprint) ----------
-export interface FloorDef { name: string; rooms: number; share: number }
+export interface FloorDef { name: string; rooms: { label: string; share: number; id?: string }[] }
 export interface BlockDef { id: string; name: string; gender: 'Male' | 'Female'; warden: { name: string; phone: string }; floors: FloorDef[]; shape: 'bar' | 'L' | 'U' }
-const DEFAULT_BLOCKS: BlockDef[] = [
-  { id: 'D', name: 'NEW CAMPUS - D-BLOCK - 2026-27', gender: 'Male', warden: WARDENS[0], shape: 'bar', floors: [{ name: 'Ground Floor', rooms: 10, share: 2 }, { name: '1st Floor', rooms: 10, share: 3 }, { name: '2nd Floor', rooms: 10, share: 4 }, { name: '3rd Floor', rooms: 10, share: 4 }] },
-  { id: 'A', name: 'MAIN CAMPUS - A-BLOCK - 2026-27', gender: 'Male', warden: WARDENS[2], shape: 'L', floors: [{ name: 'Ground Floor', rooms: 8, share: 3 }, { name: '1st Floor', rooms: 8, share: 3 }, { name: '2nd Floor', rooms: 8, share: 3 }] },
-  { id: 'C', name: 'NEW CAMPUS - C-BLOCK - 2026-27', gender: 'Female', warden: WARDENS[1], shape: 'U', floors: [{ name: 'Ground Floor', rooms: 10, share: 3 }, { name: '1st Floor', rooms: 10, share: 3 }, { name: '2nd Floor', rooms: 10, share: 4 }, { name: '3rd Floor', rooms: 10, share: 4 }] },
-];
-const BLOCKS_KEY = 'mt-hostel-blocks';
-const savedBlocks = (): BlockDef[] | null => { try { const v = localStorage.getItem(BLOCKS_KEY); return v ? (JSON.parse(v) as BlockDef[]) : null; } catch { return null; } };
-export const hasSavedBlocks = () => savedBlocks() !== null;
-export const BLOCKS: BlockDef[] = savedBlocks() ?? [];
+// The hostels entered in Blueprint; filled by campuses.ts when they load from the server.
+export const BLOCKS: BlockDef[] = [];
 export const setBlocks = (list: BlockDef[]) => {
   BLOCKS.splice(0, BLOCKS.length, ...list);
-  try { localStorage.setItem(BLOCKS_KEY, JSON.stringify(list)); } catch { /* ignore */ }
   allocateHostel();
 };
 export const floorLabel = (i: number) => (i === 0 ? 'Ground Floor' : ordinal(i) + ' Floor');
-export interface RoomDef { block: string; floorIdx: number; floor: string; no: number; label: string; share: number }
+export interface RoomDef { block: string; floorIdx: number; floor: string; no: number; label: string; share: number; id?: string }
 export const blockRooms = (b: BlockDef): RoomDef[] => {
   const out: RoomDef[] = []; let n = 0;
-  b.floors.forEach((f, fi) => { for (let i = 0; i < f.rooms; i++) { n++; out.push({ block: b.id, floorIdx: fi, floor: f.name, no: n, label: `Room ${n}`, share: f.share }); } });
+  b.floors.forEach((f, fi) => f.rooms.forEach((r) => { n++; out.push({ block: b.id, floorIdx: fi, floor: f.name, no: n, label: r.label, share: r.share, id: r.id }); }));
   return out;
 };
 export const bedName = (share: number, i: number) => (share === 1 ? 'Single Cot' : i % 2 === 0 ? 'Bunk Lower Bed' : 'Bunk Upper Bed');
-export const blockCapacity = (b: BlockDef) => b.floors.reduce((a, f) => a + f.rooms * f.share, 0);
+export const blockCapacity = (b: BlockDef) => blockRooms(b).reduce((a, r) => a + r.share, 0);
 
 const allocateHostel = () => {
   const all = store.students;
+  // With the server loaded, beds are what the server says (they follow each student's record).
+  if (hydrated) { all.forEach((st) => { const h = serverHostel.get(st.id); st.hostel = h?.hostel || null; st.warden = h?.warden || null; }); return; }
   all.forEach((st) => { st.hostel = null; st.warden = null; });
   (['Male', 'Female'] as const).forEach((g) => {
     const queue = all.filter((st) => st.boarder && st.active && st.gender === g);

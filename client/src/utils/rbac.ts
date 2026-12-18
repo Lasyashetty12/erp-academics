@@ -42,7 +42,9 @@ export interface NavItemConfig {
 }
 
 // Tabs whose screens are connected to the Django API. Add a tab here when its screen is wired up.
-export const LIVE_TABS = new Set<string>(['dashboard-home', 'staffs', 'students', 'classes', 'batches', 'admission', 'attendance', 'timetable', 'timetable-generator', 'leaderboard', 'report-card', 'board-marks', 'questions', 'tests']);
+export const LIVE_TABS = new Set<string>(['dashboard-home', 'staffs', 'students', 'classes', 'batches', 'admission', 'attendance', 'timetable', 'timetable-generator', 'leaderboard', 'report-card', 'board-marks', 'questions', 'tests',
+  // Chandrakala's exam and campus modules
+  'exam-management', 'my-exam-duty', 'invigilator-requests', 'invigilation-scan', 'exam-seating', 'hostel', 'gate-pass', 'blueprint', 'sms', 'noticeboard', 'fee', 'college-calendar', 'floor-issues']);
 
 // Modules shown in the workspace, sidebar and Ctrl K search. The Dashboard entry stays so the
 // sidebar can always return home.
@@ -62,8 +64,25 @@ export const SHOWN_TABS = new Set<string>([
   'reports',
   'report-card',
   'leaderboard',
-  'live-class'
+  'live-class',
+  'exam-management',
+  'my-exam-duty',
+  'invigilator-requests',
+  'invigilation-scan',
+  'exam-seating',
+  'hostel',
+  'gate-pass',
+  'blueprint',
+  'sms',
+  'noticeboard',
+  'fee',
+  'college-calendar',
+  'floor-issues'
 ]);
+
+// Student and parent screens of these modules are not connected yet (parents are not linked to their
+// children, and students have no outpass or hostel screen of their own on the server).
+const HIDDEN_FOR: Record<string, string[]> = { STUDENT: ['gate-pass', 'hostel'], PARENT: ['gate-pass', 'fee', 'exam-seating'] };
 
 // Every role's tiles are shown. Tiles whose screen is not wired to the API yet open the
 // "coming soon" card (see App.tsx), so the workspace is never empty.
@@ -71,7 +90,7 @@ export function getRoleNavigation(role: UserRole | string | undefined): ReturnTy
   const nav = allRoleNavigation(role);
   return {
     ...nav,
-    menuItems: nav.menuItems.filter((i) => SHOWN_TABS.has(i.targetTab)),
+    menuItems: nav.menuItems.filter((i) => SHOWN_TABS.has(i.targetTab) && !(HIDDEN_FOR[String(role)] || []).includes(i.targetTab)),
     otherTools: nav.otherTools.filter((i) => SHOWN_TABS.has(i.targetTab))
   };
 }
@@ -140,6 +159,7 @@ function allRoleNavigation(role: UserRole | string | undefined): {
           { id: 'gate-pass', label: 'My Outpass Requests', icon: IconGatePass, targetTab: 'gate-pass', description: 'Apply for gate pass & view OTP status' },
           { id: 'exam-seating', label: 'Exam Seating', icon: IconExamManagement, targetTab: 'exam-seating', description: 'Room, floor and seat for upcoming exams' },
           { id: 'hostel', label: 'Hostel Info', icon: IconHostel, targetTab: 'hostel', description: 'Room, floor & mess details' },
+          { id: 'fee', label: 'My Fee', icon: IconFee, targetTab: 'fee', description: 'Fee breakdown & receipts' },
           { id: 'noticeboard', label: 'Noticeboard', icon: IconNoticeboard, targetTab: 'noticeboard', description: 'Exam dates & college announcements' }
         ],
         otherTools: [
@@ -240,6 +260,8 @@ function allRoleNavigation(role: UserRole | string | undefined): {
         menuItems: [
           { id: 'dashboard', label: 'Dashboard', icon: IconDashboard, targetTab: 'dashboard-home' },
           { id: 'exam-management', label: 'Exam Management', icon: IconExamManagement, targetTab: 'exam-management', description: 'Exams, rooms, seating & invigilation' },
+          { id: 'invigilation-scan', label: 'Invigilation Scanner', icon: IconExamManagement, targetTab: 'invigilation-scan', description: "Scan an invigilator's QR to mark them present" },
+          { id: 'college-calendar', label: 'College Calendar', icon: IconCalendar, targetTab: 'college-calendar', description: 'Exams appear here when they are set up' },
           { id: 'questions', label: 'Question Paper Suite', icon: IconQuestions, targetTab: 'questions', description: 'Institutional 4-Set Question Paper Generator (75k+ Qs)' },
           { id: 'noticeboard', label: 'Noticeboard', icon: IconNoticeboard, targetTab: 'noticeboard' },
           { id: 'settings', label: 'Settings', icon: IconSettings, targetTab: 'settings' }
@@ -268,6 +290,7 @@ function allRoleNavigation(role: UserRole | string | undefined): {
           { id: 'timetable-generator', label: 'Timetable Generator', icon: IconTimetable, targetTab: 'timetable-generator' },
           { id: 'exam-management', label: 'Exam Management', icon: IconExamManagement, targetTab: 'exam-management' },
           { id: 'live-class', label: 'Live Class', icon: IconLiveClass, targetTab: 'live-class' },
+          { id: 'fee', label: 'Fee', icon: IconFee, targetTab: 'fee', description: 'Fee setting and collection' },
           { id: 'sms', label: 'Sms', icon: IconSms, targetTab: 'sms' },
           { id: 'noticeboard', label: 'Noticeboard', icon: IconNoticeboard, targetTab: 'noticeboard' },
           { id: 'counsellings', label: 'Counsellings', icon: IconCounsellings, targetTab: 'counsellings' },

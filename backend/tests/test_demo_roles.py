@@ -11,6 +11,8 @@ def test_seed_makes_one_login_per_role_and_is_repeatable(db):
     assert roles == {
         "demo_admin": "ADMIN", "demo_principal": "PRINCIPAL", "demo_hod": "HOD", "demo_faculty": "TEACHER",
         "demo_staff": "STAFF", "demo_student": "STUDENT", "demo_parent": "PARENT",
+        "demo_exam": "EXAM_DEPARTMENT", "demo_warden": "WARDEN", "demo_headwarden": "HEAD_WARDEN",
+        "demo_floor": "FLOOR_ATTENDER", "demo_gate": "GATE_STAFF",
     }
     for name in roles:
         c = APIClient()

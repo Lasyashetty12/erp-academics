@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     "apps.timetable",
     "apps.attendance",
     "apps.exams",
+    "apps.campus",
     "apps.workers",
 ]
 

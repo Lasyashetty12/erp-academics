@@ -1,14 +1,21 @@
-// Outpass records (kept on this device until the database is connected).
+// Outpass records, saved on the server (GET /api/gate-pass/outpasses fills them when the screen opens).
 import { brandName, brandCampus } from '../context/BrandContext';
+import { apiFetch } from '../services/api';
+import { enqueue, onOutpasses } from './workspace';
 export interface Outpass {
   id: string; studentId: string; name: string; roll: string; section: string; block: string; floor: string; room: string;
   wardenName: string; parentPhone: string; reason: string; destination: string; outAt: string; returnBy: string;
   guardian: string; guardianPhone: string; photo: string; otpVerified: boolean; createdAt: string; createdBy: string;
   status: 'Pending' | 'Approved' | 'Rejected'; decidedBy?: string; decidedAt?: string; note?: string; seen: boolean;
 }
-const KEY = 'mt-outpasses';
-export const loadOutpasses = (): Outpass[] => { try { const v = localStorage.getItem(KEY); return v ? (JSON.parse(v) as Outpass[]) : []; } catch { return []; } };
-export const saveOutpasses = (l: Outpass[]) => { try { localStorage.setItem(KEY, JSON.stringify(l)); return true; } catch { return false; } };
+let cached: Outpass[] = [];
+onOutpasses((list) => { cached = list as Outpass[]; });
+export const loadOutpasses = (): Outpass[] => cached;
+export const saveOutpasses = (l: Outpass[]) => {
+  cached = l;
+  enqueue(async () => { const res = await apiFetch<{ outpasses: Outpass[] }>('/gate-pass/outpasses', { method: 'PUT', body: JSON.stringify({ outpasses: l }) }); cached = res.outpasses; });
+  return true;
+};
 export const nextOutpassId = (l: Outpass[]) => `OP-${new Date().getFullYear()}-${String(l.length + 1).padStart(4, '0')}`;
 
 export const fmtDT = (iso: string) => { const d = new Date(iso); return isNaN(+d) ? iso : d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }); };

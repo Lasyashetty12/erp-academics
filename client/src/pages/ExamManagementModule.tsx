@@ -11,13 +11,11 @@ import { StudentSeatDetailPanel, SeatDetailData } from '../components/StudentSea
 import { ExamReports } from './ExamReports';
 import { PaperStudioFrame } from '../components/PaperStudioFrame';
 import { Sparkles, Layers } from 'lucide-react';
-import { CAMPUSES, loadSites } from '../academic/sites';
-import { NumberInput } from '../components/NumberInput';
+import { loadSites } from '../academic/sites';
 
 // Campus names a room can be placed on (the buildings/campuses set up under Blueprint for the branch).
-const campusNamesFor = (city?: string, extra: (string | undefined | null)[] = []) => {
-  const camp = CAMPUSES.find((c) => city && city.toLowerCase().includes(c.name.toLowerCase()));
-  const names = loadSites().filter((x) => !camp || x.campus === camp.id).map((x) => x.name);
+const campusNamesFor = (extra: (string | undefined | null)[] = []) => {
+  const names = loadSites().map((x) => x.name);
   return [...new Set([...names, ...extra.filter((x): x is string => !!x)])];
 };
 
@@ -353,7 +351,7 @@ const RoomsConfigView: React.FC<{ onBack: () => void; flash: (t: 'success' | 'er
   const [justAddedRoomId, setJustAddedRoomId] = useState<string | null>(null);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [campusFilter, setCampusFilter] = useState('');
-  const roomCampusOptions = campusNamesFor(currentBranch?.city, rooms.map((r) => r.campus));
+  const roomCampusOptions = campusNamesFor(rooms.map((r) => r.campus));
 
   const load = async () => {
     setIsLoading(true);
@@ -463,7 +461,7 @@ const RoomsConfigView: React.FC<{ onBack: () => void; flash: (t: 'success' | 'er
             </label>
             <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-500">
               Floor <span className="font-normal normal-case text-slate-500">(0 = ground)</span>
-              <NumberInput type="number" min={0} value={newRoom.floor} onChange={(e) => setNewRoom((p) => ({ ...p, floor: Number(e.target.value) || 0 }))}
+              <input type="number" min={0} value={newRoom.floor} onChange={(e) => setNewRoom((p) => ({ ...p, floor: Number(e.target.value) || 0 }))}
                 className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-900" />
             </label>
             <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-500 col-span-2">
@@ -474,12 +472,12 @@ const RoomsConfigView: React.FC<{ onBack: () => void; flash: (t: 'success' | 'er
             <CampusSelect label="Exam conducting campus" value={newRoom.campus} onChange={(v) => setNewRoom((p) => ({ ...p, campus: v }))} options={roomCampusOptions} className="col-span-2" />
             <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-500">
               Benches
-              <NumberInput type="number" min={1} value={newRoom.benches} onChange={(e) => setNewRoom((p) => ({ ...p, benches: Number(e.target.value) || 1 }))}
+              <input type="number" min={1} value={newRoom.benches} onChange={(e) => setNewRoom((p) => ({ ...p, benches: Number(e.target.value) || 1 }))}
                 className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-900" />
             </label>
             <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-500">
               Seats / Bench
-              <NumberInput type="number" min={1} value={newRoom.seats_per_bench} onChange={(e) => setNewRoom((p) => ({ ...p, seats_per_bench: Number(e.target.value) || 1 }))}
+              <input type="number" min={1} value={newRoom.seats_per_bench} onChange={(e) => setNewRoom((p) => ({ ...p, seats_per_bench: Number(e.target.value) || 1 }))}
                 className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-900" />
             </label>
           </div>
@@ -570,10 +568,10 @@ const RoomsConfigView: React.FC<{ onBack: () => void; flash: (t: 'success' | 'er
                     )}
                   </td>
                   <td className="py-2 px-4">
-                    <NumberInput type="number" min={1} value={r.benches} onChange={(e) => updateRoom(r.room_id, { benches: Number(e.target.value) || 1 })} className="w-16 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1" />
+                    <input type="number" min={1} value={r.benches} onChange={(e) => updateRoom(r.room_id, { benches: Number(e.target.value) || 1 })} className="w-16 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1" />
                   </td>
                   <td className="py-2 px-4">
-                    <NumberInput type="number" min={1} value={r.seats_per_bench} onChange={(e) => updateRoom(r.room_id, { seats_per_bench: Number(e.target.value) || 1 })} className="w-16 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1" />
+                    <input type="number" min={1} value={r.seats_per_bench} onChange={(e) => updateRoom(r.room_id, { seats_per_bench: Number(e.target.value) || 1 })} className="w-16 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1" />
                   </td>
                   <td className="py-2 px-4 font-bold text-violet-700">{r.total_capacity}</td>
                   <td className="py-2 px-4">
@@ -1271,7 +1269,7 @@ const SessionAllocationPanel: React.FC<{ sessionId: string; onChanged: () => voi
   if (!roomOptions) return <div className="p-6 text-center text-slate-500 text-xs">Loading session...</div>;
 
   const allRoomOpts = [...roomOptions.priorityRooms, ...roomOptions.otherRooms].filter((r) => !examCampus || r.campus === examCampus);
-  const sessionCampusOptions = campusNamesFor(currentBranch?.city, [...roomOptions.priorityRooms, ...roomOptions.otherRooms].map((r) => r.campus));
+  const sessionCampusOptions = campusNamesFor([...roomOptions.priorityRooms, ...roomOptions.otherRooms].map((r) => r.campus));
   const floorRooms: FloorRoom[] = allRoomOpts.map((r) => {
     const seatedCount = seating.filter((s) => s.room_id === r.roomId).length;
     const isSelected = selectedRoomIds.has(r.roomId);
@@ -1412,7 +1410,7 @@ const SessionAllocationPanel: React.FC<{ sessionId: string; onChanged: () => voi
               <select value={requestDeptId} onChange={(e) => setRequestDeptId(e.target.value)} className="bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs outline-none">
                 {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
               </select>
-              <NumberInput type="number" min={1} value={requestCount} onChange={(e) => setRequestCount(Number(e.target.value) || 1)} className="w-16 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs outline-none" />
+              <input type="number" min={1} value={requestCount} onChange={(e) => setRequestCount(Number(e.target.value) || 1)} className="w-16 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs outline-none" />
               <button onClick={sendInvigilatorRequest} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white">
                 <Send className="w-3.5 h-3.5" /> Send Request
               </button>

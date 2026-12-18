@@ -1,7 +1,11 @@
 import { activeSiteId, loadSites } from './sites';
-import { SLOTS, Staff, WEEKDAYS, allSections, getStaff, getTimetables } from './sampleData';
+import { SLOTS, Staff, WEEKDAYS, allSections, getStaff, getStudents, getTimetables, timetableRows } from './sampleData';
+import { apiFetch } from '../services/api';
+import { loadClassroomsFor } from './classrooms';
+import { buildSeating } from './seating';
+import { examSave, onExamState } from './workspace';
 
-// One exam plan saved on this device until the database is connected.
+// The current exam plan, as saved on the server (GET /api/exam-workspace/state fills it).
 export type Syllabus = '1st' | '2nd'; // the paper LT (repeater) classes write; 11th and 12th follow their own class
 export interface ExamPlan {
   name: string; date: string; start: string; durationMin: number;
@@ -18,9 +22,28 @@ export const fixPlan = (p: any): ExamPlan => ({
   pattern: p?.pattern === 'ushape' ? 'ushape' : 'zigzag', sectionIds: Array.isArray(p?.sectionIds) ? p.sectionIds : [], roomIds: Array.isArray(p?.roomIds) ? p.roomIds : [],
   demand: p?.demand && typeof p.demand === 'object' ? p.demand : {},
 });
-export const loadPlan = (): ExamPlan | null => { try { const v = localStorage.getItem(KEY); return v ? fixPlan(JSON.parse(v)) : null; } catch { return null; } };
-export const savePlan = (p: ExamPlan) => { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* ignore */ } };
-export const clearPlan = () => { try { localStorage.removeItem(KEY); } catch { /* ignore */ } };
+let cached: ExamPlan | null = null;
+let attendance: Record<string, 'present' | 'absent' | 'leave'> = {};
+onExamState((s) => { cached = s.plan ? fixPlan(s.plan) : null; attendance = s.attendance || {}; });
+void KEY;
+export const loadPlan = (): ExamPlan | null => cached;
+/** Students marked by the invigilators (My exam duties) for the current exam, by student id. */
+export const examAttendance = () => attendance;
+// The seats are worked out here with the same rules the screen draws, and saved with the plan, so students
+// (Exam seating) and invigilators (My exam duties) see exactly the seat shown on Set up exam.
+const seatsOf = (p: ExamPlan) => {
+  const rooms = loadClassroomsFor(p.campus || '').filter((r) => p.roomIds.includes(r.id)); // Blueprint order, as the screen seats them
+  const secs = allSections().filter((s) => p.sectionIds.includes(s.id));
+  return buildSeating(rooms, secs, getStudents, p.syllabus, p.pattern).plans.flatMap((rp) => rp.seats.filter((s) => s.student).map((s) => ({
+    studentId: s.student!.id, roomId: rp.room.id, bench: s.bench + 1, seat: s.side + 1, label: s.label, group: s.group,
+  })));
+};
+export const savePlan = (p: ExamPlan) => {
+  cached = fixPlan(p);
+  const plan = cached; const seats = seatsOf(plan);
+  examSave(() => apiFetch('/exam-workspace/plan', { method: 'PUT', body: JSON.stringify({ plan, seats }) }));
+};
+export const clearPlan = () => { cached = null; examSave(() => apiFetch('/exam-workspace/plan', { method: 'DELETE' })); };
 
 export const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 export const toMin = (t: string) => { // "08:30 AM" or "13:05"
@@ -36,7 +59,11 @@ export const isTeacher = (s: Staff) => s.role !== 'Non-Teaching' && s.subject !=
 export const freeFaculty = (date: string, start: string, durationMin: number, examSections: string[], taken: string[] = []): Staff[] => {
   const day = new Date(`${date}T00:00:00`).getDay(); const d = (day + 6) % 7; // Mon = 0
   const from = toMin(start), to = from + durationMin; const busy = new Set<string>();
-  if (d < WEEKDAYS.length) {
+  const rows = timetableRows();
+  if (rows.length) {
+    // the live timetable from the server, with each period's real times (the server checks the same rule)
+    rows.forEach((r) => { if (r.day === d && !examSections.includes(r.sectionId) && r.start && r.end && toMin(r.start) < to && toMin(r.end) > from) busy.add(r.staffId); });
+  } else if (d < WEEKDAYS.length) {
     const classSlots = SLOTS.filter((s) => s.kind === 'class');
     getTimetables().forEach((grid, sid) => {
       if (examSections.includes(sid)) return;

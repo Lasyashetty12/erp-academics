@@ -13,6 +13,11 @@ DEMO_USERS = [
     ("demo_staff", Role.STAFF, "Demo Office Staff"),
     ("demo_student", Role.STUDENT, "Demo Student"),
     ("demo_parent", Role.PARENT, "Demo Parent"),
+    ("demo_exam", Role.EXAM_DEPARTMENT, "Demo Exam Office"),
+    ("demo_warden", Role.WARDEN, "Demo Warden"),
+    ("demo_headwarden", Role.HEAD_WARDEN, "Demo Head Warden"),
+    ("demo_floor", Role.FLOOR_ATTENDER, "Demo Floor Attender"),
+    ("demo_gate", Role.GATE_STAFF, "Demo Gate Security"),
 ]
 
 
@@ -23,7 +28,7 @@ class Command(BaseCommand):
     never on one that holds real students.
     """
 
-    help = "Create one demo login per role (demo_admin, demo_principal, demo_hod, demo_faculty, demo_staff, demo_student, demo_parent)."
+    help = "Create one demo login per role (demo_admin, demo_principal, demo_hod, demo_faculty, demo_staff, demo_student, demo_parent, demo_exam, demo_warden, demo_headwarden, demo_floor, demo_gate)."
 
     def add_arguments(self, parser):
         parser.add_argument("--password", help="Shared password for every demo login (at least 8 characters).")

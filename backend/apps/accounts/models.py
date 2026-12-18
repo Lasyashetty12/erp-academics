@@ -11,6 +11,12 @@ class Role(models.TextChoices):
     PARENT = "PARENT", "Parent"
     HOD = "HOD", "Head of department"
     STAFF = "STAFF", "Non-teaching staff"
+    # Roles of the exam and campus screens (Chandrakala's modules).
+    EXAM_DEPARTMENT = "EXAM_DEPARTMENT", "Exam department"
+    WARDEN = "WARDEN", "Hostel warden"
+    HEAD_WARDEN = "HEAD_WARDEN", "Head warden"
+    FLOOR_ATTENDER = "FLOOR_ATTENDER", "Floor attender"
+    GATE_STAFF = "GATE_STAFF", "Gate security"
 
 
 class User(AbstractUser):

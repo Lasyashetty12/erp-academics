@@ -27,6 +27,7 @@ import { ScreenBoundary } from './components/ScreenBoundary';
 import { clearAllState, clearTabState } from './academic/persist';
 import { LIVE_TABS } from './utils/rbac';
 import { ComingSoon } from './components/ComingSoon';
+import { CampusGate } from './academic/CampusGate';
 
 const TeachersModule = lazyWithRetry(() => import('./pages/TeachersModule').then((m) => ({ default: m.TeachersModule })));
 const StudentsModule = lazyWithRetry(() => import('./pages/StudentsModule').then((m) => ({ default: m.StudentsModule })));
@@ -56,7 +57,8 @@ const CounsellingModule = lazyWithRetry(() => import('./pages/CounsellingModule'
 const ParentConnectAcademic = lazyWithRetry(() => import('./academic/ParentConnectAcademic').then((m) => ({ default: m.ParentConnectAcademic })));
 const AdmissionAcademic = lazyWithRetry(() => import('./academic/AdmissionAcademic').then((m) => ({ default: m.AdmissionAcademic })));
 const CalendarPage = lazyWithRetry(() => import('./pages/CalendarPage').then((m) => ({ default: m.CalendarPage })));
-const FloorIssuesPage = lazyWithRetry(() => import('./pages/FloorIssuesPage').then((m) => ({ default: m.FloorIssuesPage })));
+const ReportingIssues = lazyWithRetry(() => import('./academic/ReportingIssues').then((m) => ({ default: m.ReportingIssues })));
+const OutpassFlow = lazyWithRetry(() => import('./academic/OutpassFlow').then((m) => ({ default: m.OutpassFlow })));
 const StudentAttendanceView = lazyWithRetry(() => import('./pages/StudentAttendanceView').then((m) => ({ default: m.StudentAttendanceView })));
 const StudentTimetableView = lazyWithRetry(() => import('./pages/StudentTimetableView').then((m) => ({ default: m.StudentTimetableView })));
 const AdminTimetableView = lazyWithRetry(() => import('./pages/AdminTimetableView').then((m) => ({ default: m.AdminTimetableView })));
@@ -268,13 +270,13 @@ export function App() {
           ) : activeTab === 'attendance' && academicRole ? (
             <Suspense fallback={<AcademicLoading />}><AttendanceAcademic onExit={() => setActiveTab('dashboard-home')} /></Suspense>
           ) : activeTab === 'hostel' && hostelRole ? (
-            <Suspense fallback={<AcademicLoading />}><HostelAcademic onExit={() => setActiveTab('dashboard-home')} /></Suspense>
+            <Suspense fallback={<AcademicLoading />}><CampusGate><HostelAcademic onExit={() => setActiveTab('dashboard-home')} /></CampusGate></Suspense>
           ) : activeTab === 'gate-pass' && hostelRole ? (
-            <Suspense fallback={<AcademicLoading />}><HostelAcademic onExit={() => setActiveTab('dashboard-home')} initialTab="Outpass" /></Suspense>
+            <Suspense fallback={<AcademicLoading />}><CampusGate><HostelAcademic onExit={() => setActiveTab('dashboard-home')} initialTab="Outpass" /></CampusGate></Suspense>
           ) : activeTab === 'reports' && academicRole ? (
             <Suspense fallback={<AcademicLoading />}><ReportsAcademic onExit={() => setActiveTab('dashboard-home')} /></Suspense>
           ) : activeTab === 'timetable' && academicRole ? (
-            <Suspense fallback={<AcademicLoading />}><TimetableAcademic onExit={() => setActiveTab('dashboard-home')} only={myClasses} staffId={user?.staffId} /></Suspense>
+            <Suspense fallback={<AcademicLoading />}><CampusGate><TimetableAcademic onExit={() => setActiveTab('dashboard-home')} only={myClasses} staffId={user?.staffId} /></CampusGate></Suspense>
           ) : activeTab === 'blueprint' && (hostelRole || user?.role === 'WARDEN') ? (
             <Suspense fallback={<AcademicLoading />}><BlueprintModule onExit={() => setActiveTab('dashboard-home')} /></Suspense>
           ) : activeTab === 'admission' ? (
@@ -284,11 +286,15 @@ export function App() {
           ) : activeTab === 'leaderboard' && academicRole ? (
             <LeaderboardAcademic onExit={() => selectTab('dashboard-home')} only={myClasses} />
           ) : activeTab === 'exam-management' ? (
-            <Suspense fallback={<AcademicLoading />}><ExamAcademic onExit={() => setActiveTab('dashboard-home')} onOpenBlueprint={() => selectTab('blueprint')} /></Suspense>
+            <Suspense fallback={<AcademicLoading />}><CampusGate><ExamAcademic onExit={() => setActiveTab('dashboard-home')} onOpenBlueprint={() => selectTab('blueprint')} /></CampusGate></Suspense>
+          ) : activeTab === 'my-exam-duty' && (user?.role === 'TEACHER' || user?.role === 'HOD') ? (
+            <div className="space-y-6 max-w-7xl mx-auto"><MyExamDutiesPage /></div>
+          ) : activeTab === 'gate-pass' && user?.role === 'GATE_STAFF' ? (
+            <Suspense fallback={<AcademicLoading />}><CampusGate><div className="space-y-6 max-w-7xl mx-auto"><OutpassFlow /></div></CampusGate></Suspense>
           ) : activeTab === 'my-exam-duty' && academicRole ? (
-            <Suspense fallback={<AcademicLoading />}><ExamAcademic onExit={() => setActiveTab('dashboard-home')} initialTab="Notifications" /></Suspense>
+            <Suspense fallback={<AcademicLoading />}><CampusGate><ExamAcademic onExit={() => setActiveTab('dashboard-home')} initialTab="Notifications" /></CampusGate></Suspense>
           ) : activeTab === 'invigilator-requests' && academicRole ? (
-            <Suspense fallback={<AcademicLoading />}><ExamAcademic onExit={() => setActiveTab('dashboard-home')} initialTab="Duty requests" /></Suspense>
+            <Suspense fallback={<AcademicLoading />}><CampusGate><ExamAcademic onExit={() => setActiveTab('dashboard-home')} initialTab="Duty requests" /></CampusGate></Suspense>
           ) : activeTab === 'staffs' ? (
             <div className="space-y-6 max-w-7xl mx-auto">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#ded9cf]">
@@ -503,7 +509,7 @@ export function App() {
               )}
             </div>
           ) : activeTab === 'timetable-generator' ? (
-            <TimetableGenerator onBack={() => setActiveTab('dashboard-home')} />
+            <CampusGate><TimetableGenerator onBack={() => setActiveTab('dashboard-home')} /></CampusGate>
           ) : activeTab === 'my-exam-duty' ? (
             <div className="space-y-6 max-w-7xl mx-auto">
               <MyExamDutiesPage />
@@ -726,22 +732,7 @@ export function App() {
               <CalendarPage />
             </div>
           ) : activeTab === 'floor-issues' ? (
-            <div className="space-y-6 max-w-7xl mx-auto">
-              <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
-                <button
-                  onClick={() => setActiveTab('dashboard-home')}
-                  className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
-                  title="Back to Dashboard"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900 font-heading">Reporting Issues</h1>
-                  <p className="text-xs text-slate-500">{brand.collegeName} • Floor Maintenance & Operational Issues</p>
-                </div>
-              </div>
-              <FloorIssuesPage />
-            </div>
+            <ReportingIssues onBack={() => setActiveTab('dashboard-home')} />
           ) : activeTab === 'discipline' ? (
             <div className="space-y-6 max-w-7xl mx-auto">
               <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">

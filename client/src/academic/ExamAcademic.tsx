@@ -5,7 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import { Staff, SubjectName, TEACHING_SUBJECTS, allSections, getStudents, pct, sectionById, staffById, staffOf } from './sampleData';
 import { floorName, loadClassroomsFor, totalCapacity } from './classrooms';
 import { loadSites, siteLabel, activeSiteId } from './sites';
-import { ExamPlan, Syllabus, clearPlan, fixPlan, freeFaculty, fmtTime, loadPlan, planStart, savePlan, sectionsFor, todayIso } from './examPlan';
+import { onSynced } from './workspace';
+import { ExamPlan, Syllabus, clearPlan, examAttendance, fixPlan, freeFaculty, fmtTime, loadPlan, planStart, savePlan, sectionsFor, todayIso } from './examPlan';
 import { Room3D } from './Room3D';
 import type { FloorRoom } from '../components/ExamFloor3D';
 const ExamFloor3D = lazyWithRetry(() => import('../components/ExamFloor3D').then((m) => ({ default: m.ExamFloor3D })));
@@ -48,7 +49,8 @@ export const ExamAcademic: React.FC<Props> = ({ onExit, onOpenBlueprint, initial
   const { user } = useAuth();
   const [tab, setTab] = usePS(T, 'tab', loadPlan() ? 'Live exam' : 'Set up exam', initialTab);
   const [ver, setVer] = useState(0);
-  const role = user?.role || 'ADMIN'; const me = user?.staffId;
+  const role = user?.role || 'ADMIN'; const me = user?.staffId || (user as any)?.staff_id || undefined;
+  useEffect(() => onSynced(() => setVer((v) => v + 1)), []);
   const showSetup = role === 'ADMIN' || role === 'PRINCIPAL' || role === 'EXAM_DEPARTMENT';
   const unread = loadNotes().filter((n) => !n.read && audience(n, role, me)).length;
   const pending = loadRequests().filter((r) => r.status === 'pending').length;
@@ -287,8 +289,10 @@ const samplePlan = (): ExamPlan => {
   const rooms = loadClassroomsFor(activeSiteId()); const secs = sectionsFor().filter((s) => s.std !== '11' && s.stream === 'PCMB'); const d = new Date(); d.setMinutes(d.getMinutes() - 74);
   return { name: 'Grand Test 4', date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, start: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, durationMin: 200, syllabus: '2nd', sectionIds: secs.map((s) => s.id), roomIds: autoRooms(rooms, secs, studentsOf), demand: {} };
 };
-type Mark = 'present' | 'absent' | 'leave';
-const markOf = (no: number, sid: string): Mark => { const h = no * 7 + sid.length * 3 + (sid.charCodeAt(sid.length - 1) || 0); return h % 13 === 0 ? 'absent' : h % 17 === 5 ? 'leave' : 'present'; };
+type Mark = 'present' | 'absent' | 'leave' | 'pending';
+// A saved exam shows what invigilators have marked; the sample exam keeps its made-up marks.
+const markOf = (st: { id: string; no: number; sectionId: string }): Mark => (loadPlan() ? examAttendance()[st.id] || 'pending' : demoMark(st.no, st.sectionId));
+const demoMark = (no: number, sid: string): Mark => { const h = no * 7 + sid.length * 3 + (sid.charCodeAt(sid.length - 1) || 0); return h % 13 === 0 ? 'absent' : h % 17 === 5 ? 'leave' : 'present'; };
 
 // who invigilates each room: from HOD assignments, or a sample list for the demo exam
 const invigilators = (plan: ExamPlan, saved: boolean): { map: Map<string, Staff>; waiting: Map<string, SubjectName> } => {
@@ -312,9 +316,9 @@ const Live: React.FC<{ onSetup: () => void; canSetup: boolean }> = ({ onSetup, c
   const elapsed = Math.max(0, Math.min(plan.durationMin * 60, Math.floor((+now - +start) / 1000))); const left = Math.max(0, Math.floor((endMs - +now) / 1000));
   const [sel, setSel] = usePS<string>(T, 'live-room', '');
   const cur = used.find((p) => p.room.id === sel) || used[0];
-  const count = (m: Mark) => used.reduce((a, p) => a + p.seats.filter((s) => s.student && markOf(s.student.no, s.student.sectionId) === m).length, 0);
+  const count = (m: Mark) => used.reduce((a, p) => a + p.seats.filter((s) => s.student && markOf(s.student) === m).length, 0);
   const totalS = used.reduce((a, p) => a + p.count, 0);
-  const markColor = (s: Seat) => { if (!s.student) return EMPTY; const m = markOf(s.student.no, s.student.sectionId); return m === 'present' ? OK : m === 'absent' ? ABS : LEAVE; };
+  const markColor = (s: Seat) => { if (!s.student) return EMPTY; const m = markOf(s.student); return m === 'present' ? OK : m === 'absent' ? ABS : m === 'leave' ? LEAVE : EMPTY; };
   const classes = (p: RoomPlan) => Array.from(new Set(p.seats.filter((s) => s.student).map((s) => sectionById(s.student!.sectionId)?.code))).join(', ');
   const download = () => studentListPdf(plan, used, (r) => floorName(r.floor), (id) => inv.map.get(id), (id) => sectionById(id)?.title || id);
   return (
@@ -331,7 +335,7 @@ const Live: React.FC<{ onSetup: () => void; canSetup: boolean }> = ({ onSetup, c
       <Card title="Rooms">
         <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead><tr className="text-left text-xs text-slate-500 border-b border-[#f0ebe4]"><th className="py-2 pr-3">Room</th><th className="pr-3">Floor</th><th className="pr-3">Classes</th><th className="pr-3">Students</th><th className="pr-3">Invigilator</th><th className="pr-3">Present</th><th className="pr-3">Absent</th><th>Leave</th></tr></thead>
-          <tbody>{used.map((p) => { const c = (m: Mark) => p.seats.filter((s) => s.student && markOf(s.student.no, s.student.sectionId) === m).length; const iv = inv.map.get(p.room.id); const w = inv.waiting.get(p.room.id); return (
+          <tbody>{used.map((p) => { const c = (m: Mark) => p.seats.filter((s) => s.student && markOf(s.student) === m).length; const iv = inv.map.get(p.room.id); const w = inv.waiting.get(p.room.id); return (
             <tr key={p.room.id} onClick={() => setSel(p.room.id)} className={`border-b border-[#f7f2ec] cursor-pointer ${cur?.room.id === p.room.id ? 'bg-[#fff6f4]' : 'hover:bg-[#fffaf7]'}`}>
               <td className="py-2.5 pr-3 font-semibold text-slate-900">{p.room.name}</td><td className="pr-3">{floorName(p.room.floor)}</td><td className="pr-3">{classes(p)}</td><td className="pr-3">{p.count}</td>
               <td className="pr-3" onClick={(e) => e.stopPropagation()}>{iv ? <StaffLink s={iv} /> : w ? <Pill tone="gold">Waiting for {w} HOD</Pill> : <span className="text-slate-500">Not assigned</span>}</td>
@@ -353,7 +357,7 @@ const Live: React.FC<{ onSetup: () => void; canSetup: boolean }> = ({ onSetup, c
 const Requests: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
   const { user } = useAuth();
   const [reqs, setReqs] = useState(loadRequests());
-  const myDept = user?.role === 'HOD' ? myDeptOf(user?.staffId) : undefined;
+  const myDept = user?.role === 'HOD' ? myDeptOf(user?.staffId || (user as any)?.staff_id) : undefined;
   const [deptRaw, setDept] = usePS<string>(T, 'req-dept', myDept || 'All');
   const dept = myDept || deptRaw;
   const [more, setMore] = useState<Record<string, boolean>>({});

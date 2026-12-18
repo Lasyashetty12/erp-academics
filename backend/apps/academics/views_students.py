@@ -32,6 +32,8 @@ CanRead = roles(Role.ADMIN, Role.PRINCIPAL, Role.HOD, Role.TEACHER)
 CanAdd = roles(Role.ADMIN, Role.PRINCIPAL, Role.HOD)
 CanEdit = roles(Role.ADMIN, Role.PRINCIPAL, Role.HOD, Role.TEACHER)
 CanManageClasses = roles(Role.ADMIN, Role.PRINCIPAL)
+# Wardens and the exam office also read the roster (Hostel requests, hosteller registry, exam seating).
+CanReadRoster = roles(Role.ADMIN, Role.PRINCIPAL, Role.HOD, Role.TEACHER, Role.WARDEN, Role.HEAD_WARDEN, Role.EXAM_DEPARTMENT)
 
 STANDARD_NAMES = {"11": "11th Standard", "12": "12th Standard", "LT": "Long Term (LT)"}
 NO_STREAM = "STANDARD"
@@ -362,7 +364,16 @@ def _summary(sp: StudentProfile) -> dict:
         "class_name": STANDARD_NAMES.get(_standard_of(sc), _standard_of(sc)),
         "section_name": _section_label(sc),
         "batch_name": batch.name if batch else "Standard",
+        "hostel_bed_number": _hostel_bed_text(sp),
     }
+
+
+def _hostel_bed_text(sp: StudentProfile):
+    """"Boys Hostel A, Room 12, Bed 2" when the student has a hostel bed (Blueprint), else None."""
+    bed = getattr(sp, "hostel_bed", None)
+    if bed is None:
+        return None
+    return f"{bed.room.campus.name}, Room {bed.room.name}, Bed {bed.position + 1}"
 
 
 def _detail(sp: StudentProfile) -> dict:
@@ -443,10 +454,10 @@ def create_student(data) -> Response:
 
 class StudentListCreateView(APIView):
     def get_permissions(self):
-        return [CanAdd() if self.request.method == "POST" else CanRead()]
+        return [CanAdd() if self.request.method == "POST" else CanReadRoster()]
 
     def get(self, request):
-        qs = StudentProfile.objects.select_related("user", "school_class__default_batch", "batch")
+        qs = StudentProfile.objects.select_related("user", "school_class__default_batch", "batch", "hostel_bed__room__campus")
         qs = _scoped(request, qs)
         section_id = request.query_params.get("section_id")
         if section_id:
@@ -492,7 +503,7 @@ class StudentDetailView(APIView):
     def get_permissions(self):
         if self.request.method == "PUT":
             return [CanEdit()]
-        return [roles(Role.ADMIN, Role.PRINCIPAL, Role.HOD, Role.TEACHER, Role.STUDENT)()]
+        return [roles(Role.ADMIN, Role.PRINCIPAL, Role.HOD, Role.TEACHER, Role.STUDENT, Role.WARDEN, Role.HEAD_WARDEN, Role.EXAM_DEPARTMENT)()]
 
     def get(self, request, pk):
         sp = _student_for(request, pk)

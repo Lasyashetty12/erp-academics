@@ -18,6 +18,11 @@ const DEMO_ROLES = [
   { label: 'Office Staff', username: 'demo_staff', icon: Briefcase },
   { label: 'Student', username: 'demo_student', icon: GraduationCap },
   { label: 'Parent', username: 'demo_parent', icon: HeartHandshake },
+  { label: 'Exam Office', username: 'demo_exam', icon: CalendarCheck2 },
+  { label: 'Warden', username: 'demo_warden', icon: BedDouble },
+  { label: 'Head Warden', username: 'demo_headwarden', icon: BedDouble },
+  { label: 'Floor Attender', username: 'demo_floor', icon: Users },
+  { label: 'Gate Security', username: 'demo_gate', icon: Landmark },
 ];
 
 const FEATURES = [

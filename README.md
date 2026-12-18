@@ -72,6 +72,8 @@ Login is rate-limited per username (`LOGIN_USER_RATE`, default `10/min`) and loo
 | timetable | `GET /api/timetable/`, `POST /api/timetable/generate` (Celery job, 202) | Students see their class, teachers their periods, staff all |
 | attendance | `POST /api/attendance/sessions`, `PUT /api/attendance/sessions/<id>/marks`, `GET /api/attendance/me/summary` | Teachers mark only subjects they teach; admin and principal mark any |
 | exams | `/api/exams/`, `subjects`, `subjects/<id>/marks`, `<id>/seating` (Celery job, 202) | Staff manage exams; subject teacher enters marks; students see their own seat |
+| exams (workspace) | `/api/exam-workspace/*`, `/api/exam-management/*` | Exam office plans exams; HOD picks free faculty (checked against the live timetable); invigilators show a QR and mark their room; floor attender scans; students see their seat |
+| campus | `/api/blueprint/*`, `/api/hostel/*`, `/api/gate-pass/*`, `/api/announcements`, `/api/calendar`, `/api/sms/*`, `/api/floor-issues`, `/api/fee/*`, `/api/notifications/*`, `/api/workspace/academics` | Blueprint: admin, principal (wardens edit hostels). Hostel and gate pass: wardens, head warden decides. Fee: admin, principal, office staff; students see their own |
 
 Schema: `/api/schema/` (OpenAPI). Interactive docs: `/api/docs/`. The client generates its typed
 API from the schema.
@@ -134,6 +136,10 @@ Before the first real use:
 - Confirm Supabase backups (on the free tier there are none, so export the data regularly).
 
 ## Not yet ported
+
+The exam and campus modules from the `chandrakala` branch are in (see `sql/exam_campus_modules.sql` for the
+Supabase tables). Still open there: student and parent self-service for outpass and hostel, parents linked to
+their children (for seating and fee), a real SMS gateway (sending is logged only), and Parent Connect calls.
 
 These modules from the Manchester Express code are still to be ported: OMR and OCR, face matching (pending the
 consent decision), hostel and outpass, admissions, counselling, discipline, SMS and push notifications, Parent
