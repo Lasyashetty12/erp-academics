@@ -61,6 +61,15 @@ const CalendarPage = lazyWithRetry(() => import('./pages/CalendarPage').then((m)
 const ReportingIssues = lazyWithRetry(() => import('./academic/ReportingIssues').then((m) => ({ default: m.ReportingIssues })));
 const OutpassFlow = lazyWithRetry(() => import('./academic/OutpassFlow').then((m) => ({ default: m.OutpassFlow })));
 const StudentAttendanceView = lazyWithRetry(() => import('./pages/StudentAttendanceView').then((m) => ({ default: m.StudentAttendanceView })));
+// A shared test link (/?attend=<id>) is remembered here so it survives the sign-in.
+try {
+  const attend = new URLSearchParams(window.location.search).get('attend');
+  if (attend && /^\d+$/.test(attend)) {
+    sessionStorage.setItem('attend-test', attend);
+    window.history.replaceState({}, '', window.location.pathname);
+  }
+} catch { /* ignore */ }
+
 const StudentTimetableView = lazyWithRetry(() => import('./pages/StudentTimetableView').then((m) => ({ default: m.StudentTimetableView })));
 const AdminTimetableView = lazyWithRetry(() => import('./pages/AdminTimetableView').then((m) => ({ default: m.AdminTimetableView })));
 const SmsModule = lazyWithRetry(() => import('./pages/SmsModule').then((m) => ({ default: m.SmsModule })));
@@ -179,6 +188,13 @@ export function App() {
       setActiveTab('dashboard-home');
     }
   }, [user?.id]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    if (!sessionStorage.getItem('attend-test')) return;
+    if (user.role === 'STUDENT') setActiveTab('tests');
+    else sessionStorage.removeItem('attend-test'); // test links are for students
+  }, [user?.id, user?.role]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Push notification tap routing: the service worker either postMessages an
   // already-open tab (notificationclick focusing an existing window) or opens

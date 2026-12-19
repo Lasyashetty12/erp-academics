@@ -213,6 +213,9 @@ export const LoginPage: React.FC = () => {
                 </p>
               </div>
 
+              {(() => { try { return !!sessionStorage.getItem('attend-test'); } catch { return false; } })() && (
+                <div className="mb-4 rounded-xl border border-[#e7d9c0] bg-[#fffaf0] px-3.5 py-2.5 text-sm font-semibold text-[#8a5a1f]">Sign in with your student account to attend your test.</div>
+              )}
               {error && (
                 <div className="mt-pop p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2 font-medium">
                   <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />

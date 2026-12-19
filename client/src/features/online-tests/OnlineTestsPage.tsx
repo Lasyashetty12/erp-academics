@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ArrowLeft, Trash2 } from 'lucide-react';
 import { apiFetch } from '../../services/api';
+import { TestLink } from './TestLink';
 import { PaperPicker } from './PaperPicker';
 
 type Mode = 'ONLINE' | 'OFFLINE';
@@ -216,6 +217,7 @@ function TestDetail({
 
       <div className={cardCls}>
         <h2 className="text-lg font-bold text-slate-900">{test.title}</h2>
+        <div className="mt-3"><TestLink id={test.id} title={test.title} /></div>
         <p className="mt-1 text-sm text-slate-500">
           {test.class_name}
           {test.subject_name ? ` • ${test.subject_name}` : ''} • {test.scheduled_date}
@@ -359,6 +361,8 @@ export function OnlineTestsPage({ onOpenPapers }: { onOpenPapers?: () => void } 
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [createdId, setCreatedId] = useState<number | null>(null);
+  const [createdTitle, setCreatedTitle] = useState('');
   const [form, setForm] = useState(EMPTY_TEST);
   const [saving, setSaving] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
@@ -402,8 +406,9 @@ export function OnlineTestsPage({ onOpenPapers }: { onOpenPapers?: () => void } 
     setSaving(true);
     setErr(null);
     setNotice(null);
+    setCreatedId(null);
     try {
-      await apiFetch('/online-tests/', {
+      const made = await apiFetch<{ id: number }>('/online-tests/', {
         method: 'POST',
         headers: JSON_HEADERS,
         body: JSON.stringify({
@@ -417,8 +422,10 @@ export function OnlineTestsPage({ onOpenPapers }: { onOpenPapers?: () => void } 
           total_marks: Number(form.total_marks) || 100,
         }),
       });
+      setCreatedTitle(form.title.trim());
       setForm(EMPTY_TEST);
-      setNotice('Test created.');
+      setNotice('Test created. Share this link so students can sign in and attend it on any device.');
+      setCreatedId(made?.id ?? null);
       await loadTests();
     } catch (x) {
       setErr(errorText(x, 'Could not create the test.'));
@@ -521,6 +528,8 @@ export function OnlineTestsPage({ onOpenPapers }: { onOpenPapers?: () => void } 
           {err && <span className="text-sm text-[#a3161b]">{err}</span>}
         </div>
       </form>
+
+      {createdId !== null && <TestLink id={createdId} title={createdTitle} />}
 
       <div className="space-y-3">
         <h2 className="text-lg font-bold text-slate-900">Tests</h2>

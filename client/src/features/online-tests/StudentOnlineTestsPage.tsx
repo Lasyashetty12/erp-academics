@@ -292,6 +292,14 @@ export function StudentOnlineTestsPage() {
       .finally(() => setLoading(false));
   }, [load]);
 
+  // Arrived through a shared test link: open that test straight away.
+  useEffect(() => {
+    try {
+      const id = Number(sessionStorage.getItem('attend-test'));
+      if (id) { sessionStorage.removeItem('attend-test'); setPart('Tests'); setOpenId(id); }
+    } catch { /* ignore */ }
+  }, []);
+
   if (openId !== null) {
     return (
       <TakeTest

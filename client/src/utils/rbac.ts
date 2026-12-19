@@ -123,7 +123,6 @@ function allRoleNavigation(role: UserRole | string | undefined): {
           { id: 'settings', label: 'Notifications', icon: IconNotifications, targetTab: 'settings', description: 'Your alerts & device notification settings' }
         ],
         otherTools: [
-          { id: 'questions', label: 'Question Paper Suite', icon: IconQuestions, targetTab: 'questions', description: 'Institutional 4-Set Question Paper Generator (75k+ Qs)', isOtherTool: true },
           { id: 'report-card', label: 'Report Card Remarks', icon: IconReportCard, targetTab: 'report-card', description: 'Enter subject teacher remarks & grades', isOtherTool: true }
         ]
       };
@@ -267,7 +266,7 @@ function allRoleNavigation(role: UserRole | string | undefined): {
           { id: 'exam-management', label: 'Exam Management', icon: IconExamManagement, targetTab: 'exam-management', description: 'Exams, rooms, seating & invigilation' },
           { id: 'invigilation-scan', label: 'Invigilation Scanner', icon: IconExamManagement, targetTab: 'invigilation-scan', description: "Scan an invigilator's QR to mark them present" },
           { id: 'college-calendar', label: 'College Calendar', icon: IconCalendar, targetTab: 'college-calendar', description: 'Exams appear here when they are set up' },
-          { id: 'questions', label: 'Question Paper Suite', icon: IconQuestions, targetTab: 'questions', description: 'Institutional 4-Set Question Paper Generator (75k+ Qs)' },
+          { id: 'qpaper', label: 'Question Paper Generator', icon: IconQuestionPaperGenerator, targetTab: 'qpaper', description: 'NEET, JEE and custom papers from the question banks' },
           { id: 'noticeboard', label: 'Noticeboard', icon: IconNoticeboard, targetTab: 'noticeboard' },
           { id: 'settings', label: 'Settings', icon: IconSettings, targetTab: 'settings' }
         ],
@@ -288,7 +287,6 @@ function allRoleNavigation(role: UserRole | string | undefined): {
           { id: 'batches', label: 'Batches', icon: IconBatches, targetTab: 'batches' },
           { id: 'tests', label: 'Tests', icon: IconTests, targetTab: 'tests' },
           { id: 'board-marks', label: 'Board Marks', icon: IconBoardMarks, targetTab: 'board-marks' },
-          { id: 'questions', label: 'Questions', icon: IconQuestions, targetTab: 'questions' },
           { id: 'qpaper', label: 'Question Paper Generator', icon: IconQuestionPaperGenerator, targetTab: 'qpaper' },
           { id: 'reports', label: 'Reports', icon: IconReports, targetTab: 'reports' },
           { id: 'attendance', label: 'Attendance', icon: IconAttendance, targetTab: 'attendance' },
