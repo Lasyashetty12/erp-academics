@@ -88,3 +88,25 @@ def test_students_and_parents_cannot_open_reports_or_enter_marks(db, school_clas
         c = login(f"x_{role}")
         assert c.get("/api/online-tests/reports/").status_code == 403
         assert c.put(f"/api/online-tests/{t.id}/marks/", {"marks": {}}, format="json").status_code == 403
+
+
+def test_student_analysis_has_the_answers_and_the_rank(admin, school_class, students):
+    from apps.online_tests.models import OnlineTestQuestion
+
+    phy = Subject.objects.create(school_class=school_class, name="Physics", code="PHY")
+    t = make_test(school_class, subject=phy, mode="ONLINE", total_marks=2, status="COMPLETED")
+    q1 = OnlineTestQuestion.objects.create(test=t, question_text="Q one", option_a="1", option_b="2", option_c="3", option_d="4", correct_option="A", marks=1)
+    q2 = OnlineTestQuestion.objects.create(test=t, question_text="Q two", option_a="1", option_b="2", option_c="3", option_d="4", correct_option="B", marks=1)
+    OnlineTestSubmission.objects.create(test=t, student=students[0], marks_obtained=1, answers={str(q1.id): "A", str(q2.id): "C"})
+    OnlineTestSubmission.objects.create(test=t, student=students[1], marks_obtained=2, answers={str(q1.id): "A", str(q2.id): "B"})
+    body = login("boss").get(f"/api/online-tests/student/{students[0].id}/analysis/").json()["tests"]
+    assert len(body) == 1 and body[0]["rank"] == 2 and body[0]["class_size"] == 2
+    qs = body[0]["subjects"][0]["questions"]
+    assert body[0]["group"] == "1st PU syllabus"
+    assert [q["status"] for q in qs] == ["correct", "wrong"] and qs[1]["marked"] == "C" and qs[1]["key"] == "B"
+
+
+def test_a_student_cannot_open_someone_elses_analysis(school_class, students):
+    other = students[1]
+    assert login(students[0].user.username).get(f"/api/online-tests/student/{other.id}/analysis/").status_code == 403
+    assert login(students[0].user.username).get(f"/api/online-tests/student/{students[0].id}/analysis/").status_code == 200

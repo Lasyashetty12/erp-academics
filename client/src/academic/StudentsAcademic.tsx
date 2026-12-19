@@ -6,6 +6,8 @@ import { useAuth } from '../context/AuthContext';
 import { showToast } from '../utils/toast';
 import { doneOpen, hasReturn, peekOpen, returnBack, usePS } from './persist';
 import { Avatar, Card, Chip, EditableCard, Empty, PageHead, PhotoBox, PickCard, Pill, StandardIcon, TabBar } from './uiPeople';
+import { StudentTestAnalysis } from './StudentViews';
+import { loadRealStudent, studentTests, type ApiAnalysisTest, type Student as SampleStudent } from './sampleData';
 
 interface ApiSection {
   id: string;
@@ -451,6 +453,34 @@ const SectionStudentsView: React.FC<{
   );
 };
 
+/** The student's tests and answers from the server, shown with the same analysis screens as the demo data. */
+const RealTestAnalysis: React.FC<{ profile: ApiStudentDetail }> = ({ profile }) => {
+  const [student, setStudent] = useState<SampleStudent | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let live = true;
+    setStudent(null); setError('');
+    apiFetch<{ tests: ApiAnalysisTest[] }>(`/online-tests/student/${profile.id}/analysis/`)
+      .then(({ tests }) => {
+        if (!live) return;
+        const sectionId = `real-${profile.section_id}`;
+        const st: SampleStudent = {
+          id: String(profile.id), sectionId, no: 0, name: profile.name, roll: profile.register_number, gender: profile.gender === 'Female' ? 'Female' : 'Male',
+          sslc: profile.sslc_result || '-', hostel: null, warden: null, fatherName: profile.parent_name || '', fatherOccupation: '', phone: profile.phone || '',
+          dob: profile.date_of_birth || '', blood: '', active: true, boarder: profile.residence_status === 'RESIDENT', deact: null, ability: 0.7, docs: [],
+        };
+        loadRealStudent({ id: sectionId, std: '12', stream: profile.batch_name || '', batch: profile.batch_name || '', code: profile.section_name, title: `${profile.class_name} - ${profile.section_name}`, subjects: [], classTeacherId: '', count: 1 }, st, tests);
+        setStudent(st);
+      })
+      .catch((e: any) => live && setError(e?.message || 'Could not load the test analysis.'));
+    return () => { live = false; };
+  }, [profile.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (error) return <Card><p className="py-8 text-center text-sm text-red-700 font-semibold">{error}</p></Card>;
+  if (!student) return <Card><p className="py-8 text-center text-sm text-slate-500">Loading test analysis…</p></Card>;
+  if (!studentTests(student).length) return <Card><Empty text="No conducted tests with marks yet. Once a test has been taken, its analysis appears here." /></Card>;
+  return <StudentTestAnalysis student={student} />;
+};
+
 const RealStudentProfileView: React.FC<{
   studentId: string;
   canEdit: boolean;
@@ -465,7 +495,7 @@ const RealStudentProfileView: React.FC<{
   const [competitive, setCompetitive] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState('Personal Details');
+  const [tab, setTab] = useState('Test Analysis');
 
   const loadProfile = useCallback(async () => {
     setLoading(true);
@@ -566,7 +596,9 @@ const RealStudentProfileView: React.FC<{
         </div>
       </div>
 
-      <TabBar items={['Personal Details', 'Documents', 'Marks']} value={tab} onChange={setTab} />
+      <TabBar items={['Test Analysis', 'Personal Details', 'Documents', 'Marks']} value={tab} onChange={setTab} />
+
+      {tab === 'Test Analysis' && <RealTestAnalysis profile={profile} />}
 
       {tab === 'Personal Details' && (
         <EditableCard

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Clock, Trophy } from 'lucide-react';
 import { apiFetch } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 
 type Option = 'A' | 'B' | 'C' | 'D';
 
@@ -269,7 +270,11 @@ function TakeTest({ testId, onBack }: { testId: number; onBack: () => void }) {
   );
 }
 
+const PracticeCenter = lazy(() => import('../../academic/StudentViews').then((m) => ({ default: m.PracticeCenter })));
+
 export function StudentOnlineTestsPage() {
+  const { user } = useAuth();
+  const [part, setPart] = useState<'Tests' | 'Practice'>('Tests');
   const [tests, setTests] = useState<TestRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
@@ -300,7 +305,18 @@ export function StudentOnlineTestsPage() {
 
   return (
     <div className="space-y-3">
-      <h2 className="text-lg font-bold text-slate-900">Your tests</h2>
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <h2 className="text-lg font-bold text-slate-900">{part === 'Tests' ? 'Your tests' : 'Practice'}</h2>
+        <div className="flex gap-2">
+          {(['Tests', 'Practice'] as const).map((p) => (
+            <button key={p} onClick={() => setPart(p)} className={`rounded-full px-4 py-1.5 text-xs font-semibold border transition ${part === p ? 'bg-[#a3161b] text-white border-[#a3161b]' : 'bg-white text-slate-700 border-[#ded9cf] hover:border-[#c28535]'}`}>{p}</button>
+          ))}
+        </div>
+      </div>
+      {part === 'Practice' && (user?.student_id
+        ? <Suspense fallback={<p className="text-sm text-slate-500">Loading...</p>}><PracticeCenter studentId={user.student_id} /></Suspense>
+        : <p className="text-sm text-slate-500">Practice is available to students.</p>)}
+      {part === 'Tests' && <>
       {loading && <p className="text-sm text-slate-500">Loading...</p>}
       {err && <p className="text-sm text-[#a3161b]">{err}</p>}
       {!loading && !err && tests.length === 0 && <p className="text-sm text-slate-500">No tests for your class yet.</p>}
@@ -329,6 +345,7 @@ export function StudentOnlineTestsPage() {
           </p>
         </button>
       ))}
+      </>}
     </div>
   );
 }

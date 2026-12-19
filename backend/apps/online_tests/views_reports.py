@@ -17,8 +17,11 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from rest_framework.permissions import IsAuthenticated
+
 from apps.academics.models import StudentProfile
-from apps.online_tests.models import OnlineTest, OnlineTestSubmission
+from apps.accounts.models import Role
+from apps.online_tests.models import OnlineTest, OnlineTestQuestion, OnlineTestSubmission
 from apps.online_tests.views import STAFF, online_window
 
 
@@ -150,3 +153,90 @@ class TestMarksView(APIView):
                 test.status = OnlineTest.Status.COMPLETED
                 test.save(update_fields=["status"])
         return Response({"updated": len(clean)})
+
+
+def _group(test: OnlineTest) -> str:
+    """Which tab a test belongs to: its exam type if the title names one, else the class's year of PU."""
+    title = test.title.upper()
+    for exam in ("NEET", "JEE", "KCET"):
+        if exam in title:
+            return exam
+    name = test.school_class.name.strip()
+    words = name.replace("-", " ").split()
+    return "1st PU syllabus" if "11" in words else "2nd PU syllabus" if "12" in words else "Class tests"
+
+
+class StudentAnalysisView(APIView):
+    """One student's tests with every answer, for the Test Analysis tab of the student profile.
+
+    Staff may open any student; a student only their own. Tests of one name and date (one per subject) are one test
+    with a row per subject. Online tests carry the answer sheet; offline tests carry only marks.
+    """
+
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request, student_id: int):
+        student = get_object_or_404(StudentProfile.objects.select_related("user", "school_class"), id=student_id)
+        own = getattr(request.user, "student_profile", None)
+        if request.user.role not in (Role.ADMIN, Role.PRINCIPAL, Role.TEACHER) and not (own and own.id == student.id):
+            return Response({"error": "You can only open your own analysis."}, status=status.HTTP_403_FORBIDDEN)
+
+        now = timezone.now()
+        tests = [
+            t for t in OnlineTest.objects.select_related("subject", "school_class").filter(school_class_id=student.school_class_id)
+            if conducted(t, now)
+        ]
+        subs = {
+            (s.test_id, s.student_id): s
+            for s in OnlineTestSubmission.objects.filter(test__in=tests, marks_obtained__isnull=False)
+        }
+        questions = defaultdict(list)
+        for q in OnlineTestQuestion.objects.filter(test__in=tests):
+            questions[q.test_id].append(q)
+
+        groups: dict[tuple[str, str], list[OnlineTest]] = defaultdict(list)
+        for t in tests:
+            groups[(" ".join(t.title.lower().split()), t.scheduled_date.isoformat())].append(t)
+
+        # Everyone's total per group, for the rank.
+        class_subs = defaultdict(lambda: defaultdict(float))
+        for s in OnlineTestSubmission.objects.filter(test__in=tests, marks_obtained__isnull=False):
+            class_subs[s.test_id][s.student_id] = s.marks_obtained
+
+        out = []
+        for (_, day), members in groups.items():
+            members.sort(key=lambda t: (t.subject.name if t.subject_id else "", t.id))
+            mine = [t for t in members if (t.id, student.id) in subs]
+            if not mine:
+                continue
+            totals = defaultdict(float)
+            for t in members:
+                for sid, m in class_subs[t.id].items():
+                    totals[sid] += m
+            ordered = sorted(totals.values(), reverse=True)
+            my_total = totals[student.id]
+            rank = 1 + sum(1 for v in ordered if v > my_total)
+            subjects = []
+            for t in mine:
+                sub = subs[(t.id, student.id)]
+                answers = sub.answers or {}
+                qrows = []
+                for i, q in enumerate(questions.get(t.id, []), start=1):
+                    given = str(answers.get(str(q.id), "") or "")
+                    qrows.append({
+                        "n": i, "text": q.question_text, "options": {"A": q.option_a, "B": q.option_b, "C": q.option_c, "D": q.option_d},
+                        "key": q.correct_option, "marked": given or "-", "marks": q.marks,
+                        "status": "skipped" if not given else ("correct" if given == q.correct_option else "wrong"),
+                    })
+                subjects.append({
+                    "subject": t.subject.name if t.subject_id else "General", "marks": round(sub.marks_obtained, 2),
+                    "max": t.total_marks, "questions": qrows,
+                })
+            out.append({
+                "id": str(mine[0].id), "name": mine[0].title, "date": day, "mode": mine[0].mode, "group": _group(mine[0]),
+                "marks": round(my_total, 2), "max": sum(t.total_marks for t in mine), "rank": rank, "class_size": len(totals),
+                "class_avg": round(sum(totals.values()) / len(totals), 2), "top": round(ordered[0], 2),
+                "subjects": subjects,
+            })
+        out.sort(key=lambda r: r["date"])
+        return Response({"tests": out})

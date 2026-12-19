@@ -241,6 +241,7 @@ function allRoleNavigation(role: UserRole | string | undefined): {
         otherTools: []
       };
 
+    case 'STAFF':
     case 'NON_TEACHING_STAFF':
       return {
         roleTitle: 'Administrative Staff Workspace',

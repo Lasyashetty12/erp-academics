@@ -7,6 +7,7 @@ from apps.online_tests import views_reports as r
 
 urlpatterns = [
     path("reports/", r.TestReportsView.as_view(), name="online-test-reports"),
+    path("student/<int:student_id>/analysis/", r.StudentAnalysisView.as_view(), name="online-test-student-analysis"),
     path("", v.TestListCreateView.as_view(), name="online-tests"),
     path("<int:test_id>/", v.TestDetailView.as_view(), name="online-test-detail"),
     path("<int:test_id>/paper/", v.TestPaperUploadView.as_view(), name="online-test-paper"),

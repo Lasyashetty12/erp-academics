@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { apiFetch } from '../services/api';
 import { DbReportCard } from './DbReportCard';
 import { ArrowLeft, Award, ClipboardCheck, Crosshair, Download, FileText, Pencil, Phone, XCircle } from 'lucide-react';
 import {
-  Student, SubjectName, TestResult, examFamily, QResult, chapterReport, chapterRanks, chapterTests, leaderboard, ordinal, pct, sectionById, sectionResults, studentTests, getStudents, staffById,
+  Student, SubjectName, TestResult, isReal, realStanding, type ApiAnalysisTest, examFamily, QResult, chapterReport, chapterRanks, chapterTests, leaderboard, ordinal, pct, sectionById, sectionResults, studentTests, getStudents, staffById,
 } from './sampleData';
 import { Avatar, ChapterIcon, SubjectIcon, EditableCard, PhotoBox, Bar, BarChart, Card, Chip, Donut, GREEN, GREY, AMBER, RED, Legend, LineChart, Pill, StatCard, Stacked, TabBar } from './ui';
 
@@ -64,7 +66,7 @@ const BackButton: React.FC<{ onClick: () => void }> = ({ onClick }) => (
   </button>
 );
 
-const groupLabel = (g: string, sec: { batch?: string } & Parameters<typeof examFamily>[0]) => g === 'All tests' ? g : `${g}${/syllabus/.test(g) ? '' : ' mock tests'}${g === examFamily(sec) ? ' (your batch)' : ''}`;
+const groupLabel = (g: string, sec: { batch?: string } & Parameters<typeof examFamily>[0]) => g === 'All tests' || g === 'Class tests' ? g : /1st PU/.test(g) ? '1st PU' : /2nd PU/.test(g) ? '2nd PU' : `${g} mock tests${g === examFamily(sec) ? ' (your batch)' : ''}`;
 const useGroups = (student: Student) => {
   const allTests = studentTests(student);
   return useMemo(() => {
@@ -88,14 +90,33 @@ const GroupChips: React.FC<{ student: Student; group: string; setGroup: (g: stri
 // ---------- profile ----------
 type AView = { kind: 'overview' } | { kind: 'subject'; subject: SubjectName } | { kind: 'test'; testId: string; subject?: SubjectName } | { kind: 'chapter'; subject: SubjectName; chapter: string };
 
+const TestAnalysisTab: React.FC<{ student: Student; view: AView; setView: (v: AView) => void; hist: AView[]; setHist: (h: AView[]) => void; group: string; setGroup: (g: string) => void }> = ({ student, view, setView, hist, setHist, group, setGroup }) => {
+  const go = (n: AView) => { setHist([...hist, view]); setView(n); };
+  const back = () => { const h = [...hist]; const p = h.pop() || { kind: 'overview' as const }; setHist(h); setView(p); };
+  return (
+    <>
+      {view.kind === 'overview' ? <Overview student={student} group={group} setGroup={setGroup} onSubject={(s) => go({ kind: 'subject', subject: s })} onTest={(t) => go({ kind: 'test', testId: t })} onChapter={(s, c) => go({ kind: 'chapter', subject: s, chapter: c })} />
+        : view.kind === 'subject' ? <SubjectAnalysis student={student} group={group} setGroup={setGroup} subject={view.subject} onBack={back} onTest={(t) => go({ kind: 'test', testId: t })} onChapter={(c) => go({ kind: 'chapter', subject: view.subject, chapter: c })} />
+        : view.kind === 'chapter' ? <ChapterAnalysis student={student} group={group} setGroup={setGroup} subject={view.subject} chapter={view.chapter} onBack={back} onTest={(t) => go({ kind: 'test', testId: t, subject: view.subject })} />
+        : <TestAnalysis student={student} testId={view.testId} subject={view.subject} onBack={back} />}
+    </>
+  );
+};
+
+/** The analysis on its own (state included), for a profile that has its own header and tabs. */
+export const StudentTestAnalysis: React.FC<{ student: Student }> = ({ student }) => {
+  const [view, setView] = useState<AView>({ kind: 'overview' });
+  const [hist, setHist] = useState<AView[]>([]);
+  const [group, setGroup] = useState('All tests');
+  return <TestAnalysisTab student={student} view={view} setView={setView} hist={hist} setHist={setHist} group={group} setGroup={setGroup} />;
+};
+
 export const StudentProfile: React.FC<{ student: Student }> = ({ student }) => {
   const sec = sectionById(student.sectionId)!;
   const [tab, setTab] = useState('Test Analysis');
   const [view, setView] = useState<AView>({ kind: 'overview' });
   const [hist, setHist] = useState<AView[]>([]);
   const [group, setGroup] = useState('All tests');
-  const go = (n: AView) => { setHist((h) => [...h, view]); setView(n); };
-  const back = () => { const h = [...hist]; const p = h.pop() || { kind: 'overview' as const }; setHist(h); setView(p); };
   const warden = student.warden;
   return (
     <div className="space-y-5">
@@ -125,12 +146,7 @@ export const StudentProfile: React.FC<{ student: Student }> = ({ student }) => {
 
       <TabBar items={['Test Analysis', 'Report Card', 'Documents', 'Personal Details']} value={tab} onChange={(t) => { setTab(t); setView({ kind: 'overview' }); setHist([]); }} />
 
-      {tab === 'Test Analysis' && (
-        view.kind === 'overview' ? <Overview student={student} group={group} setGroup={setGroup} onSubject={(s) => go({ kind: 'subject', subject: s })} onTest={(t) => go({ kind: 'test', testId: t })} onChapter={(s, c) => go({ kind: 'chapter', subject: s, chapter: c })} />
-        : view.kind === 'subject' ? <SubjectAnalysis student={student} group={group} setGroup={setGroup} subject={view.subject} onBack={back} onTest={(t) => go({ kind: 'test', testId: t })} onChapter={(c) => go({ kind: 'chapter', subject: view.subject, chapter: c })} />
-        : view.kind === 'chapter' ? <ChapterAnalysis student={student} group={group} setGroup={setGroup} subject={view.subject} chapter={view.chapter} onBack={back} onTest={(t) => go({ kind: 'test', testId: t, subject: view.subject })} />
-        : <TestAnalysis student={student} testId={view.testId} subject={view.subject} onBack={back} />
-      )}
+      {tab === 'Test Analysis' && <TestAnalysisTab student={student} view={view} setView={setView} hist={hist} setHist={setHist} group={group} setGroup={setGroup} />}
       {tab === 'Report Card' && <DbReportCard student={student} />}
       {tab === 'Documents' && <Documents student={student} />}
       {tab === 'Personal Details' && (
@@ -168,6 +184,7 @@ const Overview: React.FC<{ student: Student; group: string; setGroup: (g: string
   const tests = useMemo(() => (group === 'All tests' ? allTests : allTests.filter((t) => t.group === group)), [allTests, group]);
   const board = leaderboard(student.sectionId);
   const me = board.find((b) => b.st.id === student.id)!;
+  const standing = realStanding(student);
   const [filter, setFilter] = useState<'All' | SubjectName>('All');
   const groupSubjects = useMemo(() => [...new Set(tests.flatMap((t) => t.subjects.map((x) => x.subject)))], [tests]);
   const picked = filter !== 'All' && groupSubjects.includes(filter) ? filter : 'All';
@@ -188,7 +205,7 @@ const Overview: React.FC<{ student: Student; group: string; setGroup: (g: string
         {groupSubjects.map((s) => <Chip key={s} active={picked === s} onClick={() => setFilter(s)}><span className="inline-flex items-center gap-1.5"><SubjectIcon subject={s} className="w-5 h-5" />{s}</span></Chip>)}
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
-        <StatCard label="Class rank" value={me.rank} suffix={`of ${board.length}`} />
+        <StatCard label="Class rank" value={standing ? standing.rank : me.rank} suffix={`of ${standing ? standing.size : board.length}`} />
         <StatCard label="Total tests" value={tests.length} tone="slate" />
         <StatCard label="Total absents" value={me.absents} tone="gold" />
         <StatCard label="Total percentage" value={totals.percent} suffix="% overall" tone="green" />
@@ -288,7 +305,7 @@ const SubjectAnalysis: React.FC<{ student: Student; group: string; setGroup: (g:
       <GroupChips student={student} group={group} setGroup={setGroup} />
       <h3 className="text-base font-bold font-heading text-slate-900 inline-flex items-center gap-3"><SubjectIcon subject={subject} className="w-10 h-10" />{subject} analysis</h3>
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <StatCard label="Subject rank" value={rank} suffix="in section" />
+        {!isReal(student) && <StatCard label="Subject rank" value={rank} suffix="in section" />}
         <StatCard label="Average score" value={Math.max(0, pct(sum.m, sum.x))} suffix="% across tests" tone="green" />
         <StatCard label="Correct" value={sum.c} tone="green" />
         <StatCard label="Wrong" value={sum.w} tone="slate" />
@@ -309,9 +326,9 @@ const SubjectAnalysis: React.FC<{ student: Student; group: string; setGroup: (g:
                     <span className="flex justify-between gap-3 text-sm"><span className="font-semibold text-slate-800 truncate">{i + 1}. {c.chapter}</span><b className="text-emerald-600 shrink-0">{c.percent}%</b></span>
                     <span className="block mt-1.5"><Bar value={c.percent} color={c.percent >= 70 ? GREEN : c.percent >= 45 ? AMBER : RED} h="h-2" /></span>
                     <span className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-[11px] text-slate-500">
-                      <span className="inline-flex items-center gap-1"><Award className="w-3.5 h-3.5 text-amber-500" /><b className="text-slate-700">{ranks[c.chapter]}</b> Chapter rank</span>
+                      {ranks[c.chapter] != null && <span className="inline-flex items-center gap-1"><Award className="w-3.5 h-3.5 text-amber-500" /><b className="text-slate-700">{ranks[c.chapter]}</b> Chapter rank</span>}
                       <span className="inline-flex items-center gap-1"><ClipboardCheck className="w-3.5 h-3.5 text-blue-600" />{c.tests} tests</span>
-                      <span className="inline-flex items-center gap-1"><XCircle className="w-3.5 h-3.5 text-red-500" />{(c.chapter.length + student.no) % 7 === 0 ? 1 : 0} absents</span>
+                      {!isReal(student) && <span className="inline-flex items-center gap-1"><XCircle className="w-3.5 h-3.5 text-red-500" />{(c.chapter.length + student.no) % 7 === 0 ? 1 : 0} absents</span>}
                       <span className="inline-flex items-center gap-1"><Crosshair className="w-3.5 h-3.5 text-rose-500" />{c.accuracy}% accuracy</span>
                     </span>
                   </span>
@@ -368,7 +385,7 @@ const ChapterAnalysis: React.FC<{ student: Student; group: string; setGroup: (g:
       <h3 className="text-base font-bold font-heading text-slate-900 inline-flex items-center gap-3"><ChapterIcon chapter={chapter} className="w-9 h-9" />{chapter}<span className="text-xs font-medium text-slate-500">· {subject}</span></h3>
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <StatCard label="Chapter score" value={row.percent} suffix="%" tone="green" />
-        <StatCard label="Chapter rank" value={rank} suffix="in section" />
+        {rank != null && <StatCard label="Chapter rank" value={rank} suffix="in section" />}
         <StatCard label="Tests attended" value={rows.length} tone="slate" />
         <StatCard label="Accuracy" value={row.accuracy} suffix="% of attempted" tone="gold" />
         <StatCard label="Time on chapter" value={mins} suffix="minutes" tone="slate" />
@@ -410,6 +427,10 @@ const optionsFor = (q: { n: number; chapter: string; key: string }) => {
   return 'ABCD'.split('').map((l, i) => ({ l, text: `${base * (i + 1) + (i === 2 ? 1 : 0)} ${['units', 'units', 'units', 'units'][i]}` }));
 };
 const paperQ = (q: QResult) => {
+  if (q.text) {
+    const o = q.opts || [];
+    return { text: q.text, opts: o, solution: `The correct answer is option ${q.key}${o.find((x) => x.l === q.key) ? ` (${o.find((x) => x.l === q.key)?.text})` : ''}.` };
+  }
   const opts = optionsFor(q);
   return {
     text: `A problem on ${q.chapter} (${q.subject}): find the required quantity using the standard result and the data given in the question.`,
@@ -417,7 +438,7 @@ const paperQ = (q: QResult) => {
     solution: `Step 1: Identify the concept from ${q.chapter}. Step 2: Write the relevant formula and substitute the data. Step 3: Simplify to get option ${q.key} (${opts.find((o) => o.l === q.key)?.text}). Options that miss a factor or use the wrong sign are the common traps here.`,
   };
 };
-const QCard: React.FC<{ q: QResult; show: { opts?: boolean; key?: boolean; yours?: boolean; solution?: boolean }; onPractice?: () => void }> = ({ q, show, onPractice }) => {
+const QCard: React.FC<{ q: QResult; show: { opts?: boolean; key?: boolean; yours?: boolean; solution?: boolean }}> = ({ q, show }) => {
   const p = paperQ(q);
   const tone = q.status === 'correct' ? 'green' : q.status === 'wrong' ? 'red' : 'amber';
   return (
@@ -439,7 +460,6 @@ const QCard: React.FC<{ q: QResult; show: { opts?: boolean; key?: boolean; yours
         <p className="text-xs text-slate-600 mt-2">{show.yours && <>Your answer <b className={q.status === 'correct' ? 'text-emerald-700' : q.status === 'wrong' ? 'text-red-600' : 'text-amber-600'}>{q.marked === '-' ? 'not attempted' : q.marked}</b> · </>}{show.key && <>Correct answer <b className="text-emerald-700">{q.key}</b></>}</p>
       )}
       {show.solution && <p className="mt-3 rounded-xl bg-[#fff8f4] border border-[#f0dcd0] p-3 text-xs text-slate-700"><b>Solution.</b> {p.solution}</p>}
-      {onPractice && q.status !== 'correct' && <button onClick={onPractice} className="mt-3 px-3 py-1.5 rounded-xl border border-[#a3161b] text-[#a3161b] text-xs font-semibold hover:bg-[#fff6f4]">Practice this question</button>}
     </div>
   );
 };
@@ -491,7 +511,7 @@ const SubjectOfTest: React.FC<{ test: TestResult; sres: TestResult['subjects'][n
 };
 
 // ---------- practice: try the questions you got wrong or left blank again ----------
-const Practice: React.FC<{ questions: QResult[]; storeKey: string }> = ({ questions, storeKey }) => {
+export const Practice: React.FC<{ questions: QResult[]; storeKey: string }> = ({ questions, storeKey }) => {
   const read = (): Record<number, 'right' | 'wrong'> => { try { return JSON.parse(localStorage.getItem(storeKey) || '{}'); } catch { return {}; } };
   const [done, setDone] = useState<Record<number, 'right' | 'wrong'>>(read);
   const [queue, setQueue] = useState<QResult[]>(questions);
@@ -606,7 +626,7 @@ const ChapterDrill: React.FC<{ student: Student; subject: SubjectName; group: st
   const missed = pool.filter((q) => q.status !== 'correct');
   const retest = useMemo(() => [...missed, ...pool.filter((q) => q.status === 'correct')].slice(0, 10).map((q, i) => ({ ...q, n: i + 1 })), [pool]); // eslint-disable-line react-hooks/exhaustive-deps
   const key = `mt-${mode}-${student.id}-${subject}-${chapter}`;
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[80] bg-black/40 flex items-center justify-center p-4" onClick={onClose}>
       <div className="bg-[#f7f5f1] rounded-3xl p-5 w-full max-w-3xl max-h-[92vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3 mb-3">
@@ -615,6 +635,51 @@ const ChapterDrill: React.FC<{ student: Student; subject: SubjectName; group: st
         </div>
         {mode === 'practice' ? <Practice questions={missed} storeKey={key} /> : retest.length ? <Retest questions={retest} storeKey={key} /> : <Card><p className="text-sm text-slate-600">This chapter has no questions in the selected tests.</p></Card>}
       </div>
+    </div>,
+    document.body,
+  );
+};
+
+// ---------- the student portal's practice page: every question missed or left blank, from all tests ----------
+export const PracticeCenter: React.FC<{ studentId: string }> = ({ studentId }) => {
+  const [qs, setQs] = useState<(QResult & { from: string })[] | null>(null);
+  const [error, setError] = useState('');
+  const [subject, setSubject] = useState('All');
+  const [group, setGroup] = useState('All tests');
+  const [run, setRun] = useState(0);
+  React.useEffect(() => {
+    let live = true;
+    apiFetch<{ tests: ApiAnalysisTest[] }>(`/online-tests/student/${studentId}/analysis/`)
+      .then(({ tests }) => {
+        if (!live) return;
+        let n = 0;
+        setQs(tests.flatMap((t) => t.subjects.flatMap((sub) => sub.questions.filter((q) => q.status !== 'correct').map((q) => ({
+          n: ++n, subject: sub.subject as SubjectName, chapter: t.name, status: q.status, marked: q.marked, key: q.key, secs: 0, from: t.name, group: t.group || 'Class tests',
+          text: q.text, opts: ['A', 'B', 'C', 'D'].map((l) => ({ l, text: q.options[l] ?? '' })),
+        })))));
+      })
+      .catch((e: any) => live && setError(e?.message || 'Could not load your questions.'));
+    return () => { live = false; };
+  }, [studentId]);
+  if (error) return <Card><p className="py-8 text-center text-sm text-red-700 font-semibold">{error}</p></Card>;
+  if (!qs) return <Card><p className="py-8 text-center text-sm text-slate-500">Loading your questions…</p></Card>;
+  if (!qs.length) return <Card><p className="py-8 text-center text-sm text-slate-600">Nothing to practise yet. Questions you get wrong or leave blank in a test will collect here.</p></Card>;
+  const all = qs as (QResult & { from: string; group: string })[];
+  const groups = [...new Set(all.map((q) => q.group))];
+  const subjects = [...new Set(all.map((q) => q.subject))];
+  const list = all.filter((q) => (subject === 'All' || q.subject === subject) && (group === 'All tests' || q.group === group));
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[11px] font-bold text-slate-500 mr-1">Tests</span>
+        {['All tests', ...groups].map((g) => <Chip key={g} active={group === g} onClick={() => { setGroup(g); setRun((r) => r + 1); }}>{groupLabel(g, { batch: '' } as never)}</Chip>)}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[11px] font-bold text-slate-500 mr-1">Subject</span>
+        {['All', ...subjects].map((s) => <Chip key={s} active={subject === s} onClick={() => { setSubject(s); setRun((r) => r + 1); }}>{s}</Chip>)}
+      </div>
+      <p className="text-xs text-slate-600">{list.length} question{list.length === 1 ? '' : 's'} you got wrong or left blank</p>
+      {list.length ? <Practice key={`${group}|${subject}|${run}`} questions={list} storeKey={`mt-practice-all-${studentId}-${group}-${subject}`} /> : <Card><p className="py-6 text-center text-sm text-slate-500">No missed questions here.</p></Card>}
     </div>
   );
 };
@@ -667,8 +732,8 @@ const TestAnalysis: React.FC<{ student: Student; testId: string; subject?: Subje
   const [subj, setSubj] = useState<'All' | SubjectName>('All');
   const res = sectionResults(student.sectionId);
   const idx = studentTests(student).findIndex((t) => t.id === testId);
-  const classAvg = Math.round(Array.from(res.values()).reduce((a, v) => a + v[idx].percent, 0) / res.size);
-  const topper = Math.max(...Array.from(res.values()).map((v) => v[idx].percent));
+  const classAvg = test.classAvg ?? Math.round(Array.from(res.values()).reduce((a, v) => a + v[idx].percent, 0) / res.size);
+  const topper = test.topper ?? Math.max(...Array.from(res.values()).map((v) => v[idx].percent));
   const qs = test.questions.filter((q) => subj === 'All' || q.subject === subj);
   const q = pickQ != null ? test.questions[pickQ] : null;
   const topicRows = useMemo(() => {
@@ -690,7 +755,7 @@ const TestAnalysis: React.FC<{ student: Student; testId: string; subject?: Subje
         return (
           <div className="space-y-3">
             {ttab === 'Key answer' && <Card title="Answer key"><div className="flex flex-wrap gap-2">{scoped.map((x) => <span key={x.n} className="px-2.5 py-1 rounded-lg bg-[#faf6ee] border border-[#ece4da] text-xs"><b>{x.n}</b> · <b className="text-emerald-700">{x.key}</b></span>)}</div></Card>}
-            {list.length === 0 ? <Card><p className="text-center text-sm text-slate-500 py-6">No questions here.</p></Card> : list.map((x) => <QCard key={x.n} q={x} show={show} onPractice={() => { setPracticeOn([x.n]); setTtab(`Practice (${missed.length})`); }} />)}
+            {list.length === 0 ? <Card><p className="text-center text-sm text-slate-500 py-6">No questions here.</p></Card> : list.map((x) => <QCard key={x.n} q={x} show={show} />)}
           </div>
         );
       })()}

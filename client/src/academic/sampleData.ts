@@ -170,11 +170,12 @@ export const findStudent = (id: string): Student | null => store.students.find((
 export const standardStudents = (stdId: string) => allSections().filter((s) => s.std === stdId).flatMap((s) => getStudents(s.id));
 
 // ---------- tests ----------
-export interface QResult { n: number; subject: SubjectName; chapter: string; status: 'correct' | 'wrong' | 'skipped'; marked: string; key: string; secs: number }
+export interface QResult { n: number; subject: SubjectName; chapter: string; status: 'correct' | 'wrong' | 'skipped'; marked: string; key: string; secs: number; text?: string; opts?: { l: string; text: string }[] }
 export interface SubjectResult { subject: SubjectName; total: number; correct: number; wrong: number; skipped: number; marks: number; max: number; mins: number }
 export interface TestResult {
   id: string; name: string; date: string; kind: string; group: string; marks: number; max: number; percent: number; rank: number; classSize: number;
   percentile: number; correct: number; wrong: number; skipped: number; accuracy: number; mins: number; subjects: SubjectResult[]; questions: QResult[];
+  classAvg?: number; topper?: number; // percent, only for real tests
 }
 export const CHAPTERS: Record<string, string[]> = {
   Physics: ['Kinematics', 'Laws of Motion', 'Work Energy Power', 'Rotational Motion', 'Gravitation', 'Thermodynamics', 'Electrostatics', 'Current Electricity'],
@@ -216,6 +217,7 @@ const QPS = 25;
 
 const resCache = new Map<string, Map<string, TestResult[]>>();
 export const sectionResults = (sectionId: string): Map<string, TestResult[]> => {
+  const live = realSec.get(sectionId); if (live) return live;
   const hit = resCache.get(sectionId); if (hit) return hit;
   const sec = sectionById(sectionId)!; const studs = getStudents(sectionId);
   const map = new Map<string, TestResult[]>();
@@ -267,6 +269,48 @@ export const sectionResults = (sectionId: string): Map<string, TestResult[]> => 
   return map;
 };
 export const studentTests = (st: Student) => sectionResults(st.sectionId).get(st.id) || [];
+
+// ---------- real students: their tests come from the server instead of being drawn here ----------
+const realSec = new Map<string, Map<string, TestResult[]>>();
+export const isReal = (st: Student) => realSec.get(st.sectionId)?.has(st.id) ?? false;
+export interface ApiAnalysisTest {
+  id: string; name: string; date: string; mode: string; group?: string; marks: number; max: number; rank: number; class_size: number; class_avg: number | null; top: number | null;
+  subjects: { subject: string; marks: number; max: number; questions: { n: number; text: string; options: Record<string, string>; key: string; marked: string; status: QResult['status']; marks: number }[] }[];
+}
+/** Puts one real student and the tests the server returned in the store (in memory only), so the analysis screens can read them. */
+export const loadRealStudent = (sec: SectionDef, st: Student, api: ApiAnalysisTest[]) => {
+  const tests: TestResult[] = api.map((t) => {
+    let n = 0;
+    const questions: QResult[] = t.subjects.flatMap((sub) => sub.questions.map((q) => ({
+      n: ++n, subject: sub.subject as SubjectName, chapter: t.name, status: q.status, marked: q.marked, key: q.key, secs: 0,
+      text: q.text, opts: ['A', 'B', 'C', 'D'].map((l) => ({ l, text: q.options[l] ?? '' })),
+    })));
+    const subjects: SubjectResult[] = t.subjects.map((sub) => {
+      const qs = questions.filter((q) => q.subject === (sub.subject as SubjectName));
+      const correct = qs.filter((q) => q.status === 'correct').length; const wrong = qs.filter((q) => q.status === 'wrong').length;
+      return { subject: sub.subject as SubjectName, total: qs.length, correct, wrong, skipped: qs.length - correct - wrong, marks: sub.marks, max: sub.max, mins: 0 };
+    });
+    const correct = subjects.reduce((a, x) => a + x.correct, 0); const wrong = subjects.reduce((a, x) => a + x.wrong, 0);
+    const size = Math.max(1, t.class_size);
+    return {
+      id: t.id, name: t.name, date: t.date, kind: t.mode === 'ONLINE' ? 'Online' : 'Offline', group: t.group || 'Class tests', marks: t.marks, max: t.max,
+      percent: Math.max(0, pct(t.marks, t.max)), rank: t.rank, classSize: size, percentile: size > 1 ? Math.round(((size - t.rank) / (size - 1)) * 1000) / 10 : 100,
+      correct, wrong, skipped: subjects.reduce((a, x) => a + x.skipped, 0), accuracy: pct(correct, correct + wrong), mins: 0, subjects, questions,
+      classAvg: t.class_avg == null ? undefined : Math.max(0, pct(t.class_avg, t.max)), topper: t.top == null ? undefined : Math.max(0, pct(t.top, t.max)),
+    };
+  });
+  const subjects = [...new Set(tests.flatMap((t) => t.subjects.map((x) => x.subject)))];
+  const section = { ...sec, subjects: subjects.length ? subjects : sec.subjects };
+  const si = store.sections.findIndex((x) => x.id === section.id); if (si >= 0) store.sections[si] = section; else store.sections.push(section);
+  const pi = store.students.findIndex((x) => x.id === st.id); if (pi >= 0) store.students[pi] = st; else store.students.push(st);
+  realSec.set(section.id, new Map([[st.id, tests]]));
+  resCache.delete(section.id); stdCache = null;
+};
+/** Class standing for a real student: the average of their ranks in the tests they took. */
+export const realStanding = (st: Student) => {
+  const t = realSec.get(st.sectionId)?.get(st.id) || [];
+  return t.length ? { rank: Math.max(1, Math.round(t.reduce((a, x) => a + x.rank, 0) / t.length)), size: Math.max(...t.map((x) => x.classSize)) } : null;
+};
 export interface Standing { st: Student; avg: number; tests: number; absents: number; rank: number }
 export const leaderboard = (sectionId: string): Standing[] => {
   const res = sectionResults(sectionId);
@@ -289,7 +333,8 @@ export const sectionTestSummary = (sectionId: string) => {
 export interface ChapterRow { chapter: string; correct: number; wrong: number; skipped: number; total: number; accuracy: number; percent: number; tests: number; avgSecs: number; secs: number }
 const chapterOf = (st: Student, subject: SubjectName, group?: string): ChapterRow[] => {
   const tests = studentTests(st).filter((t) => !group || group === 'All tests' || t.group === group);
-  return CHAPTERS[subject].map((ch) => {
+  const names = isReal(st) ? [...new Set(tests.flatMap((t) => t.questions.filter((q) => q.subject === subject).map((q) => q.chapter)))] : CHAPTERS[subject];
+  return names.map((ch) => {
     let c = 0, w = 0, s = 0, secs = 0; const seen = new Set<string>();
     tests.forEach((t) => t.questions.filter((q) => q.subject === subject && q.chapter === ch).forEach((q) => { seen.add(t.id); if (q.status === 'correct') c++; else if (q.status === 'wrong') w++; else s++; secs += q.secs; }));
     const n = c + w + s;
@@ -299,6 +344,7 @@ const chapterOf = (st: Student, subject: SubjectName, group?: string): ChapterRo
 export const chapterReport = (st: Student, subject: SubjectName, group?: string) => chapterOf(st, subject, group);
 export const chapterRanks = (st: Student, subject: SubjectName): Record<string, number> => {
   const out: Record<string, number> = {};
+  if (isReal(st)) return out; // the server does not rank chapters
   const all = getStudents(st.sectionId).filter((x) => x.active).map((x) => ({ id: x.id, rows: chapterOf(x, subject) }));
   CHAPTERS[subject].forEach((ch, i) => {
     const sorted = [...all].sort((a, b) => b.rows[i].percent - a.rows[i].percent);
