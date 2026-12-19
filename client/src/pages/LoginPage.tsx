@@ -25,6 +25,23 @@ const DEMO_ROLES = [
   { label: 'Gate Security', username: 'demo_gate', icon: Landmark },
 ];
 
+// Quick sign-in for the named accounts: one tap fills in the username and moves to the password, which is never kept in the page.
+// (A one-tap sign-in with a stored password would let anyone who opens the site log in as the administrator.)
+const QUICK_ROLES = [
+  { label: 'Administrator', username: 'admin.office', icon: UserCog },
+  { label: 'Principal', username: 'principal', icon: Landmark },
+  { label: 'HOD', username: 'hod.physics', icon: Users },
+  { label: 'Faculty', username: 'faculty.physics', icon: BookOpen },
+  { label: 'Office Staff', username: 'office.staff', icon: Briefcase },
+  { label: 'Student', username: 'shreya.shetty', icon: GraduationCap },
+  { label: 'Parent', username: 'parent.shetty', icon: HeartHandshake },
+  { label: 'Exam Office', username: 'exam.office', icon: CalendarCheck2 },
+  { label: 'Warden', username: 'warden', icon: BedDouble },
+  { label: 'Head Warden', username: 'head.warden', icon: BedDouble },
+  { label: 'Floor Attender', username: 'floor.attender', icon: Users },
+  { label: 'Gate Security', username: 'gate.security', icon: Landmark },
+];
+
 const FEATURES = [
   { icon: CalendarCheck2, title: 'Smart Attendance', text: 'Lecture, hostel & exam duty tracking' },
   { icon: GraduationCap, title: 'Exams & Marks', text: '3D seating, QR invigilation, report cards' },
@@ -241,6 +258,28 @@ export const LoginPage: React.FC = () => {
                   </button>
                 </div>
               </form>
+
+              <div className="mt-6 pt-5 border-t border-slate-200">
+                <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-slate-500 mb-3">Quick sign-in · pick your role</p>
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
+                  {QUICK_ROLES.map((r) => {
+                    const Icon = r.icon;
+                    const on = identifier.trim().toLowerCase() === r.username;
+                    return (
+                      <button
+                        key={r.username}
+                        type="button"
+                        onClick={() => { setIdentifier(r.username); setError(null); setTimeout(() => document.getElementById('password')?.focus(), 0); }}
+                        className={`flex flex-col items-center gap-1.5 rounded-xl border px-2 py-3 text-[11px] font-bold transition ${on ? 'border-[#b3191f] bg-white text-[#a3161b]' : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-[#b3191f] hover:bg-white'}`}
+                      >
+                        <span className="w-10 h-10 rounded-full bg-[#fbeeee] text-[#a3161b] flex items-center justify-center"><Icon className="w-5 h-5" /></span>
+                        {r.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-slate-500 mt-3">Tap your role to fill in your username, then enter your password.</p>
+              </div>
 
               {DEMO_LOGIN && (
                 <div className="mt-6 pt-5 border-t border-slate-200">
