@@ -6,7 +6,7 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "https://erp-academics.onrender.com/api/$1"
+      "destination": "https://manchester-api-ow76.onrender.com/api/$1"
     },
     {
       "source": "/((?!assets/|icons/|paper-studio/|sw\\.js|manifest\\.webmanifest|favicon\\.ico|sitemap\\.xml|og-image\\.png).*)",
