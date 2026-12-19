@@ -27,6 +27,12 @@ const DEMO_ROLES = [
 
 // Quick sign-in for the named accounts: one tap fills in the username and moves to the password, which is never kept in the page.
 // (A one-tap sign-in with a stored password would let anyone who opens the site log in as the administrator.)
+// Per-device saved passwords for the quick role buttons (never shipped in the app).
+const QUICK_KEY = 'mt-quick-creds';
+const readQuick = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(QUICK_KEY) || '{}'); } catch { return {}; } };
+const saveQuick = (u: string, p: string) => { try { localStorage.setItem(QUICK_KEY, JSON.stringify({ ...readQuick(), [u]: p })); } catch { /* ignore */ } };
+const forgetQuick = (u: string) => { try { const m = readQuick(); delete m[u]; localStorage.setItem(QUICK_KEY, JSON.stringify(m)); } catch { /* ignore */ } };
+
 const QUICK_ROLES = [
   { label: 'Administrator', username: 'admin.office', icon: UserCog },
   { label: 'Principal', username: 'principal', icon: Landmark },
@@ -72,12 +78,36 @@ export const LoginPage: React.FC = () => {
     }
   };
 
+  const quickLogin = async (username: string) => {
+    setIdentifier(username);
+    setError(null);
+    const saved = readQuick()[username];
+    if (!saved) {
+      setTimeout(() => document.getElementById('password')?.focus(), 0);
+      return;
+    }
+    setPassword(saved);
+    setLoading(true);
+    try {
+      await login(username, saved);
+    } catch (err: any) {
+      forgetQuick(username);
+      setPassword('');
+      setError('Saved password no longer works. Enter it again.');
+      setTimeout(() => document.getElementById('password')?.focus(), 0);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setLoading(true);
     try {
       await login(identifier, password);
+      const u = identifier.trim().toLowerCase();
+      if (rememberMe && QUICK_ROLES.some((r) => r.username === u)) saveQuick(u, password);
     } catch (err: any) {
       setError(err.message || 'Invalid institutional credentials. Please verify your email and password.');
     } finally {
@@ -195,6 +225,8 @@ export const LoginPage: React.FC = () => {
                     <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-4 z-10" />
                     <input
                       id="identifier"
+                      name="username"
+                      autoComplete="username"
                       type="text"
                       required
                       value={identifier}
@@ -212,6 +244,8 @@ export const LoginPage: React.FC = () => {
                     <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-4 z-10" />
                     <input
                       id="password"
+                      name="password"
+                      autoComplete="current-password"
                       type={showPassword ? 'text' : 'password'}
                       required
                       value={password}
@@ -269,7 +303,7 @@ export const LoginPage: React.FC = () => {
                       <button
                         key={r.username}
                         type="button"
-                        onClick={() => { setIdentifier(r.username); setError(null); setTimeout(() => document.getElementById('password')?.focus(), 0); }}
+                        onClick={() => quickLogin(r.username)}
                         className={`flex flex-col items-center gap-1.5 rounded-xl border px-2 py-3 text-[11px] font-bold transition ${on ? 'border-[#b3191f] bg-white text-[#a3161b]' : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-[#b3191f] hover:bg-white'}`}
                       >
                         <span className="w-10 h-10 rounded-full bg-[#fbeeee] text-[#a3161b] flex items-center justify-center"><Icon className="w-5 h-5" /></span>
@@ -278,7 +312,7 @@ export const LoginPage: React.FC = () => {
                     );
                   })}
                 </div>
-                <p className="text-[11px] text-slate-500 mt-3">Tap your role to fill in your username, then enter your password.</p>
+                <p className="text-[11px] text-slate-500 mt-3">Tap your role to sign in. The first time on this device, enter the password once; it is remembered here (tick Remember me).</p>
               </div>
 
               {DEMO_LOGIN && (
