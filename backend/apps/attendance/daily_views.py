@@ -22,7 +22,8 @@ from apps.common.permissions import roles
 from .cache_utils import bump_attendance_version, cached_overview
 from .models import DailyStaffAttendance, DailyStatus, DailyStudentAttendance
 
-VIEWERS = roles(Role.ADMIN, Role.PRINCIPAL, Role.TEACHER)
+# The floor attender takes the daily roll for students and for teachers, like the admin screen.
+VIEWERS = roles(Role.ADMIN, Role.PRINCIPAL, Role.TEACHER, Role.FLOOR_ATTENDER)
 RANGE_DAYS = {"day": 1, "week": 7, "month": 30, "year": 365}
 VALID_CODES = {choice for choice, _ in DailyStatus.choices}
 

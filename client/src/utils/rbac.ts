@@ -195,7 +195,7 @@ function allRoleNavigation(role: UserRole | string | undefined): {
         menuItems: [
           { id: 'dashboard', label: 'Floor Dashboard', icon: IconDashboard, targetTab: 'dashboard-home', description: 'Ongoing classes & floor room status' },
           { id: 'my-profile', label: 'My Profile', icon: IconProfile, targetTab: 'my-profile', description: 'Your staff profile & contact details' },
-          { id: 'attendance', label: 'Daily Lecture Record', icon: IconAttendance, targetTab: 'attendance', description: 'Consolidated classroom log sheet (includes syllabus/topic taught)' },
+          { id: 'attendance', label: 'Attendance', icon: IconAttendance, targetTab: 'attendance', description: 'Daily roll for students and teachers. Consolidated classroom log sheet (includes syllabus/topic taught)' },
           { id: 'invigilation-scan', label: 'Exam Invigilation Attendance', icon: IconExamManagement, targetTab: 'invigilation-scan', description: "Scan an invigilator's duty QR to verify attendance" },
           { id: 'timetable', label: 'Floor Timetable', icon: IconTimetable, targetTab: 'timetable', description: 'Room 201-204 scheduled lectures' },
           { id: 'floor-issues', label: 'Reporting Issues', icon: IconIssues, targetTab: 'floor-issues', description: 'Report maintenance/operational issues on your floor' },

@@ -566,6 +566,7 @@ export const Practice: React.FC<{ questions: QResult[]; storeKey: string }> = ({
 // ---------- a chapter that needs practice: practise the missed questions, or take a short retest ----------
 type DrillQ = QResult & { from: string };
 const Retest: React.FC<{ questions: DrillQ[]; storeKey: string }> = ({ questions, storeKey }) => {
+  React.useEffect(() => { document.body.setAttribute('data-no-refresh', '1'); return () => document.body.removeAttribute('data-no-refresh'); }, []); // a running test is never reloaded under the student
   const total = Math.max(1, Math.ceil(questions.length * 1.5)) * 60; // 90 seconds a question
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [secs, setSecs] = useState(total);

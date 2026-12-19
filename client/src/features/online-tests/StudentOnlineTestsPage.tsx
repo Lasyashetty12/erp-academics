@@ -70,6 +70,7 @@ function errorText(e: unknown, fallback = 'Something went wrong.') {
 }
 
 function TakeTest({ testId, onBack }: { testId: number; onBack: () => void }) {
+  useEffect(() => { document.body.setAttribute('data-no-refresh', '1'); return () => document.body.removeAttribute('data-no-refresh'); }, []); // a running test is never reloaded under the student
   const [detail, setDetail] = useState<Detail | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [err, setErr] = useState<string | null>(null);

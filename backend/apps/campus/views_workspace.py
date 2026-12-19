@@ -82,6 +82,7 @@ def serialize_staff():
                 "gender": "Male",
                 "role": "HOD" if tp.id in hods else ("Teacher" if teaching else "Non-Teaching"),
                 "designation": tp.designation or ("Faculty" if teaching else tp.staff_category),
+                "department": tp.department,
                 "subject": subject_of(tp.department) if teaching else "Administration",
                 "mobile": u.phone or "",
                 "email": u.email or "",
@@ -185,6 +186,7 @@ def serialize_timetable():
         start, end = entry_times(e, fixed, layouts)
         rows.append(
             {
+                "entryId": e.id,
                 "sectionId": str(e.school_class_id),
                 "day": DAY_INDEX.get(e.day_of_week, 6),
                 "period": e.period_number,

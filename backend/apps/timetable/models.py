@@ -77,3 +77,33 @@ class SectionTimetable(TimeStampedModel):
 
     class Meta:
         ordering = ["-created_at", "-id"]
+
+
+class LeaveRequest(TimeStampedModel):
+    """A teacher asks to be off one period on one date. The head of the department accepts it with a substitute, or rejects it.
+
+    The slot (class, subject, day, period) is copied onto the request, so it stays readable if the timetable is built again.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        APPROVED = "APPROVED", "Approved"
+        REJECTED = "REJECTED", "Rejected"
+
+    teacher = models.ForeignKey(TeacherProfile, on_delete=models.CASCADE, related_name="leave_requests")
+    entry = models.ForeignKey(TimetableEntry, on_delete=models.SET_NULL, null=True, blank=True, related_name="leave_requests")
+    school_class = models.ForeignKey(SchoolClass, on_delete=models.CASCADE, related_name="leave_requests")
+    subject = models.ForeignKey(Subject, on_delete=models.CASCADE, related_name="leave_requests")
+    day_of_week = models.CharField(max_length=16, choices=Day.choices)
+    period_number = models.PositiveSmallIntegerField()
+    date = models.DateField()
+    reason = models.CharField(max_length=300, blank=True, default="")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    substitute = models.ForeignKey(TeacherProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name="substitutions")
+    decided_by = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    decided_at = models.DateTimeField(null=True, blank=True)
+    note = models.CharField(max_length=300, blank=True, default="")
+
+    class Meta:
+        ordering = ["-date", "period_number", "-id"]
+        indexes = [models.Index(fields=["date", "status"], name="idx_leave_date_status")]

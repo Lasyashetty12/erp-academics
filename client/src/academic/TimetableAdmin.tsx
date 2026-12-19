@@ -5,6 +5,8 @@ import { Bar, Card, Chip, Empty, GREEN, AMBER, RED, GroupIcon, PageHead, PickCar
 import { usePS } from './persist';
 import { TimetableGenerator } from './TimetableGenerator';
 import { VersionsCard } from './VersionsCard';
+import { LeavePanel, WeekPicker, useWeekSubs } from './leave';
+import { useAuth } from '../context/AuthContext';
 import { ClassRow, EntryRow, GridClass, PeriodRow, VersionRow, getClasses, getEntries, getPeriods, getVersionEntries, getVersionGrid, getVersions, getWorkload, versionAction, Workload } from './timetableApi';
 
 type Nav = { v: 'home' } | { v: 'gen' } | { v: 'std'; std: string } | { v: 'sec'; classId: number } | { v: 'faculty' } | { v: 'print'; mode: 'live' | 'daily' } | { v: 'ver'; id: number };
@@ -87,6 +89,8 @@ const SavedGrid: React.FC<{ classId: number; grid: GridClass }> = ({ classId, gr
 
 const ClassTimetable: React.FC<{ classId: number; cls: ClassRow | undefined; onBack: () => void; onHome: () => void; std: string; versionId: number | null; gridId: number | null }> = ({ classId, cls, onBack, onHome, std, versionId, gridId }) => {
   const entries = useLoad(() => (versionId ? getVersionEntries(versionId, classId) : getEntries(classId)), [classId, versionId]);
+  const [offset, setOffset] = useState(0);
+  const week = useWeekSubs(0, offset);
   const periods = useLoad(() => getPeriods(), []);
   const savedGrid = useLoad<Record<string, GridClass> | null>(() => (gridId ? getVersionGrid(gridId) : Promise.resolve(null)), [gridId]);
   const classGrid = savedGrid.data?.[String(classId)];
@@ -115,7 +119,7 @@ const ClassTimetable: React.FC<{ classId: number; cls: ClassRow | undefined; onB
       {gridId && savedGrid.data && !classGrid && <p className="text-xs text-amber-800 bg-[#fbf3e4] rounded-xl px-3 py-2">This timetable has no saved generator grid, so this view shows the database periods. Save it again from the generator to see the full layout.</p>}
       {(entries.error || periods.error) && <Empty text={`Could not load the timetable: ${entries.error || periods.error}`} />}
       <Card title="Class hours" right={
-        <div className="flex gap-2 print:hidden">{(['Week', 'Day'] as const).map((v) => <Chip key={v} active={view === v} onClick={() => setView(v)}>{v}</Chip>)}</div>}>
+        <div className="flex gap-2 print:hidden items-center">{!versionId && <WeekPicker offset={offset} onChange={setOffset} />}{(['Week', 'Day'] as const).map((v) => <Chip key={v} active={view === v} onClick={() => setView(v)}>{v}</Chip>)}</div>}>
         {placed === 0 && entries.data && <Empty text="No timetable for this class yet. Allocate it in the timetable generator." />}
         {view === 'Day' && (
           <div className="flex flex-wrap gap-1.5 mb-3 print:hidden">{DAYS.map((d) => <Chip key={d} active={day === d} onClick={() => setDay(d)}>{SHORT[d]}</Chip>)}</div>
@@ -136,12 +140,13 @@ const ClassTimetable: React.FC<{ classId: number; cls: ClassRow | undefined; onB
                   <td className="py-2 pr-3 text-xs text-slate-600 whitespace-nowrap"><b className="text-slate-900">{clock(r.period!.start)}</b><br />to {clock(r.period!.end)}</td>
                   {(view === 'Week' ? DAYS : [day]).map((d) => {
                     const e = at(d, r.period!.number);
+                    const sub = e && !versionId ? week.forClass(String(classId), DAYS.indexOf(d), r.period!.number) : undefined;
                     return (
                       <td key={d} className="pr-3 py-1">
                         {e ? (
-                          <div className="rounded-xl border border-[#ece4da] bg-[#fff9f2] px-3 py-2">
+                          <div className={`rounded-xl border px-3 py-2 ${sub ? 'border-emerald-300 bg-emerald-50' : 'border-[#ece4da] bg-[#fff9f2]'}`}>
                             <p className="text-sm font-semibold text-slate-900">{e.subject_name}</p>
-                            <p className="text-[11px] text-slate-500">{e.teacher_name || 'No teacher'}{e.room_name ? ` · ${e.room_name}` : ''}</p>
+                            {sub ? <p className="text-[11px] text-emerald-800">{sub.substitute_name} <i>(substitute for {e.teacher_name})</i>{e.room_name ? ` · ${e.room_name}` : ''}</p> : <p className="text-[11px] text-slate-500">{e.teacher_name || 'No teacher'}{e.room_name ? ` · ${e.room_name}` : ''}</p>}
                           </div>
                         ) : <span className="text-xs text-slate-300">—</span>}
                       </td>
@@ -472,6 +477,7 @@ const VersionScreen: React.FC<{ versionId: number; label: string; isLive: boolea
 };
 
 export const TimetableAdmin: React.FC<{ onExit: () => void }> = ({ onExit }) => {
+  const { user } = useAuth();
   const [nav, setNav] = usePS<Nav>('timetable-admin', 'nav', { v: 'home' });
   const classes = useLoad(() => getClasses(), []);
   const workload = useLoad(() => getWorkload(50), []);
@@ -590,6 +596,7 @@ export const TimetableAdmin: React.FC<{ onExit: () => void }> = ({ onExit }) => 
           );
         })}
       </div>
+      <LeavePanel role={user?.role || ''} />
       <VersionsCard onView={viewSaved} onChanged={changed} />
       <Card title="Department workload, whole college">
         {workload.error && <Empty text={`Could not load the workload: ${workload.error}`} />}

@@ -11,14 +11,15 @@ export type SubjectName =
 // The app starts empty. Everything below is kept in this browser's storage and edited with the Add screens.
 interface Store { staff: Staff[]; sections: SectionDef[]; students: Student[] }
 const STORE_KEY = 'erp-store-v1';
+// Nothing is kept in the browser: the lists come from the server and an old copy left by an earlier version is dropped.
 const loadStore = (): Store => {
-  try { const v = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); if (v && Array.isArray(v.staff)) return { staff: v.staff, sections: v.sections || [], students: v.students || [] }; } catch { /* none */ }
+  try { localStorage.removeItem(STORE_KEY); } catch { /* storage blocked */ }
   return { staff: [], sections: [], students: [] };
 };
 const store: Store = loadStore();
 const listeners = new Set<() => void>();
 export const useStoreVersion = () => { const [, set] = useState(0); useEffect(() => { const f = () => set((n) => n + 1); listeners.add(f); return () => { listeners.delete(f); }; }, []); };
-const persist = () => { listeners.forEach((f) => f()); if (!hydrated) try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch { /* storage blocked */ } stdCache = null; ttCache = null; };
+const persist = () => { listeners.forEach((f) => f()); stdCache = null; ttCache = null; };
 
 // ---------- helpers ----------
 const hash = (s: string) => {
@@ -66,6 +67,7 @@ export interface Staff {
   id: string; name: string; gender: 'Male' | 'Female'; role: 'HOD' | 'Teacher' | 'Non-Teaching';
   designation: string; subject: SubjectName; mobile: string; email: string; empId: string;
   qualification: string; experience: number; region: string; joined: string;
+  department?: string; // the department's name as the server holds it
 }
 export const TEACHING_SUBJECTS: SubjectName[] = ['Physics', 'Chemistry', 'Mathematics', 'Biology', 'Computer Science', 'English', 'Kannada', 'Hindi', 'Sanskrit'];
 export const ALL_DEPTS: SubjectName[] = [...TEACHING_SUBJECTS, 'Administration'];
@@ -435,10 +437,10 @@ export const SLOTS: Slot[] = [
   { key: 'P7', label: 'Period 7', start: '02:40 PM', end: '03:30 PM', kind: 'class' },
 ];
 export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-export interface Cell { subject: SubjectName; staffId: string; room: string }
+export interface Cell { subject: SubjectName; staffId: string; room: string; entryId?: number }
 let ttCache: Map<string, Cell[][]> | null = null; // sectionId -> [day][classPeriod]
 /** One lecture of the live timetable, as the server sends it (day 0 = Monday, real period times). */
-export interface TimetableRow { sectionId: string; day: number; period: number; start: string; end: string; staffId: string; subject: SubjectName; room: string }
+export interface TimetableRow { entryId?: number; sectionId: string; day: number; period: number; start: string; end: string; staffId: string; subject: SubjectName; room: string }
 let serverRows: TimetableRow[] = [];
 let hydrated = false;
 let serverHostel = new Map<string, { hostel: Student['hostel']; warden: Student['warden'] }>();
@@ -461,14 +463,14 @@ export const getTimetables = () => {
   allSections().forEach((sec) => ttCache!.set(sec.id, WEEKDAYS.map(() => Array.from({ length: 7 }, () => ({ subject: '' as SubjectName, staffId: '', room: '' })))));
   serverRows.forEach((r) => {
     const grid = ttCache!.get(r.sectionId);
-    if (grid && r.day >= 0 && r.day < WEEKDAYS.length && r.period >= 1 && r.period <= 7) grid[r.day][r.period - 1] = { subject: r.subject, staffId: r.staffId, room: r.room };
+    if (grid && r.day >= 0 && r.day < WEEKDAYS.length && r.period >= 1 && r.period <= 7) grid[r.day][r.period - 1] = { subject: r.subject, staffId: r.staffId, room: r.room, entryId: r.entryId };
   });
   return ttCache;
 };
 export const classSlots = SLOTS.filter((s) => s.kind === 'class');
 export const staffWeekLoad = (staffId: string) => {
-  const tt = getTimetables(); const grid: ({ sectionId: string } | null)[][] = WEEKDAYS.map(() => Array(7).fill(null));
-  tt.forEach((g, sid) => g.forEach((row, d) => row.forEach((c, p) => { if (c.staffId === staffId) grid[d][p] = { sectionId: sid }; })));
+  const tt = getTimetables(); const grid: ({ sectionId: string; entryId?: number } | null)[][] = WEEKDAYS.map(() => Array(7).fill(null));
+  tt.forEach((g, sid) => g.forEach((row, d) => row.forEach((c, p) => { if (c.staffId === staffId) grid[d][p] = { sectionId: sid, entryId: c.entryId }; })));
   return grid;
 };
 

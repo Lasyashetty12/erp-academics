@@ -89,6 +89,29 @@ export function App() {
   const hostelRole = academicRole || user?.role === 'WARDEN' || user?.role === 'HEAD_WARDEN';
   // tapping a sidebar icon always returns to that module's first page
   const [navNonce, setNavNonce] = useState(0);
+  // Screens read from the database when they open. This opens the current one again when someone returns to the tab,
+  // and every 45 s while the page is idle, so changes made by other people show up without a manual reload.
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  useEffect(() => {
+    let last = Date.now(); let hiddenAt = 0;
+    const touch = () => { last = Date.now(); };
+    const safe = () => {
+      const a = document.activeElement as HTMLElement | null;
+      if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return false;
+      return !document.querySelector('[data-no-refresh], .fixed.inset-0, [role=dialog]');
+    };
+    const refresh = () => {
+      if (!safe()) return;
+      const m = document.querySelector('main'); const top = m?.scrollTop ?? 0;
+      setRefreshNonce((n) => n + 1);
+      requestAnimationFrame(() => requestAnimationFrame(() => m?.scrollTo({ top, behavior: 'auto' })));
+    };
+    const vis = () => { if (document.hidden) hiddenAt = Date.now(); else if (hiddenAt && Date.now() - hiddenAt > 15_000) refresh(); };
+    const timer = window.setInterval(() => { if (!document.hidden && Date.now() - last > 20_000) { refresh(); last = Date.now(); } }, 45_000);
+    ['pointerdown', 'keydown', 'wheel'].forEach((e) => window.addEventListener(e, touch, { passive: true }));
+    document.addEventListener('visibilitychange', vis);
+    return () => { window.clearInterval(timer); ['pointerdown', 'keydown', 'wheel'].forEach((e) => window.removeEventListener(e, touch)); document.removeEventListener('visibilitychange', vis); };
+  }, []);
   const activeTabRef = useRef(activeTab); activeTabRef.current = activeTab;
   // a sidebar tap starts that module from its first page
   const selectTab = (tab: string) => { clearTabState(tab); try { sessionStorage.removeItem('mt-return'); } catch { /* ignore */ } setActiveTab(tab); setNavNonce((n) => n + 1); };
@@ -258,7 +281,7 @@ export function App() {
 
         <main key={`${activeTab}-${navNonce}`} className="mt-scroll flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 sm:p-6 lg:p-10">
           <ScreenBoundary resetKey={`${activeTab}-${navNonce}`} onHome={() => selectTab('dashboard-home')}>
-          <Suspense fallback={<AcademicLoading />}>
+          <Suspense key={refreshNonce} fallback={<AcademicLoading />}>
           {!LIVE_TABS.has(activeTab) ? (
             <ComingSoon tab={activeTab} />
           ) : activeTab === 'dashboard-home' ? (
@@ -269,7 +292,7 @@ export function App() {
             <Suspense fallback={<AcademicLoading />}><StudentsAcademic onExit={() => setActiveTab('dashboard-home')} only={myClasses} staffId={user?.staffId} /></Suspense>
           ) : activeTab === 'classes' && academicRole ? (
             <Suspense fallback={<AcademicLoading />}><ClassesAcademic onExit={() => setActiveTab('dashboard-home')} /></Suspense>
-          ) : activeTab === 'attendance' && academicRole ? (
+          ) : activeTab === 'attendance' && (academicRole || user?.role === 'FLOOR_ATTENDER') ? (
             <Suspense fallback={<AcademicLoading />}><AttendanceAcademic onExit={() => setActiveTab('dashboard-home')} /></Suspense>
           ) : activeTab === 'hostel' && hostelRole ? (
             <Suspense fallback={<AcademicLoading />}><CampusGate><HostelAcademic onExit={() => setActiveTab('dashboard-home')} /></CampusGate></Suspense>
@@ -277,8 +300,10 @@ export function App() {
             <Suspense fallback={<AcademicLoading />}><CampusGate><HostelAcademic onExit={() => setActiveTab('dashboard-home')} initialTab="Outpass" /></CampusGate></Suspense>
           ) : activeTab === 'reports' && academicRole ? (
             <Suspense fallback={<AcademicLoading />}><ReportsAcademic onExit={() => setActiveTab('dashboard-home')} /></Suspense>
+          ) : activeTab === 'timetable' && user?.role === 'FLOOR_ATTENDER' ? (
+            <Suspense fallback={<AcademicLoading />}><CampusGate><TimetableAcademic onExit={() => setActiveTab('dashboard-home')} viewOnly /></CampusGate></Suspense>
           ) : activeTab === 'timetable' && academicRole ? (
-            <Suspense fallback={<AcademicLoading />}><CampusGate><TimetableAcademic onExit={() => setActiveTab('dashboard-home')} only={myClasses} staffId={user?.staffId} /></CampusGate></Suspense>
+            <Suspense fallback={<AcademicLoading />}><CampusGate><TimetableAcademic onExit={() => setActiveTab('dashboard-home')} only={myClasses} staffId={user?.staffId} head={user?.role === 'HOD'} /></CampusGate></Suspense>
           ) : activeTab === 'blueprint' && (hostelRole || user?.role === 'WARDEN') ? (
             <Suspense fallback={<AcademicLoading />}><BlueprintModule onExit={() => setActiveTab('dashboard-home')} /></Suspense>
           ) : activeTab === 'admission' ? (

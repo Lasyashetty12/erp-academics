@@ -1,14 +1,10 @@
 import { apiFetch } from '../services/api';
-// Edits and photos are kept on this device until the database is connected.
-const read = <T,>(key: string, fallback: T): T => {
-  try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
-};
-const write = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
-
-export const getPhoto = (id?: string): string | undefined => (id ? read<string | undefined>('mt-photo:' + id, undefined) : undefined);
-export const savePhoto = (id: string, dataUrl: string) => write('mt-photo:' + id, dataUrl);
-export const getEdits = (id: string): Record<string, string> => read('mt-edit:' + id, {});
-export const saveEdits = (id: string, edits: Record<string, string>) => write('mt-edit:' + id, edits);
+// Photos and edits are saved on the server only. Copies an earlier version left in this browser are ignored, so
+// they can never cover what the database holds.
+export const getPhoto = (_id?: string): string | undefined => undefined;
+export const savePhoto = (_id: string, _dataUrl: string) => false;
+export const getEdits = (_id: string): Record<string, string> => ({});
+export const saveEdits = (_id: string, _edits: Record<string, string>) => false;
 
 // shrink a picked image to a small JPEG so it is cheap to store with the record
 export const compressImage = (file: File, max = 360): Promise<string> =>
