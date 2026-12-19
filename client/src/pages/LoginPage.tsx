@@ -29,6 +29,7 @@ const DEMO_ROLES = [
 // (A one-tap sign-in with a stored password would let anyone who opens the site log in as the administrator.)
 // Per-device saved passwords for the quick role buttons (never shipped in the app).
 const QUICK_KEY = 'mt-quick-creds';
+const QUICK_DEFAULT_PASSWORD = '12345'; // temporary shared default; change per account later
 const readQuick = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(QUICK_KEY) || '{}'); } catch { return {}; } };
 const saveQuick = (u: string, p: string) => { try { localStorage.setItem(QUICK_KEY, JSON.stringify({ ...readQuick(), [u]: p })); } catch { /* ignore */ } };
 const forgetQuick = (u: string) => { try { const m = readQuick(); delete m[u]; localStorage.setItem(QUICK_KEY, JSON.stringify(m)); } catch { /* ignore */ } };
@@ -81,7 +82,7 @@ export const LoginPage: React.FC = () => {
   const quickLogin = async (username: string) => {
     setIdentifier(username);
     setError(null);
-    const saved = readQuick()[username];
+    const saved = readQuick()[username] || QUICK_DEFAULT_PASSWORD;
     if (!saved) {
       setTimeout(() => document.getElementById('password')?.focus(), 0);
       return;
@@ -93,7 +94,7 @@ export const LoginPage: React.FC = () => {
     } catch (err: any) {
       forgetQuick(username);
       setPassword('');
-      setError('Saved password no longer works. Enter it again.');
+      setError('The default password no longer works for this account. Enter its password.');
       setTimeout(() => document.getElementById('password')?.focus(), 0);
     } finally {
       setLoading(false);
@@ -312,7 +313,7 @@ export const LoginPage: React.FC = () => {
                     );
                   })}
                 </div>
-                <p className="text-[11px] text-slate-500 mt-3">Tap your role to sign in. The first time on this device, enter the password once; it is remembered here (tick Remember me).</p>
+                <p className="text-[11px] text-slate-500 mt-3">Tap your role to sign in. If the password was changed, enter it once and tick Remember me.</p>
               </div>
 
               {DEMO_LOGIN && (
