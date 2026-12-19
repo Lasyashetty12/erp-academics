@@ -86,7 +86,7 @@ const GroupChips: React.FC<{ student: Student; group: string; setGroup: (g: stri
 };
 
 // ---------- profile ----------
-type AView = { kind: 'overview' } | { kind: 'subject'; subject: SubjectName } | { kind: 'test'; testId: string } | { kind: 'chapter'; subject: SubjectName; chapter: string };
+type AView = { kind: 'overview' } | { kind: 'subject'; subject: SubjectName } | { kind: 'test'; testId: string; subject?: SubjectName } | { kind: 'chapter'; subject: SubjectName; chapter: string };
 
 export const StudentProfile: React.FC<{ student: Student }> = ({ student }) => {
   const sec = sectionById(student.sectionId)!;
@@ -128,8 +128,8 @@ export const StudentProfile: React.FC<{ student: Student }> = ({ student }) => {
       {tab === 'Test Analysis' && (
         view.kind === 'overview' ? <Overview student={student} group={group} setGroup={setGroup} onSubject={(s) => go({ kind: 'subject', subject: s })} onTest={(t) => go({ kind: 'test', testId: t })} onChapter={(s, c) => go({ kind: 'chapter', subject: s, chapter: c })} />
         : view.kind === 'subject' ? <SubjectAnalysis student={student} group={group} setGroup={setGroup} subject={view.subject} onBack={back} onTest={(t) => go({ kind: 'test', testId: t })} onChapter={(c) => go({ kind: 'chapter', subject: view.subject, chapter: c })} />
-        : view.kind === 'chapter' ? <ChapterAnalysis student={student} group={group} setGroup={setGroup} subject={view.subject} chapter={view.chapter} onBack={back} onTest={(t) => go({ kind: 'test', testId: t })} />
-        : <TestAnalysis student={student} testId={view.testId} onBack={back} />
+        : view.kind === 'chapter' ? <ChapterAnalysis student={student} group={group} setGroup={setGroup} subject={view.subject} chapter={view.chapter} onBack={back} onTest={(t) => go({ kind: 'test', testId: t, subject: view.subject })} />
+        : <TestAnalysis student={student} testId={view.testId} subject={view.subject} onBack={back} />
       )}
       {tab === 'Report Card' && <DbReportCard student={student} />}
       {tab === 'Documents' && <Documents student={student} />}
@@ -273,6 +273,7 @@ const SubjectAnalysis: React.FC<{ student: Student; group: string; setGroup: (g:
   const chapters = chapterReport(student, subject, group);
   const ranks = useMemo(() => chapterRanks(student, subject), [student, subject]);
   const sum = rows.reduce((a, r) => ({ c: a.c + r.s.correct, w: a.w + r.s.wrong, k: a.k + r.s.skipped, m: a.m + r.s.marks, x: a.x + r.s.max, mins: a.mins + r.s.mins }), { c: 0, w: 0, k: 0, m: 0, x: 0, mins: 0 });
+  const [drill, setDrill] = useState<{ chapter: string; mode: 'practice' | 'retest' } | null>(null);
   const strong = [...chapters].sort((a, b) => b.accuracy - a.accuracy).slice(0, 3);
   const weak = [...chapters].sort((a, b) => a.accuracy - b.accuracy).slice(0, 3);
   // subject rank within section
@@ -321,7 +322,18 @@ const SubjectAnalysis: React.FC<{ student: Student; group: string; setGroup: (g:
         </Card>
         <div className="space-y-5">
           <Card title="Strong chapters">{strong.map((c) => <p key={c.chapter} className="flex justify-between text-sm py-1"><span>{c.chapter}</span><Pill tone="green">{c.accuracy}%</Pill></p>)}</Card>
-          <Card title="Needs practice">{weak.map((c) => <p key={c.chapter} className="flex justify-between text-sm py-1"><span>{c.chapter}</span><Pill tone="red">{c.accuracy}%</Pill></p>)}</Card>
+          <Card title="Needs practice">
+            {weak.map((c) => (
+              <div key={c.chapter} className="flex flex-wrap items-center justify-between gap-2 text-sm py-1.5">
+                <span className="flex items-center gap-2">{c.chapter}<Pill tone="red">{c.accuracy}%</Pill></span>
+                <span className="flex gap-2">
+                  <button onClick={() => setDrill({ chapter: c.chapter, mode: 'practice' })} className="px-2.5 py-1 rounded-lg border border-[#a3161b] text-[#a3161b] text-[11px] font-semibold hover:bg-[#fff6f4]">Practice</button>
+                  <button onClick={() => setDrill({ chapter: c.chapter, mode: 'retest' })} className="px-2.5 py-1 rounded-lg bg-[#a3161b] text-white text-[11px] font-semibold">Retest</button>
+                </span>
+              </div>
+            ))}
+            {drill && <ChapterDrill student={student} subject={subject} group={group} chapter={drill.chapter} mode={drill.mode} onClose={() => setDrill(null)} />}
+          </Card>
         </div>
       </div>
       <Card title={`${subject} in each test`}>
@@ -405,7 +417,7 @@ const paperQ = (q: QResult) => {
     solution: `Step 1: Identify the concept from ${q.chapter}. Step 2: Write the relevant formula and substitute the data. Step 3: Simplify to get option ${q.key} (${opts.find((o) => o.l === q.key)?.text}). Options that miss a factor or use the wrong sign are the common traps here.`,
   };
 };
-const QCard: React.FC<{ q: QResult; show: { opts?: boolean; key?: boolean; yours?: boolean; solution?: boolean } }> = ({ q, show }) => {
+const QCard: React.FC<{ q: QResult; show: { opts?: boolean; key?: boolean; yours?: boolean; solution?: boolean }; onPractice?: () => void }> = ({ q, show, onPractice }) => {
   const p = paperQ(q);
   const tone = q.status === 'correct' ? 'green' : q.status === 'wrong' ? 'red' : 'amber';
   return (
@@ -427,13 +439,229 @@ const QCard: React.FC<{ q: QResult; show: { opts?: boolean; key?: boolean; yours
         <p className="text-xs text-slate-600 mt-2">{show.yours && <>Your answer <b className={q.status === 'correct' ? 'text-emerald-700' : q.status === 'wrong' ? 'text-red-600' : 'text-amber-600'}>{q.marked === '-' ? 'not attempted' : q.marked}</b> · </>}{show.key && <>Correct answer <b className="text-emerald-700">{q.key}</b></>}</p>
       )}
       {show.solution && <p className="mt-3 rounded-xl bg-[#fff8f4] border border-[#f0dcd0] p-3 text-xs text-slate-700"><b>Solution.</b> {p.solution}</p>}
+      {onPractice && q.status !== 'correct' && <button onClick={onPractice} className="mt-3 px-3 py-1.5 rounded-xl border border-[#a3161b] text-[#a3161b] text-xs font-semibold hover:bg-[#fff6f4]">Practice this question</button>}
     </div>
   );
 };
 
+// ---------- one subject of a test (opened from a chapter) ----------
+const SubjectOfTest: React.FC<{ test: TestResult; sres: TestResult['subjects'][number]; questions: QResult[] }> = ({ test, sres, questions }) => {
+  const [pick, setPick] = useState<number | null>(null);
+  const q = pick != null ? questions[pick] : null;
+  const chapters = useMemo(() => {
+    const m = new Map<string, { c: number; t: number }>();
+    questions.forEach((x) => { const v = m.get(x.chapter) || { c: 0, t: 0 }; v.t++; if (x.status === 'correct') v.c++; m.set(x.chapter, v); });
+    return Array.from(m.entries()).map(([chapter, v]) => ({ chapter, ...v })).sort((a, b) => a.c / a.t - b.c / b.t);
+  }, [questions]);
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <StatCard label={`${sres.subject} marks`} value={sres.marks} suffix={`of ${sres.max}`} />
+        <StatCard label="Correct" value={sres.correct} tone="green" />
+        <StatCard label="Wrong" value={sres.wrong} tone="slate" />
+        <StatCard label="Blank" value={sres.skipped} tone="gold" />
+        <StatCard label="Accuracy" value={pct(sres.correct, sres.correct + sres.wrong)} suffix="% of attempted" tone="gold" />
+      </div>
+      <Card title={`${sres.subject} question palette`}>
+        <div className="flex flex-wrap gap-1.5">
+          {questions.map((x, i) => <button key={x.n} onClick={() => setPick(i)} className={`w-8 h-8 rounded-lg text-[11px] font-bold text-white ${x.status === 'correct' ? 'bg-emerald-500' : x.status === 'wrong' ? 'bg-red-500' : 'bg-slate-300'} ${pick === i ? 'ring-2 ring-offset-2 ring-[#a3161b]' : ''}`}>{i + 1}</button>)}
+        </div>
+        <div className="mt-3"><Legend items={[{ label: 'Correct', color: GREEN }, { label: 'Wrong', color: RED }, { label: 'Unattempted', color: GREY }]} /></div>
+        {q && (
+          <div className="mt-4 rounded-2xl bg-[#fff8f4] border border-[#f0dcd0] p-4 text-sm grid sm:grid-cols-4 gap-3">
+            <div><p className="text-[11px] text-slate-500">Question {pick! + 1}</p><p className="font-semibold">{q.subject}</p><p className="text-xs text-slate-500">{q.chapter}</p></div>
+            <div><p className="text-[11px] text-slate-500">Your answer</p><p className="font-semibold">{q.marked}</p></div>
+            <div><p className="text-[11px] text-slate-500">Correct answer</p><p className="font-semibold text-emerald-700">{q.key}</p></div>
+            <div><p className="text-[11px] text-slate-500">Time spent</p><p className="font-semibold">{q.secs} sec</p></div>
+          </div>
+        )}
+      </Card>
+      <Card title={`${sres.subject} chapters in ${test.name}`}>
+        <div className="grid sm:grid-cols-2 gap-x-8 gap-y-3">
+          {chapters.map((r) => (
+            <div key={r.chapter}>
+              <div className="flex justify-between text-xs mb-1"><span className="text-slate-700">{r.chapter}</span><b>{r.c}/{r.t}</b></div>
+              <Bar value={(r.c / r.t) * 100} color={r.c / r.t >= 0.7 ? GREEN : r.c / r.t >= 0.45 ? AMBER : RED} />
+            </div>
+          ))}
+        </div>
+      </Card>
+    </div>
+  );
+};
+
+// ---------- practice: try the questions you got wrong or left blank again ----------
+const Practice: React.FC<{ questions: QResult[]; storeKey: string }> = ({ questions, storeKey }) => {
+  const read = (): Record<number, 'right' | 'wrong'> => { try { return JSON.parse(localStorage.getItem(storeKey) || '{}'); } catch { return {}; } };
+  const [done, setDone] = useState<Record<number, 'right' | 'wrong'>>(read);
+  const [queue, setQueue] = useState<QResult[]>(questions);
+  const [i, setI] = useState(0);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [checked, setChecked] = useState(false);
+  const [round, setRound] = useState<Record<number, 'right' | 'wrong'>>({});
+  const save = (d: Record<number, 'right' | 'wrong'>) => { setDone(d); try { localStorage.setItem(storeKey, JSON.stringify(d)); } catch { /* private window */ } };
+  if (questions.length === 0) return <Card><p className="text-center text-sm text-slate-600 py-6">Nothing to practise here: every question in this test was answered correctly.</p></Card>;
+  const q = queue[i];
+  const finished = !q;
+  const fixed = questions.filter((x) => done[x.n] === 'right').length;
+  if (finished) {
+    const wrong = queue.filter((x) => round[x.n] === 'wrong');
+    return (
+      <Card title="Practice finished">
+        <p className="text-sm text-slate-700">This round: <b className="text-emerald-700">{queue.length - wrong.length} right</b>, <b className="text-red-600">{wrong.length} wrong</b>. Questions fixed so far: <b>{fixed} of {questions.length}</b>.</p>
+        <div className="mt-4 flex flex-wrap gap-3">
+          {wrong.length > 0 && <button onClick={() => { setQueue(wrong); setI(0); setPicked(null); setChecked(false); setRound({}); }} className="px-4 py-2 rounded-xl bg-[#a3161b] text-white text-xs font-semibold">Practise the {wrong.length} I missed again</button>}
+          <button onClick={() => { setQueue(questions); setI(0); setPicked(null); setChecked(false); setRound({}); }} className="px-4 py-2 rounded-xl border border-[#ded9cf] text-xs font-semibold text-slate-700">Start over</button>
+        </div>
+      </Card>
+    );
+  }
+  const p = paperQ(q);
+  const check = () => { if (!picked) return; const ok = picked === q.key; setChecked(true); setRound({ ...round, [q.n]: ok ? 'right' : 'wrong' }); save({ ...done, [q.n]: ok ? 'right' : 'wrong' }); };
+  const next = () => { setI(i + 1); setPicked(null); setChecked(false); };
+  return (
+    <Card title={`Practice · question ${i + 1} of ${queue.length}`} right={<span className="text-xs text-slate-500">Fixed so far: <b>{fixed}/{questions.length}</b></span>}>
+      <p className="text-sm text-slate-800"><b className="mr-1">Q{i + 1}.</b>{p.text}</p>
+      <p className="text-[11px] text-slate-500 mt-1">{(q as QResult & { from?: string }).from ? `${(q as QResult & { from?: string }).from} · ` : ''}{q.subject} · {q.chapter} · you {q.status === 'skipped' ? 'left this blank' : `answered ${q.marked}`} in the test</p>
+      <div className="grid sm:grid-cols-2 gap-2 mt-3">
+        {p.opts.map((o) => {
+          const isKey = checked && o.l === q.key; const isBad = checked && picked === o.l && o.l !== q.key;
+          return (
+            <button key={o.l} disabled={checked} onClick={() => setPicked(o.l)} className={`text-left rounded-xl border px-3 py-2 text-xs transition ${isKey ? 'border-emerald-400 bg-emerald-50 text-emerald-800 font-semibold' : isBad ? 'border-red-300 bg-red-50 text-red-700' : picked === o.l ? 'border-[#a3161b] bg-[#fff6f4] text-slate-900' : 'border-[#ece4da] text-slate-700 hover:border-[#c28535]'}`}>
+              ({o.l}) {o.text}{isKey ? '  ✓' : isBad ? '  ✗ your answer' : ''}
+            </button>
+          );
+        })}
+      </div>
+      {checked && <p className={`mt-3 text-xs font-semibold ${picked === q.key ? 'text-emerald-700' : 'text-red-600'}`}>{picked === q.key ? 'Correct. Well done.' : `Not quite. The correct answer is ${q.key}.`}</p>}
+      {checked && <p className="mt-2 rounded-xl bg-[#fff8f4] border border-[#f0dcd0] p-3 text-xs text-slate-700"><b>Solution.</b> {p.solution}</p>}
+      <div className="mt-4 flex gap-3">
+        {!checked ? <button disabled={!picked} onClick={check} className="px-4 py-2 rounded-xl bg-[#a3161b] text-white text-xs font-semibold disabled:opacity-50">Check answer</button>
+          : <button onClick={next} className="px-4 py-2 rounded-xl bg-[#a3161b] text-white text-xs font-semibold">{i + 1 < queue.length ? 'Next question' : 'Finish'}</button>}
+      </div>
+    </Card>
+  );
+};
+
+// ---------- a chapter that needs practice: practise the missed questions, or take a short retest ----------
+type DrillQ = QResult & { from: string };
+const Retest: React.FC<{ questions: DrillQ[]; storeKey: string }> = ({ questions, storeKey }) => {
+  const total = Math.max(1, Math.ceil(questions.length * 1.5)) * 60; // 90 seconds a question
+  const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [secs, setSecs] = useState(total);
+  const [done, setDone] = useState(false);
+  const best = (() => { try { return (JSON.parse(localStorage.getItem(storeKey) || 'null') as { best: number; max: number } | null); } catch { return null; } })();
+  const stateOf = (q: DrillQ) => (!answers[q.n] ? 'skipped' : answers[q.n] === q.key ? 'correct' : 'wrong') as QResult['status'];
+  const submit = () => {
+    setDone(true);
+    const sc = questions.reduce((a, q) => a + (stateOf(q) === 'correct' ? 4 : stateOf(q) === 'wrong' ? -1 : 0), 0);
+    try { localStorage.setItem(storeKey, JSON.stringify({ best: Math.max(sc, best?.best ?? -999), max: questions.length * 4 })); } catch { /* private window */ }
+  };
+  React.useEffect(() => {
+    if (done) return;
+    const t = window.setInterval(() => setSecs((v) => v - 1), 1000);
+    return () => window.clearInterval(t);
+  }, [done]);
+  React.useEffect(() => { if (secs <= 0 && !done) submit(); }, [secs]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (done) {
+    const c = questions.filter((q) => stateOf(q) === 'correct').length; const w = questions.filter((q) => stateOf(q) === 'wrong').length;
+    const score = c * 4 - w;
+    return (
+      <div className="space-y-3">
+        <Card title="Retest result">
+          <p className="text-3xl font-semibold font-heading text-[#a3161b]">{score}<span className="text-lg text-slate-500">/{questions.length * 4}</span></p>
+          <p className="text-xs text-slate-600 mt-1"><b className="text-emerald-700">{c} correct</b> · <b className="text-red-600">{w} wrong</b> · <b className="text-amber-600">{questions.length - c - w} blank</b> · +4 for right, −1 for wrong{best ? ` · best so far ${Math.max(score, best.best)}/${best.max}` : ''}</p>
+        </Card>
+        {questions.map((q) => <QCard key={q.n} q={{ ...q, marked: answers[q.n] || '-', status: stateOf(q) }} show={{ opts: true, key: true, yours: true, solution: stateOf(q) !== 'correct' }} />)}
+      </div>
+    );
+  }
+  const mm = String(Math.floor(Math.max(0, secs) / 60)).padStart(2, '0'); const ss = String(Math.max(0, secs) % 60).padStart(2, '0');
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between rounded-2xl border border-[#ece4da] bg-white px-4 py-2.5">
+        <span className="text-xs text-slate-600">{Object.keys(answers).length} of {questions.length} answered{best ? ` · best ${best.best}/${best.max}` : ''}</span>
+        <span className={`text-sm font-bold ${secs < 60 ? 'text-red-600' : 'text-slate-900'}`}>{mm}:{ss}</span>
+      </div>
+      {questions.map((q, i) => {
+        const p = paperQ(q);
+        return (
+          <div key={q.n} className="rounded-2xl border border-[#ece4da] bg-white p-4">
+            <p className="text-sm text-slate-800"><b className="mr-1">Q{i + 1}.</b>{p.text}</p>
+            <p className="text-[11px] text-slate-500 mt-1">{q.from} · {q.chapter}</p>
+            <div className="grid sm:grid-cols-2 gap-2 mt-3">
+              {p.opts.map((o) => <button key={o.l} onClick={() => setAnswers({ ...answers, [q.n]: answers[q.n] === o.l ? '' : o.l })} className={`text-left rounded-xl border px-3 py-2 text-xs ${answers[q.n] === o.l ? 'border-[#a3161b] bg-[#fff6f4] text-slate-900' : 'border-[#ece4da] text-slate-700 hover:border-[#c28535]'}`}>({o.l}) {o.text}</button>)}
+            </div>
+          </div>
+        );
+      })}
+      <button onClick={submit} className="px-5 py-2.5 rounded-xl bg-[#a3161b] text-white text-sm font-semibold">Submit retest</button>
+    </div>
+  );
+};
+
+const ChapterDrill: React.FC<{ student: Student; subject: SubjectName; group: string; chapter: string; mode: 'practice' | 'retest'; onClose: () => void }> = ({ student, subject, group, chapter, mode, onClose }) => {
+  // every question of this chapter from the chosen tests; the test's own number is made unique so answers are kept apart
+  const pool = useMemo<DrillQ[]>(() => chapterTests(student, subject, chapter, group).flatMap((r, ti) => r.questions.map((q) => ({ ...q, n: (ti + 1) * 1000 + q.n, from: r.test.name }))), [student, subject, chapter, group]);
+  const missed = pool.filter((q) => q.status !== 'correct');
+  const retest = useMemo(() => [...missed, ...pool.filter((q) => q.status === 'correct')].slice(0, 10).map((q, i) => ({ ...q, n: i + 1 })), [pool]); // eslint-disable-line react-hooks/exhaustive-deps
+  const key = `mt-${mode}-${student.id}-${subject}-${chapter}`;
+  return (
+    <div className="fixed inset-0 z-[80] bg-black/40 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-[#f7f5f1] rounded-3xl p-5 w-full max-w-3xl max-h-[92vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3 mb-3">
+          <div><h3 className="text-base font-bold font-heading text-slate-900">{mode === 'practice' ? 'Practice' : 'Retest'} · {chapter}</h3><p className="text-xs text-slate-500">{subject} · {mode === 'practice' ? `${missed.length} questions you got wrong or left blank` : `${retest.length} questions, 90 seconds each, +4 right / −1 wrong`}</p></div>
+          <button onClick={onClose} className="px-3 py-1.5 rounded-xl border border-[#ded9cf] bg-white text-xs font-semibold text-slate-700">Close</button>
+        </div>
+        {mode === 'practice' ? <Practice questions={missed} storeKey={key} /> : retest.length ? <Retest questions={retest} storeKey={key} /> : <Card><p className="text-sm text-slate-600">This chapter has no questions in the selected tests.</p></Card>}
+      </div>
+    </div>
+  );
+};
+
+// ---------- the report card of one test ----------
+const gradeOf = (p: number) => (p >= 90 ? 'A+' : p >= 80 ? 'A' : p >= 70 ? 'B+' : p >= 60 ? 'B' : p >= 50 ? 'C' : p >= 35 ? 'D' : 'E');
+const TestReportCard: React.FC<{ student: Student; test: TestResult; only?: SubjectName }> = ({ student, test, only }) => {
+  const sec = sectionById(student.sectionId);
+  const rows = test.subjects.filter((x) => !only || x.subject === only);
+  const marks = rows.reduce((a, r) => a + r.marks, 0); const max = rows.reduce((a, r) => a + r.max, 0);
+  const percent = max ? Math.round((marks / max) * 1000) / 10 : 0;
+  return (
+    <Card title={`Report card · ${test.name}${only ? ` · ${only}` : ''}`} right={<button onClick={() => window.print()} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#ded9cf] text-xs font-semibold text-slate-700"><Download className="w-3.5 h-3.5" />Print</button>}>
+      <dl className="grid sm:grid-cols-4 gap-x-6 gap-y-1 text-xs text-slate-600 mb-4">
+        <div><dt className="inline text-slate-500">Student: </dt><dd className="inline font-semibold text-slate-900">{student.name}</dd></div>
+        <div><dt className="inline text-slate-500">Section: </dt><dd className="inline font-semibold text-slate-900">{sec?.title}</dd></div>
+        <div><dt className="inline text-slate-500">Roll No: </dt><dd className="inline font-semibold text-slate-900">{student.roll}</dd></div>
+        <div><dt className="inline text-slate-500">Date: </dt><dd className="inline font-semibold text-slate-900">{test.date}</dd></div>
+      </dl>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead><tr className="text-left text-slate-500 border-b border-[#f0ebe4]"><th className="py-2 pr-3">Subject</th><th className="pr-3">Marks</th><th className="pr-3">Out of</th><th className="pr-3">%</th><th className="pr-3">Grade</th><th className="pr-3">Correct</th><th className="pr-3">Wrong</th><th>Blank</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.subject} className="border-b border-[#f7f2ec]">
+                <td className="py-2 pr-3 font-semibold text-slate-800"><span className="inline-flex items-center gap-2"><SubjectIcon subject={r.subject} className="w-6 h-6" />{r.subject}</span></td>
+                <td className="pr-3 font-semibold">{r.marks}</td><td className="pr-3">{r.max}</td><td className="pr-3">{pct(r.marks, r.max)}%</td><td className="pr-3 font-semibold">{gradeOf(pct(r.marks, r.max))}</td>
+                <td className="pr-3 text-emerald-700">{r.correct}</td><td className="pr-3 text-red-600">{r.wrong}</td><td className="text-amber-600">{r.skipped}</td>
+              </tr>
+            ))}
+            <tr className="font-bold text-slate-900"><td className="py-2 pr-3">Total</td><td className="pr-3">{marks}</td><td className="pr-3">{max}</td><td className="pr-3">{percent}%</td><td className="pr-3">{gradeOf(percent)}</td><td colSpan={3} /></tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-4 text-xs text-slate-600">{only ? `Whole test: ${test.marks}/${test.max} · ` : ''}Rank <b className="text-slate-900">{test.rank}</b> of {test.classSize} · Percentile <b className="text-slate-900">{test.percentile}</b></p>
+    </Card>
+  );
+};
+
 // ---------- test level (NEET-prep style) ----------
-const TestAnalysis: React.FC<{ student: Student; testId: string; onBack: () => void }> = ({ student, testId, onBack }) => {
+const TestAnalysis: React.FC<{ student: Student; testId: string; subject?: SubjectName; onBack: () => void }> = ({ student, testId, subject: only, onBack }) => {
   const test = studentTests(student).find((t) => t.id === testId) as TestResult;
+  // opened from a chapter: only that subject's part of the test is shown (questions, marks, report card and practice)
+  const scoped = useMemo(() => (only ? test.questions.filter((x) => x.subject === only) : test.questions), [test, only]);
+  const sres = only ? test.subjects.find((x) => x.subject === only) : undefined;
+  const [practiceOn, setPracticeOn] = useState<number[] | null>(null);
+  const missed = scoped.filter((x) => x.status !== 'correct');
   const [pickQ, setPickQ] = useState<number | null>(null);
   const [ttab, setTtab] = useState('Overview');
   const [subj, setSubj] = useState<'All' | SubjectName>('All');
@@ -451,20 +679,23 @@ const TestAnalysis: React.FC<{ student: Student; testId: string; onBack: () => v
   return (
     <div className="space-y-5">
       <BackButton onClick={onBack} />
-      <div className="flex flex-wrap items-baseline gap-3"><h3 className="text-base font-bold font-heading text-slate-900">{test.name}</h3><span className="text-xs text-slate-500">{test.date} · {test.kind} test</span></div>
+      <div className="flex flex-wrap items-baseline gap-3"><h3 className="text-base font-bold font-heading text-slate-900">{test.name}{only ? ` · ${only}` : ''}</h3><span className="text-xs text-slate-500">{test.date} · {test.kind} test{only ? ` · ${only} only` : ''}</span></div>
 
-      <TabBar items={['Overview', 'Question paper', 'Key answer', 'Solution', `Correct (${test.correct})`, `Incorrect (${test.wrong})`, `Skipped (${test.skipped})`]} value={ttab} onChange={setTtab} />
-      {ttab !== 'Overview' && (() => {
-        const list = ttab === 'Question paper' || ttab === 'Key answer' || ttab === 'Solution' ? test.questions : test.questions.filter((x) => (ttab.startsWith('Correct') ? x.status === 'correct' : ttab.startsWith('Incorrect') ? x.status === 'wrong' : x.status === 'skipped'));
+      <TabBar items={['Overview', 'Question paper', 'Key answer', 'Solution', `Correct (${scoped.filter((x) => x.status === 'correct').length})`, `Incorrect (${scoped.filter((x) => x.status === 'wrong').length})`, `Skipped (${scoped.filter((x) => x.status === 'skipped').length})`, `Practice (${missed.length})`, 'Report card']} value={ttab} onChange={(t) => { if (!t.startsWith('Practice')) setPracticeOn(null); setTtab(t); }} />
+      {ttab.startsWith('Practice') && <Practice key={practiceOn ? practiceOn.join(',') : 'all'} storeKey={`mt-practice-${student.id}-${test.id}`} questions={practiceOn ? missed.filter((x) => practiceOn.includes(x.n)) : missed} />}
+      {ttab === 'Report card' && <TestReportCard student={student} test={test} only={only} />}
+      {ttab !== 'Overview' && !ttab.startsWith('Practice') && ttab !== 'Report card' && (() => {
+        const list = ttab === 'Question paper' || ttab === 'Key answer' || ttab === 'Solution' ? scoped : scoped.filter((x) => (ttab.startsWith('Correct') ? x.status === 'correct' : ttab.startsWith('Incorrect') ? x.status === 'wrong' : x.status === 'skipped'));
         const show = ttab === 'Question paper' ? { opts: true } : ttab === 'Key answer' ? { opts: true, key: true } : ttab === 'Solution' ? { opts: true, key: true, solution: true } : { opts: true, key: true, yours: true, solution: ttab.startsWith('Incorrect') };
         return (
           <div className="space-y-3">
-            {ttab === 'Key answer' && <Card title="Answer key"><div className="flex flex-wrap gap-2">{test.questions.map((x) => <span key={x.n} className="px-2.5 py-1 rounded-lg bg-[#faf6ee] border border-[#ece4da] text-xs"><b>{x.n}</b> · <b className="text-emerald-700">{x.key}</b></span>)}</div></Card>}
-            {list.length === 0 ? <Card><p className="text-center text-sm text-slate-500 py-6">No questions here.</p></Card> : list.map((x) => <QCard key={x.n} q={x} show={show} />)}
+            {ttab === 'Key answer' && <Card title="Answer key"><div className="flex flex-wrap gap-2">{scoped.map((x) => <span key={x.n} className="px-2.5 py-1 rounded-lg bg-[#faf6ee] border border-[#ece4da] text-xs"><b>{x.n}</b> · <b className="text-emerald-700">{x.key}</b></span>)}</div></Card>}
+            {list.length === 0 ? <Card><p className="text-center text-sm text-slate-500 py-6">No questions here.</p></Card> : list.map((x) => <QCard key={x.n} q={x} show={show} onPractice={() => { setPracticeOn([x.n]); setTtab(`Practice (${missed.length})`); }} />)}
           </div>
         );
       })()}
-      {ttab === 'Overview' && <>
+      {ttab === 'Overview' && only && sres && <SubjectOfTest test={test} sres={sres} questions={scoped} />}
+      {ttab === 'Overview' && !only && <>
       <div className="rounded-3xl bg-white border border-[#ece4da] p-5 grid sm:grid-cols-[auto_1fr] gap-6 items-center">
         <div className="text-center sm:text-left">
           <p className="text-xs text-slate-500">Your score</p>

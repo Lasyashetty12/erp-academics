@@ -43,7 +43,7 @@ export interface NavItemConfig {
 }
 
 // Tabs whose screens are connected to the Django API. Add a tab here when its screen is wired up.
-export const LIVE_TABS = new Set<string>(['dashboard-home', 'staffs', 'students', 'classes', 'batches', 'admission', 'attendance', 'timetable', 'timetable-generator', 'leaderboard', 'report-card', 'board-marks', 'questions', 'qpaper', 'tests',
+export const LIVE_TABS = new Set<string>(['dashboard-home', 'staffs', 'students', 'classes', 'batches', 'admission', 'attendance', 'timetable', 'timetable-generator', 'leaderboard', 'report-card', 'board-marks', 'questions', 'qpaper', 'tests', 'reports',
   // Chandrakala's exam and campus modules
   'exam-management', 'my-exam-duty', 'invigilator-requests', 'invigilation-scan', 'exam-seating', 'hostel', 'gate-pass', 'blueprint', 'sms', 'noticeboard', 'fee', 'college-calendar', 'floor-issues']);
 
