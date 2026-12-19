@@ -481,7 +481,7 @@ const RealTestAnalysis: React.FC<{ profile: ApiStudentDetail }> = ({ profile }) 
   return <StudentTestAnalysis student={student} />;
 };
 
-const RealStudentProfileView: React.FC<{
+export const RealStudentProfileView: React.FC<{
   studentId: string;
   canEdit: boolean;
   onBack: (sectionId?: string) => void;

@@ -5,6 +5,7 @@ import { apiFetch } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { showToast } from '../utils/toast';
 import { usePS } from './persist';
+import { RealStudentProfileView } from './StudentsAcademic';
 import {
   Avatar, Card, Chip, Empty, GroupIcon, PageHead, PickCard, Pill, StandardIcon, StatCard, TabBar,
 } from './uiPeople';
@@ -297,6 +298,8 @@ const SectionDetailPage: React.FC<{
   const [ttBreaks, setTtBreaks] = useState<ApiBreak[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const { user: me } = useAuth();
 
   useEffect(() => {
     let active = true;
@@ -331,6 +334,19 @@ const SectionDetailPage: React.FC<{
   const [day, setDay] = useState<string>('');
   const activeDay = day && days.includes(day) ? day : (days[0] || '');
 
+  if (openId) {
+    return (
+      <RealStudentProfileView
+        studentId={openId}
+        canEdit={['ADMIN', 'PRINCIPAL', 'HOD', 'TEACHER'].includes(me?.role || '')}
+        onBack={() => setOpenId(null)}
+        onHome={onHome}
+        onClass={() => setOpenId(null)}
+        onSection={() => setOpenId(null)}
+      />
+    );
+  }
+
   return (
     <div className="space-y-5 max-w-7xl mx-auto">
       <PageHead
@@ -361,7 +377,7 @@ const SectionDetailPage: React.FC<{
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {filtered.map((s, idx) => (
-                <div key={s.id} className="rounded-2xl border border-[#ece4da] bg-white p-3 flex items-center gap-3">
+                <div key={s.id} role="button" tabIndex={0} onClick={() => setOpenId(String(s.id))} onKeyDown={(e) => { if (e.key === 'Enter') setOpenId(String(s.id)); }} className="rounded-2xl border border-[#ece4da] bg-white p-3 flex items-center gap-3 cursor-pointer hover:border-[#a3161b] hover:shadow-sm transition">
                   <span className="w-7 text-xs font-semibold text-slate-500 text-right shrink-0">{idx + 1}.</span>
                   <Avatar name={s.name} src={s.photo_url || undefined} pid={s.id} size={46} square />
                   <div className="min-w-0 flex-1">
