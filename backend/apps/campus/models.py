@@ -43,6 +43,9 @@ class CampusClassroom(models.Model):
     room = models.OneToOneField(Room, on_delete=models.CASCADE, related_name="campus_place")
     benches = models.PositiveSmallIntegerField(default=0)
     per_bench = models.PositiveSmallIntegerField(default=0)
+    # Benches stand in this many columns (0 = the default 3). Benches are numbered 1.. row by row from the board.
+    columns = models.PositiveSmallIntegerField(default=0)
+    damaged = models.JSONField(default=list, blank=True)  # bench numbers that cannot be used
 
     class Meta:
         ordering = ["room__floor", "room__name"]

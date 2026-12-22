@@ -60,7 +60,7 @@ def test_college_campus_rooms_are_the_shared_rooms(principal):
     room = Room.objects.get(name="101")
     assert room.capacity == 30 and room.floor == 0
     data = res.json()["campus"]
-    assert data["rooms"][0] == {"id": str(room.id), "name": "101", "floor": 0, "benches": 10, "per_bench": 3}
+    assert data["rooms"][0] == {"id": str(room.id), "name": "101", "floor": 0, "benches": 10, "per_bench": 3, "columns": 3, "damaged": []}
     # The Classes screen's room list shows it too.
     rooms = c.get("/api/classes/rooms").json()["rooms"]
     assert any(r["room_number"] == "101" for r in rooms)
@@ -362,3 +362,34 @@ def test_new_roles_exist_and_me_has_staff_id(teacher):
     assert res.json()["staff_id"] == str(teacher.id) and res.json()["student_id"] is None
     assert {"WARDEN", "HEAD_WARDEN", "EXAM_DEPARTMENT", "FLOOR_ATTENDER", "GATE_STAFF"} <= set(Role.values)
     assert CalendarEvent.objects.count() == 0 and Campus.objects.count() == 0
+
+
+def test_room_benches_columns_and_damaged(principal, warden):
+    c = client_for(principal)
+    made = c.post("/api/blueprint/campuses", college([{"name": "101", "floor": 0, "benches": 15, "per_bench": 3}]), format="json").json()["campus"]
+    room = made["rooms"][0]
+    assert room["columns"] == 3 and room["damaged"] == []
+    r = c.put(f"/api/blueprint/rooms/{room['id']}", {"rows": 4, "columns": 5, "per_bench": 2, "damaged": [3, 7]}, format="json")
+    assert r.status_code == 200
+    saved = r.json()["campus"]["rooms"][0]
+    assert (saved["benches"], saved["columns"], saved["per_bench"], saved["damaged"]) == (20, 5, 2, [3, 7])
+    assert Room.objects.get(pk=room["id"]).capacity == (20 - 2) * 2
+    # a bench outside the room, too many benches and a role that cannot edit colleges are refused
+    assert c.put(f"/api/blueprint/rooms/{room['id']}", {"rows": 2, "columns": 2, "per_bench": 3, "damaged": [9]}, format="json").status_code == 400
+    assert c.put(f"/api/blueprint/rooms/{room['id']}", {"rows": 20, "columns": 10, "per_bench": 3, "damaged": []}, format="json").status_code == 400
+    assert client_for(warden).put(f"/api/blueprint/rooms/{room['id']}", {"rows": 1, "columns": 1, "per_bench": 1}, format="json").status_code == 403
+    # saving the campus form again keeps the columns and the damaged benches that still exist
+    again = c.put(f"/api/blueprint/campuses/{made['id']}", college([{"id": room["id"], "name": "101", "floor": 0, "benches": 10, "per_bench": 2}]), format="json").json()["campus"]["rooms"][0]
+    assert again["columns"] == 5 and again["damaged"] == [3, 7]
+
+
+def test_college_rooms_can_be_added_without_benches(principal):
+    c = client_for(principal)
+    made = c.post("/api/blueprint/campuses", college([{"name": "301", "floor": 0}]), format="json")
+    assert made.status_code == 201, made.content
+    room = made.json()["campus"]["rooms"][0]
+    assert room["benches"] == 0 and room["per_bench"] == 0
+    c.put(f"/api/blueprint/rooms/{room['id']}", {"rows": 3, "columns": 3, "per_bench": 3, "damaged": []}, format="json")
+    # editing the campus again without benches keeps the ones set on the room page
+    again = c.put(f"/api/blueprint/campuses/{made.json()['campus']['id']}", college([{"id": room["id"], "name": "301", "floor": 0}]), format="json").json()["campus"]["rooms"][0]
+    assert again["benches"] == 9 and again["per_bench"] == 3

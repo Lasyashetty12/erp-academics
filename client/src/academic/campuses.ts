@@ -5,7 +5,7 @@ import { BlockDef, floorLabel, setBlocks } from './sampleData';
 // timetable and hostel screens read it while drawing; CampusGate loads it before any of them opens.
 export type CampusKind = 'COLLEGE' | 'HOSTEL';
 export type HostelType = 'BOYS' | 'GIRLS';
-export interface CampusRoom { id?: string; floor: number; name: string; benches?: number; per_bench?: number; beds?: number; occupied?: number }
+export interface CampusRoom { id?: string; floor: number; name: string; benches?: number; columns?: number; per_bench?: number; damaged?: number[]; beds?: number; occupied?: number }
 export interface CampusInput {
   kind: CampusKind; hostel_type: HostelType | null; name: string; landmark: string; in_charge: string; phone: string; floors: number; rooms: CampusRoom[];
 }
@@ -36,7 +36,14 @@ export const saveCampus = async (branchId: string, input: CampusInput, id?: stri
   (await apiFetch<{ campus: Campus }>(id ? `/blueprint/campuses/${id}` : '/blueprint/campuses', {
     method: id ? 'PUT' : 'POST', body: JSON.stringify({ ...input, branch_id: branchId }),
   })).campus;
+/** Save one classroom's benches; gives back the whole campus. Benches are numbered from 1, row by row from the board. */
+export const saveBenches = async (roomId: string, input: { rows: number; columns: number; per_bench: number; damaged: number[] }): Promise<Campus> =>
+  (await apiFetch<{ campus: Campus }>(`/blueprint/rooms/${roomId}`, { method: 'PUT', body: JSON.stringify(input) })).campus;
 export const deleteCampus = (id: string) => apiFetch(`/blueprint/campuses/${id}`, { method: 'DELETE' });
 
-export const roomSize = (kind: CampusKind, r: CampusRoom) => (kind === 'HOSTEL' ? r.beds || 0 : (r.benches || 0) * (r.per_bench || 0));
+export const roomSize = (kind: CampusKind, r: CampusRoom) => (kind === 'HOSTEL' ? r.beds || 0 : ((r.benches || 0) - (r.damaged?.length || 0)) * (r.per_bench || 0));
 export const campusSize = (c: CampusInput) => c.rooms.reduce((a, r) => a + roomSize(c.kind, r), 0);
+
+// Which campuses a role may change. The server checks the same rule.
+export const editableKinds = (role = ''): CampusKind[] =>
+  ['ADMIN', 'PRINCIPAL'].includes(role) ? ['COLLEGE', 'HOSTEL'] : ['WARDEN', 'HEAD_WARDEN'].includes(role) ? ['HOSTEL'] : [];

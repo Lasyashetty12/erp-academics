@@ -22,6 +22,8 @@ MAX_ROOMS_PER_FLOOR = 100
 MAX_BENCHES = 80
 MAX_PER_BENCH = 3
 MAX_BEDS = 8
+MAX_ROWS, MAX_COLUMNS = 20, 10
+DEFAULT_COLUMNS = 3
 
 
 class BlueprintError(Exception):
@@ -67,8 +69,10 @@ def _clean(data, kind):
             if kind == Campus.Kind.HOSTEL:
                 room["beds"] = whole(raw.get("beds"), f"Beds in {room_name}", 1, MAX_BEDS)
             else:
-                room["benches"] = whole(raw.get("benches"), f"Benches in {room_name}", 1, MAX_BENCHES)
-                room["per_bench"] = whole(raw.get("per_bench"), f"Students per bench in {room_name}", 1, MAX_PER_BENCH)
+                # Benches are set on the room's own page; a room sent without them keeps what it has (new rooms start empty).
+                if raw.get("benches") is not None:
+                    room["benches"] = whole(raw.get("benches"), f"Benches in {room_name}", 1, MAX_BENCHES)
+                    room["per_bench"] = whole(raw.get("per_bench"), f"Students per bench in {room_name}", 1, MAX_PER_BENCH)
             rooms.append(room)
     except ValueError as exc:
         raise BlueprintError(str(exc)) from None
@@ -124,10 +128,13 @@ def _save_classrooms(campus, wanted):
         if room is None:
             room = Room(name=item["name"])
         room.name, room.floor = item["name"], item["floor"]
-        room.capacity = item["benches"] * item["per_bench"]
+        benches = item.get("benches", place.benches if place else 0)
+        per_bench = item.get("per_bench", place.per_bench if place else 0)
+        kept = [n for n in (place.damaged if place else []) if n <= benches]
+        room.capacity = (benches - len(kept)) * per_bench
         room.save()
         CampusClassroom.objects.update_or_create(
-            room=room, defaults={"campus": campus, "benches": item["benches"], "per_bench": item["per_bench"]}
+            room=room, defaults={"campus": campus, "benches": benches, "per_bench": per_bench, "damaged": kept}
         )
 
 
@@ -182,7 +189,10 @@ def serialize_campus(c):
         ]
     else:
         rooms = [
-            {"id": str(p.room.id), "name": p.room.name, "floor": p.room.floor, "benches": p.benches, "per_bench": p.per_bench}
+            {
+                "id": str(p.room.id), "name": p.room.name, "floor": p.room.floor, "benches": p.benches, "per_bench": p.per_bench,
+                "columns": p.columns or DEFAULT_COLUMNS, "damaged": sorted(p.damaged or []),
+            }
             for p in c.classrooms.all()
         ]
     rooms.sort(key=lambda r: (r["floor"], len(r["name"]), r["name"].lower()))
@@ -260,3 +270,51 @@ class CampusDetailView(APIView):
         except BlueprintError as exc:
             return error(exc.message, exc.code)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class RoomBenchesView(APIView):
+    """Set one classroom's rows, columns and students per bench, and which benches are damaged."""
+
+    permission_classes = [IsStaff]
+
+    def put(self, request, room_id):
+        place = CampusClassroom.objects.select_related("room", "campus").filter(room_id=room_id).first()
+        if place is None:
+            return error("Room not found.", status.HTTP_404_NOT_FOUND)
+        if not _can_edit(request.user, Campus.Kind.COLLEGE):
+            return error("Your role cannot change the Blueprint.", status.HTTP_403_FORBIDDEN)
+        data = request.data or {}
+        try:
+            rows = whole(data.get("rows"), "Rows", 1, MAX_ROWS)
+            columns = whole(data.get("columns"), "Columns", 1, MAX_COLUMNS)
+            per_bench = whole(data.get("per_bench"), "Students per bench", 1, MAX_PER_BENCH)
+            benches = rows * columns
+            if benches > MAX_BENCHES:
+                raise ValueError(f"A room can have up to {MAX_BENCHES} benches. Use fewer rows or columns.")
+            raw = data.get("damaged")
+            if raw is None:
+                raw = []
+            if not isinstance(raw, list) or any(isinstance(n, bool) or not isinstance(n, int) for n in raw):
+                raise ValueError("Damaged benches must be a list of bench numbers.")
+            damaged = sorted(set(raw))
+            if damaged and (damaged[0] < 1 or damaged[-1] > benches):
+                raise ValueError("A damaged bench is outside this room.")
+        except ValueError as exc:
+            return error(str(exc))
+        from apps.exams.models import ExamPlanSeat
+
+        # A bench that already has a student seated for an exam cannot be shrunk away or marked damaged.
+        seated = ExamPlanSeat.objects.filter(room=place.room)
+        blocked = sorted({s.bench for s in seated if s.bench in damaged or s.bench > benches})
+        if blocked:
+            return error(
+                f"Bench {blocked[0]} has a student seated for an exam, so it cannot be removed or marked damaged. Re-seat that exam first.",
+                status.HTTP_409_CONFLICT,
+            )
+        with transaction.atomic():
+            place.benches, place.columns, place.per_bench, place.damaged = benches, columns, per_bench, damaged
+            place.save()
+            room = place.room
+            room.capacity = (benches - len(damaged)) * per_bench
+            room.save(update_fields=["capacity"])
+        return Response({"campus": serialize_campus(campuses_queryset().get(pk=place.campus_id))})

@@ -2,6 +2,7 @@ import { usePS } from './persist';
 import { Blueprint3D, Floor3D } from './Blueprint3D';
 import React, { useMemo, useState } from 'react';
 import { Shuffle } from 'lucide-react';
+import { HostelPlan, PlanFloor } from './HostelPlan';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 const HostelDashboard = lazyWithRetry(() => import('../pages/HostelDashboard').then((m) => ({ default: m.HostelDashboard })));
 import {
@@ -33,40 +34,7 @@ export const HostelAcademic: React.FC<{ onExit: () => void; initialTab?: string 
 };
 
 // ---------- blueprint ----------
-const tone = (n: number, cap: number) => (n === 0 ? { b: '#d8d2c8', bg: '#faf8f5' } : n >= cap ? { b: '#8c1118', bg: '#fbe9e7' } : { b: '#c28535', bg: '#fdf4e4' });
-
 const shortName = (label: string) => label.replace(/^Room\s*/i, '');
-const RoomBox: React.FC<{ room: RoomDef; occ: Student[]; active: boolean; onClick: () => void }> = ({ room, occ, active, onClick }) => {
-  const t = tone(occ.length, room.share);
-  return (
-    <button onClick={onClick} title={`${room.label}: ${occ.length}/${room.share} beds`} style={{ borderColor: active ? '#a3161b' : t.b, background: t.bg, boxShadow: active ? '0 0 0 2px #a3161b' : undefined }}
-      className="min-w-[58px] flex-1 max-w-[84px] h-[62px] border-2 rounded-md px-1 py-1 flex flex-col items-center justify-between transition hover:-translate-y-0.5">
-      <span className="text-[10px] font-bold text-[#4a0709] leading-none max-w-full truncate">{shortName(room.label)}</span>
-      <span className="flex gap-0.5 flex-wrap justify-center">{Array.from({ length: room.share }).map((_, i) => <i key={i} className="w-2.5 h-2.5 rounded-[2px]" style={{ background: i < occ.length ? '#8c1118' : 'transparent', border: '1.5px solid #8c1118' }} />)}</span>
-      <span className="text-[9px] text-slate-500 leading-none">{occ.length}/{room.share}</span>
-    </button>
-  );
-};
-
-const FloorPlan: React.FC<{ block: BlockDef; fi: number; rooms: RoomDef[]; occ: Map<string, Student[]>; sel: string | null; onSel: (l: string) => void }> = ({ block, fi, rooms, occ, sel, onSel }) => {
-  const f = block.floors[fi]; const mine = rooms.filter((r) => r.floorIdx === fi);
-  const box = (r: RoomDef) => <RoomBox key={r.label} room={r} occ={occ.get(r.label) || []} active={sel === r.label} onClick={() => onSel(r.label)} />;
-  const half = Math.ceil(mine.length / 2);
-  const corridor = <div className="h-5 rounded-sm bg-[repeating-linear-gradient(90deg,#efe6d6_0_10px,#f7f0e3_10px_20px)] border border-dashed border-[#d9c9a8] text-[9px] text-[#8a7a58] flex items-center justify-center">corridor</div>;
-  return (
-    <div className="flex gap-3 items-stretch">
-      <div className="w-20 shrink-0 text-[11px] font-bold text-[#8c1118] flex items-center">{f.name}<br />{mine.length} rooms · {mine.reduce((a, r) => a + r.share, 0)} beds</div>
-      <div className="flex-1 overflow-x-auto"><div className="min-w-[560px] space-y-1.5 p-2 rounded-xl border-2 border-[#8c1118]/70 bg-[#fffdf9]">
-        {block.shape === 'bar' && (<><div className="flex gap-1.5">{mine.slice(0, half).map(box)}</div>{corridor}<div className="flex gap-1.5">{mine.slice(half).map(box)}</div></>)}
-        {block.shape === 'L' && (<><div className="flex gap-1.5">{mine.slice(0, half + 1).map(box)}</div><div className="flex gap-1.5 w-[45%]">{mine.slice(half + 1).map(box)}</div></>)}
-        {block.shape === 'U' && (() => { const q = Math.ceil(mine.length / 4); return (<>
-          <div className="flex gap-1.5 items-start"><div className="flex gap-1.5 flex-1">{mine.slice(0, q).map(box)}</div><div className="w-24 h-[62px] rounded-md border border-dashed border-[#c9d8b8] bg-[#f3f8ec] text-[9px] text-[#6f8a55] flex items-center justify-center shrink-0">courtyard</div><div className="flex gap-1.5 flex-1 justify-end">{mine.slice(q, q * 2).map(box)}</div></div>
-          {corridor}<div className="flex gap-1.5">{mine.slice(q * 2).map(box)}</div></>); })()}
-      </div></div>
-    </div>
-  );
-};
-
 const NoBlocks: React.FC = () => <div className="rounded-2xl bg-white p-6 text-sm text-slate-600">No hostel blocks yet. Open <b>Blueprint</b> in the sidebar and add a hostel first.</div>;
 export const Blueprint: React.FC = () => (BLOCKS.length ? <BlueprintView /> : <NoBlocks />);
 const BlueprintView: React.FC = () => {
@@ -77,6 +45,7 @@ const BlueprintView: React.FC = () => {
   const occ = useMemo(() => { const m = new Map<string, Student[]>(); hostelOccupants(block.name).forEach((s) => { const a = m.get(s.hostel!.room) || []; a.push(s); m.set(s.hostel!.room, a); }); return m; }, [block]);
   const cap = blockCapacity(block); const used = Array.from(occ.values()).reduce((a, v) => a + v.length, 0);
   const floors3d: Floor3D[] = useMemo(() => block.floors.map((f, fi) => ({ name: f.name, boxes: rooms.filter((r) => r.floorIdx === fi).map((r) => { const n = (occ.get(r.label) || []).length; return { id: r.label, label: shortName(r.label), sub: `${n}/${r.share}`, fill: n / r.share }; }) })), [block, rooms, occ]);
+  const planFloors: PlanFloor[] = useMemo(() => block.floors.map((f, fi) => ({ name: f.name, rooms: rooms.filter((r) => r.floorIdx === fi).map((r) => ({ id: r.label, label: r.label, beds: r.share, used: (occ.get(r.label) || []).length })) })), [block, rooms, occ]);
   const selRoom = rooms.find((r) => r.label === sel) || null; const people = sel ? occ.get(sel) || [] : [];
   return (
     <div className="space-y-5">
@@ -90,13 +59,9 @@ const BlueprintView: React.FC = () => {
         <div className="rounded-2xl border border-[#ece4da] bg-white p-4"><p className="text-[11px] text-slate-500">Warden</p><p className="mt-1 text-sm font-semibold text-slate-900">{block.warden.name}</p><p className="text-[11px] text-slate-500">{block.warden.phone}</p></div>
       </div>
       <div className="grid lg:grid-cols-[1fr_300px] gap-5 items-start">
-        <Card title={`${block.name} · ${block.gender === 'Male' ? 'Boys' : 'Girls'} hostel`} right={<span className="text-[11px] text-slate-500">{block.shape === 'bar' ? 'Straight block' : block.shape === 'L' ? 'L-shaped block' : 'U-shaped block with courtyard'}</span>}>
-          <div className="space-y-4">{[...block.floors.keys()].reverse().map((fi) => <FloorPlan key={fi} block={block} fi={fi} rooms={rooms} occ={occ} sel={sel} onSel={setSel} />)}</div>
+        <Card title={`${block.name} · ${block.gender === 'Male' ? 'Boys' : 'Girls'} hostel`} right={<span className="text-[11px] text-slate-500">Rooms around a courtyard</span>}>
+          <HostelPlan floors={planFloors} selected={sel} onSelect={setSel} />
           <div className="mt-5 pt-4 border-t border-[#f0ebe4]"><p className="text-xs font-semibold text-slate-700 mb-2">3D model · tap a room</p><Blueprint3D floors={floors3d} selected={sel} onSelect={setSel} height={400} /></div>
-          <div className="flex flex-wrap gap-4 mt-4 text-[11px] text-slate-600">
-            {[['Full', '#8c1118'], ['Partly filled', '#c28535'], ['Empty', '#d8d2c8']].map(([l, c]) => <span key={l} className="inline-flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm border-2" style={{ borderColor: c }} />{l}</span>)}
-            <span className="inline-flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-[2px] bg-[#8c1118]" />Bed in use</span>
-          </div>
         </Card>
         <Card title={selRoom ? `${selRoom.label} · ${selRoom.floor}` : 'Room details'}>
           {!selRoom ? <p className="text-sm text-slate-500">Select a room on the plan to see who sleeps there.</p> : (

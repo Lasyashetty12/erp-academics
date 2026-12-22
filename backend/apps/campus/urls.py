@@ -20,6 +20,7 @@ urlpatterns = [
     # Blueprint
     path("blueprint/campuses", views_blueprint.CampusListView.as_view(), name="blueprint-campuses"),
     path("blueprint/campuses/<int:pk>", views_blueprint.CampusDetailView.as_view(), name="blueprint-campus"),
+    path("blueprint/rooms/<int:room_id>", views_blueprint.RoomBenchesView.as_view(), name="blueprint-room-benches"),
     # Notice board, calendar, SMS
     path("announcements", views_comms.AnnouncementListView.as_view(), name="announcements"),
     path("announcements/<int:pk>", views_comms.AnnouncementDetailView.as_view(), name="announcement"),

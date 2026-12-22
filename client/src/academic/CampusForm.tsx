@@ -4,14 +4,14 @@ import { Campus, CampusInput, CampusKind, CampusRoom, HostelType, campusSize, ro
 import { floorName } from './classrooms';
 import { Card, PageHead } from './uiPeople';
 
-const box = 'rounded-xl border border-[#ded9cf] bg-white text-sm text-slate-900 outline-none focus:border-[#c7222a]';
+export const box = 'rounded-xl border border-[#ded9cf] bg-white text-sm text-slate-900 outline-none focus:border-[#c7222a]';
 const field = `mt-1 w-full px-3 py-2.5 ${box}`;
 const primary = 'px-5 py-2.5 rounded-xl bg-[#a3161b] text-white text-xs font-semibold disabled:opacity-40';
 const secondary = 'px-5 py-2.5 rounded-xl border border-[#ded9cf] bg-white text-xs font-semibold text-slate-600';
 const MAX_FLOORS = 12, MAX_ROOMS = 100;
 
 /** A number box that can be cleared while typing; it only reports whole numbers inside the limits. */
-const NumberBox: React.FC<{ value: number; min: number; max: number; onChange: (n: number) => void; label: string; className?: string }> = ({ value, min, max, onChange, label, className = field }) => {
+export const NumberBox: React.FC<{ value: number; min: number; max: number; onChange: (n: number) => void; label: string; className?: string }> = ({ value, min, max, onChange, label, className = field }) => {
   const [text, setText] = useState<string | null>(null);
   const type = (t: string) => {
     setText(t);
@@ -91,7 +91,7 @@ export const CampusForm: React.FC<{ branchId: string; kinds: CampusKind[]; start
   const patch = (key: number, p: Partial<CampusRoom>) => setRooms(rooms.map((r) => (r.key === key ? { ...r, ...p } : r)));
   const input = (): CampusInput => ({
     ...info, hostel_type: hostel ? info.hostel_type : null, name: info.name.trim(), floors,
-    rooms: rooms.map((r) => ({ id: r.id, floor: r.floor, name: cleanName(r.name), ...(hostel ? { beds: r.beds } : { benches: r.benches, per_bench: r.per_bench }) })),
+    rooms: rooms.map((r) => ({ id: r.id, floor: r.floor, name: cleanName(r.name), ...(hostel ? { beds: r.beds } : {}) })), // a college room's benches are set on its own page
   });
 
   const problem = (s: number) => {
@@ -118,6 +118,8 @@ export const CampusForm: React.FC<{ branchId: string; kinds: CampusKind[]; start
     setStep(to);
   };
   const save = async () => {
+    const p = problem(0) || problem(1);
+    if (p) return setError(p);
     setBusy(true);
     setError('');
     try {
@@ -128,12 +130,13 @@ export const CampusForm: React.FC<{ branchId: string; kinds: CampusKind[]; start
     }
   };
 
-  const steps = ['Details', 'Floors and rooms', hostel ? 'Bed capacity' : 'Bench capacity'];
+  const steps = hostel ? ['Details', 'Floors and rooms', 'Bed capacity'] : ['Details', 'Floors and rooms'];
+  const last = steps.length - 1;
   const floorList = [...Array(floors).keys()];
   const stepButton = 'w-9 h-9 rounded-xl border border-[#ded9cf] bg-white inline-flex items-center justify-center text-slate-600 hover:text-[#a3161b] disabled:opacity-40';
   return (
     <div className="space-y-5 max-w-7xl mx-auto">
-      <PageHead title={campus ? `Edit ${campus.name}` : 'Add campus'} sub={`Step ${step + 1} of 3 · ${steps[step]}`} onBack={step ? () => go(step - 1) : onCancel} />
+      <PageHead title={campus ? `Edit ${campus.name}` : 'Add campus'} sub={`Step ${step + 1} of ${steps.length} · ${steps[step]}`} onBack={step ? () => go(step - 1) : onCancel} />
       <ol className="flex flex-wrap gap-2">
         {steps.map((s, i) => (
           <li key={s}>
@@ -224,7 +227,7 @@ export const CampusForm: React.FC<{ branchId: string; kinds: CampusKind[]; start
       {error && <p role="alert" className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">{error}</p>}
       <div className="flex flex-wrap gap-3">
         {step > 0 && <button type="button" onClick={() => go(step - 1)} className={secondary}>Back</button>}
-        {step < 2
+        {step < last
           ? <button type="button" onClick={() => go(step + 1)} className={primary}>Next</button>
           : <button type="button" disabled={busy} onClick={save} className={primary}>{busy ? 'Saving…' : 'Save campus'}</button>}
         <button type="button" onClick={onCancel} className={secondary}>Cancel</button>

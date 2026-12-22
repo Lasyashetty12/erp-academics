@@ -22,7 +22,9 @@ export const ROOM_WALL_COLOR = '#e2e8f0';
 export const ROOM_BLACKBOARD_COLOR = '#14532d';
 export const ROOM_TABLE_COLOR = '#a16207';
 
-export function RoomShell({ roomWidth, roomDepth }: { roomWidth: number; roomDepth: number }) {
+// `open` leaves out the back wall and lowers the side walls, so no bench is hidden.
+export function RoomShell({ roomWidth, roomDepth, open = false }: { roomWidth: number; roomDepth: number; open?: boolean }) {
+  const sideHeight = open ? 0.5 : 2.2;
   return (
     <group>
       {/* Floor */}
@@ -32,17 +34,19 @@ export function RoomShell({ roomWidth, roomDepth }: { roomWidth: number; roomDep
       </mesh>
 
       {/* Back wall (behind the last row) */}
-      <mesh position={[0, 1.1, roomDepth - 0.2]} castShadow>
-        <boxGeometry args={[roomWidth + 0.6, 2.2, 0.06]} />
-        <meshStandardMaterial color={ROOM_WALL_COLOR} />
-      </mesh>
+      {!open && (
+        <mesh position={[0, 1.1, roomDepth - 0.2]} castShadow>
+          <boxGeometry args={[roomWidth + 0.6, 2.2, 0.06]} />
+          <meshStandardMaterial color={ROOM_WALL_COLOR} />
+        </mesh>
+      )}
       {/* Side walls */}
-      <mesh position={[-roomWidth / 2 - 0.3, 1.1, roomDepth / 2 - 0.4]} castShadow>
-        <boxGeometry args={[0.06, 2.2, roomDepth + 0.8]} />
+      <mesh position={[-roomWidth / 2 - 0.3, sideHeight / 2, roomDepth / 2 - 0.4]} castShadow>
+        <boxGeometry args={[0.06, sideHeight, roomDepth + 0.8]} />
         <meshStandardMaterial color={ROOM_WALL_COLOR} />
       </mesh>
-      <mesh position={[roomWidth / 2 + 0.3, 1.1, roomDepth / 2 - 0.4]} castShadow>
-        <boxGeometry args={[0.06, 2.2, roomDepth + 0.8]} />
+      <mesh position={[roomWidth / 2 + 0.3, sideHeight / 2, roomDepth / 2 - 0.4]} castShadow>
+        <boxGeometry args={[0.06, sideHeight, roomDepth + 0.8]} />
         <meshStandardMaterial color={ROOM_WALL_COLOR} />
       </mesh>
 

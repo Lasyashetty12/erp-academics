@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { getBatchColor, batchKey } from '../utils/batchColor';
 import { TouchActionFix } from './three/TouchActionFix';
 import {
-  Bench, SeatInfo, EMPTY_SEAT_COLOR, ABSENT_SEAT_COLOR,
+  Bench, SeatInfo, DAMAGED_COLOR, EMPTY_SEAT_COLOR, ABSENT_SEAT_COLOR,
   computeRoomFootprint, RoomFootprint, SEAT_SIZE, BENCH_SUBROW_GAP
 } from './three/Bench';
 import { RoomShell } from './three/RoomShell';
@@ -27,22 +27,23 @@ import { RoomShell } from './three/RoomShell';
 export type { SeatInfo };
 
 function Room({
-  benches, seatsPerBench, seatsByBench, footprint, showAttendance, onSeatClick
+  benches, seatsPerBench, seatsByBench, footprint, showAttendance, onSeatClick, damaged, onBenchClick, open
 }: {
   benches: number; seatsPerBench: number; seatsByBench: Map<number, Map<number, SeatInfo>>;
   footprint: RoomFootprint; showAttendance: boolean; onSeatClick?: (seat: SeatInfo) => void;
+  damaged?: number[]; onBenchClick?: (benchNumber: number) => void; open?: boolean;
 }) {
   const { roomWidth, roomDepth, benchPositions } = footprint;
 
   return (
     <group>
-      <RoomShell roomWidth={roomWidth} roomDepth={roomDepth} />
+      <RoomShell roomWidth={roomWidth} roomDepth={roomDepth} open={open} />
 
       {/* Benches */}
       {Array.from({ length: benches }).map((_, idx) => {
         const benchNumber = idx + 1;
         const pos = benchPositions[idx];
-        return (
+        const bench = (
           <Bench
             key={benchNumber}
             seatsPerBench={seatsPerBench}
@@ -53,7 +54,22 @@ function Room({
             rowGap={BENCH_SUBROW_GAP}
             showAttendance={showAttendance}
             onSeatClick={onSeatClick}
+            damaged={damaged?.includes(benchNumber)}
           />
+        );
+        if (!onBenchClick) return bench;
+        return (
+          <group key={benchNumber}
+            onClick={(e) => { e.stopPropagation(); if (e.delta < 6) onBenchClick(benchNumber); /* a longer move was turning the room */ }}
+            onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer'; }}
+            onPointerOut={() => { document.body.style.cursor = 'auto'; }}>
+            {bench}
+            {/* invisible box, so a click between the chairs still finds the bench */}
+            <mesh position={[pos.x, SEAT_SIZE * 0.5, pos.z + SEAT_SIZE * 0.05]}>
+              <boxGeometry args={[seatsPerBench * SEAT_SIZE, SEAT_SIZE, SEAT_SIZE]} />
+              <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+            </mesh>
+          </group>
         );
       })}
     </group>
@@ -63,14 +79,17 @@ function Room({
 // Positions the camera to frame the whole room once (and again whenever the
 // room's dimensions change, e.g. switching to a room with a different bench
 // count) rather than a single hand-tuned camera that only suits one size.
-function FitCamera({ width, depth, controlsRef }: { width: number; depth: number; controlsRef: React.RefObject<any>; }) {
-  const { camera } = useThree();
+function FitCamera({ width, depth, controlsRef, open }: { width: number; depth: number; controlsRef: React.RefObject<any>; open?: boolean }) {
+  const { camera, size } = useThree();
+  const aspect = open ? size.width / Math.max(size.height, 1) : 0; // refit the open view when its shape changes
   useEffect(() => {
     const persp = camera as THREE.PerspectiveCamera;
-    const span = Math.max(width, depth, 2);
-    const dist = span * 1.05 + 1.6;
-    const center = new THREE.Vector3(0, 0, depth / 2);
-    persp.position.set(center.x + 0.3, dist * 0.72, center.z + dist * 0.85);
+    // The open view looks down steeply and fits the room to the shape of the canvas.
+    const span = open ? Math.max(depth + 1, (width + 1) / aspect, 2) : Math.max(width, depth, 2);
+    const dist = open ? span * 1.2 + 0.8 : span * 1.05 + 1.6;
+    const center = new THREE.Vector3(0, 0, open ? depth / 2 - 0.4 : depth / 2);
+    if (open) persp.position.set(0, dist * 0.87, center.z + dist * 0.5);
+    else persp.position.set(center.x + 0.3, dist * 0.72, center.z + dist * 0.85);
     persp.near = Math.max(0.05, dist / 100);
     persp.far = dist * 10;
     persp.lookAt(center);
@@ -80,7 +99,7 @@ function FitCamera({ width, depth, controlsRef }: { width: number; depth: number
       controlsRef.current.update();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [width, depth]);
+  }, [width, depth, aspect, open]);
   return null;
 }
 
@@ -91,7 +110,12 @@ export const ExamSeatingView3D: React.FC<{
   showAttendance?: boolean;
   onSeatClick?: (seat: SeatInfo) => void;
   heightPx?: number;
-}> = ({ benches, seatsPerBench, seats, showAttendance = true, onSeatClick, heightPx = 420 }) => {
+  columns?: number | null;
+  damaged?: number[]; // bench numbers
+  onBenchClick?: (benchNumber: number) => void;
+  emptyLabel?: string;
+  open?: boolean; // no back wall, seen from above: every bench is visible
+}> = ({ benches, seatsPerBench, seats, showAttendance = true, onSeatClick, heightPx = 420, columns, damaged, onBenchClick, emptyLabel = 'Empty', open }) => {
   const benchCount = Math.max(1, Math.round(benches));
   const seatsPerBenchN = Math.max(1, Math.round(seatsPerBench));
 
@@ -110,7 +134,7 @@ export const ExamSeatingView3D: React.FC<{
   // count-derived guess. Same footprint math used by every 3D scene in the
   // app (see computeRoomFootprint), so this view and the building overview
   // never size a room differently.
-  const footprint = useMemo(() => computeRoomFootprint(benchCount, seatsPerBenchN), [benchCount, seatsPerBenchN]);
+  const footprint = useMemo(() => computeRoomFootprint(benchCount, seatsPerBenchN, columns), [benchCount, seatsPerBenchN, columns]);
   const { roomWidth, roomDepth } = footprint;
 
   const controlsRef = useRef<any>(null);
@@ -150,9 +174,12 @@ export const ExamSeatingView3D: React.FC<{
               footprint={footprint}
               showAttendance={showAttendance}
               onSeatClick={onSeatClick}
+              damaged={damaged}
+              onBenchClick={onBenchClick}
+              open={open}
             />
           </Suspense>
-          <FitCamera width={roomWidth} depth={roomDepth} controlsRef={controlsRef} />
+          <FitCamera width={roomWidth} depth={roomDepth} controlsRef={controlsRef} open={open} />
           <TouchActionFix />
           <OrbitControls
             ref={controlsRef}
@@ -174,8 +201,14 @@ export const ExamSeatingView3D: React.FC<{
         ))}
         <div className="flex items-center gap-1.5 text-slate-500">
           <span className="w-2.5 h-2.5 rounded-sm" style={{ background: EMPTY_SEAT_COLOR }} />
-          Empty
+          {emptyLabel}
         </div>
+        {(onBenchClick || !!damaged?.length) && (
+          <div className="flex items-center gap-1.5 text-slate-500">
+            <span className="w-2.5 h-2.5 rounded-sm" style={{ background: DAMAGED_COLOR }} />
+            Damaged ({damaged?.length || 0})
+          </div>
+        )}
         {showAttendance && anyAttendanceTaken && (
           <div className="flex items-center gap-1.5 text-rose-600 font-semibold">
             <span className="w-2.5 h-2.5 rounded-sm" style={{ background: ABSENT_SEAT_COLOR }} />

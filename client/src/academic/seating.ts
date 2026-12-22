@@ -1,4 +1,4 @@
-import { Classroom } from './classrooms';
+import { Classroom, workingBenches } from './classrooms';
 import { SectionDef, Student } from './sampleData';
 
 // Seating rules (benches normally have 3 seats):
@@ -14,8 +14,8 @@ export const PATTERNS: [SeatPattern, string, string][] = [['zigzag', 'Zig-zag', 
 export interface Seat { bench: number; side: number; row: number; col: number; label: string; student?: Student; group?: Group; lt?: boolean }
 export interface RoomPlan { room: Classroom; cols: number; seats: Seat[]; count: number }
 
-export const benchCols = (room: Classroom) => Math.min(Math.max(room.benches, 1), 3); // 3 columns of benches
-export const seatsFor = (room: Classroom, twoGroups: boolean) => room.benches * (twoGroups || room.perBench === 1 ? room.perBench : Math.ceil(room.perBench / 2));
+export const benchCols = (room: Classroom) => Math.min(Math.max(room.benches, 1), room.columns || 3); // columns set in Blueprint, 3 by default
+export const seatsFor = (room: Classroom, twoGroups: boolean) => workingBenches(room) * (twoGroups || room.perBench === 1 ? room.perBench : Math.ceil(room.perBench / 2));
 
 export const buildSeating = (rooms: Classroom[], secs: SectionDef[], studentsOf: (sectionId: string) => Student[], lt: Group = '2nd', pattern: SeatPattern = 'zigzag') => {
   const q: Record<Group, Student[]> = { '1st': [], '2nd': [] };
@@ -26,6 +26,7 @@ export const buildSeating = (rooms: Classroom[], secs: SectionDef[], studentsOf:
   const plans: RoomPlan[] = rooms.map((room) => {
     const cols = benchCols(room); const seats: Seat[] = [];
     for (let b = 0; b < room.benches; b++) {
+      if (room.damaged.includes(b + 1)) continue; // a damaged bench has no seats
       const row = Math.floor(b / cols), col = b % cols;
       for (let s = 0; s < room.perBench; s++) seats.push({ bench: b, side: s, row, col, label: `${row + 1}-${col + 1}${room.perBench > 1 ? 'LMR'[s] || String(s + 1) : ''}` });
     }

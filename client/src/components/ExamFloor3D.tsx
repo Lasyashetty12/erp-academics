@@ -33,6 +33,9 @@ export interface FloorRoom {
   roomNumber: string;
   floor: number;
   benches: number;
+  // Set in Blueprint; without them benches stand in 3 columns and none is damaged.
+  benchColumns?: number | null;
+  damagedBenches?: number[];
   seatsPerBench: number;
   capacity: number;
   studentsAssigned: number;
@@ -85,7 +88,7 @@ const STATUS_LABEL: Record<RoomStatus, string> = {
 };
 
 function benchAvailability(room: FloorRoom) {
-  const benches = Math.max(1, room.benches);
+  const benches = Math.max(1, room.benches) - (room.damagedBenches?.length || 0);
   const seatsPerBench = Math.max(1, room.seatsPerBench);
   const occupiedBenches = Math.min(benches, Math.ceil(room.studentsAssigned / seatsPerBench));
   return { occupiedBenches, availableBenches: benches - occupiedBenches };
@@ -171,7 +174,7 @@ function computeLayout(rooms: FloorRoom[]): SceneLayout {
   const rowRoomsList: FloorRoom[][] = [];
   for (let i = 0; i < rowCount; i++) rowRoomsList.push(rooms.slice(i * ROOMS_PER_ROW, (i + 1) * ROOMS_PER_ROW));
 
-  const rowFootprints = rowRoomsList.map((rs) => rs.map((r) => computeRoomFootprint(r.benches, r.seatsPerBench)));
+  const rowFootprints = rowRoomsList.map((rs) => rs.map((r) => computeRoomFootprint(r.benches, r.seatsPerBench, r.benchColumns)));
 
   // A room's on-screen footprint is (roomWidth + 0.6) wide and
   // (roomDepth + 0.8) deep — the same padding RoomShell adds around the
@@ -285,6 +288,7 @@ function ClassroomBlock({
                 seatSize={SEAT_SIZE}
                 rowGap={BENCH_SUBROW_GAP}
                 showAttendance
+                damaged={room.damagedBenches?.includes(benchNumber)}
               />
             );
           })}

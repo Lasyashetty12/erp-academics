@@ -57,10 +57,10 @@ export interface RoomFootprint {
 // ExamSeatingView3D always has: a room wide enough for its benches (up to
 // TARGET_BENCH_COLUMNS wide) and deep enough for however many rows that
 // takes, never a fixed cube regardless of bench count.
-export function computeRoomFootprint(benchCount: number, seatsPerBench: number): RoomFootprint {
+export function computeRoomFootprint(benchCount: number, seatsPerBench: number, columns?: number | null): RoomFootprint {
   const benches = Math.max(1, Math.round(benchCount));
   const seatsPerBenchN = Math.max(1, Math.round(seatsPerBench));
-  const cols = Math.max(1, Math.min(TARGET_BENCH_COLUMNS, benches));
+  const cols = Math.max(1, Math.min(columns || TARGET_BENCH_COLUMNS, benches));
   const rows = Math.ceil(benches / cols);
   const benchRowCount = Math.ceil(seatsPerBenchN / MAX_SEATS_PER_BENCH_ROW);
   const benchWidth = Math.min(seatsPerBenchN, MAX_SEATS_PER_BENCH_ROW) * SEAT_SIZE;
@@ -100,6 +100,7 @@ export interface SeatInfo {
 export const EMPTY_SEAT_COLOR = '#cbd5e1';
 export const ABSENT_SEAT_COLOR = '#dc2626';
 export const UNBATCHED_SEAT_COLOR = '#7c3aed';
+export const DAMAGED_COLOR = '#b91c1c';
 const DESK_COLOR = '#8a5a2b';
 const DESK_LEG_COLOR = '#4b3312';
 
@@ -130,12 +131,12 @@ function chunkSeatRows(seatsPerBench: number, seatsByNumber: Map<number, SeatInf
 // --- Full-detail seat: a small chair (pan + backrest + 4 legs), used by the
 // dedicated per-room seating view where there's room to actually see it. ---
 export function Seat({
-  seat, x, z, size, showAttendance, onClick
+  seat, x, z, size, showAttendance, onClick, damaged
 }: {
   seat: SeatInfo | undefined; x: number; z: number; size: number;
-  showAttendance: boolean; onClick?: (seat: SeatInfo) => void;
+  showAttendance: boolean; onClick?: (seat: SeatInfo) => void; damaged?: boolean;
 }) {
-  const color = seatFillColor(seat, showAttendance);
+  const color = damaged ? DAMAGED_COLOR : seatFillColor(seat, showAttendance);
   const clickable = !!(seat && seat.studentId && onClick);
   const seatH = size * 0.4;
   return (
@@ -166,16 +167,17 @@ export function Seat({
 // A full bench: a wood desk plus its (at most 3-per-row) seats, used by the
 // dedicated per-room seating view.
 export function Bench({
-  seatsPerBench, seatsByNumber, x, z, seatSize, rowGap, onSeatClick, showAttendance
+  seatsPerBench, seatsByNumber, x, z, seatSize, rowGap, onSeatClick, showAttendance, damaged
 }: {
   seatsPerBench: number; seatsByNumber: Map<number, SeatInfo>; x: number; z: number;
-  seatSize: number; rowGap: number; showAttendance: boolean; onSeatClick?: (seat: SeatInfo) => void;
+  seatSize: number; rowGap: number; showAttendance: boolean; onSeatClick?: (seat: SeatInfo) => void; damaged?: boolean;
 }) {
   const rows = chunkSeatRows(seatsPerBench, seatsByNumber);
   const width = Math.min(seatsPerBench, MAX_SEATS_PER_BENCH_ROW) * seatSize;
   const deskH = seatSize * 0.4;
   return (
-    <group position={[x, 0, z]}>
+    // a damaged bench is red and leans to one side
+    <group position={[x, damaged ? 0.06 : 0, z]} rotation={[0, 0, damaged ? 0.12 : 0]}>
       {rows.map((row, rIdx) => {
         const rz = rIdx * rowGap;
         return (
@@ -204,6 +206,7 @@ export function Bench({
                   size={seatSize}
                   showAttendance={showAttendance}
                   onClick={onSeatClick}
+                  damaged={damaged}
                 />
               );
             })}

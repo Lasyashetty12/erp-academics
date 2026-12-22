@@ -29,6 +29,7 @@ export const Room3D: React.FC<{ plan: RoomPlan; color: (s: Seat) => string; onSe
                 return (
                   <div key={b} style={{ position: 'absolute', left: x, top: y, width: bw, height: bd, transformStyle: 'preserve-3d' }}>
                     <div style={{ position: 'absolute', inset: 0, background: '#e9d7b5', border: '1px solid #b8955a', borderRadius: 3, transform: `translateZ(${BH}px)`, display: 'flex', gap: 0, padding: 4, boxSizing: 'border-box' }}>
+                      {room.damaged.includes(b + 1) && <span style={{ margin: 'auto', fontSize: 10, fontWeight: 700, color: '#b91c1c' }}>Damaged</span>}
                       {seats.filter((s) => s.bench === b).map((s) => {
                         const c = color(s);
                         return (
