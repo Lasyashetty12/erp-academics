@@ -16,9 +16,12 @@ from apps.accounts.models import Role
 from apps.common.permissions import roles
 
 from .common import IsStaff, error
+from .hostel import free_bed_for, bed_problem
 from .models import Campus, HostelBed, HostelRoom
 
 CanAllot = roles(Role.ADMIN, Role.PRINCIPAL, Role.WARDEN, Role.HEAD_WARDEN)
+# Only a warden puts a student in a room: a hostel request waits for the warden's approval.
+CanApprove = roles(Role.WARDEN, Role.HEAD_WARDEN)
 
 
 def _student_row(sp):
@@ -117,7 +120,7 @@ class UnallocatedView(APIView):
 
 
 class BedAllocateView(APIView):
-    permission_classes = [CanAllot]
+    permission_classes = [CanApprove]
 
     def post(self, request, pk):
         sid = str((request.data or {}).get("student_id") or "")
@@ -155,3 +158,51 @@ class BedVacateView(APIView):
                 StudentProfile.objects.filter(pk=bed.student_id).update(residence_status="NON_RESIDENT")
             HostelBed.objects.filter(pk=bed.pk).update(student=None)
         return Response({"success": True, "message": "Bed vacated successfully."})
+
+
+class RequestApproveView(APIView):
+    """The warden approves a hostel request: the student gets the chosen bed, or the first free one in a matching hostel."""
+
+    permission_classes = [CanApprove]
+
+    def post(self, request, pk):
+        bed_id = str((request.data or {}).get("bed_id") or "")
+        with transaction.atomic():
+            sp = StudentProfile.objects.select_for_update().select_related("user", "school_class").filter(pk=pk).first()
+            if sp is None:
+                return error("Student not found.", status.HTTP_404_NOT_FOUND)
+            if sp.residence_status != "RESIDENT" or not sp.user.is_active:
+                return error("This student has no hostel request.")
+            if HostelBed.objects.filter(student=sp).exists():
+                return error("This student already has a bed.")
+            if bed_id:
+                if not bed_id.isdigit():
+                    return error("bed_id must be a number.")
+                bed = HostelBed.objects.select_for_update().select_related("room__campus").filter(pk=int(bed_id)).first()
+                if bed is None:
+                    return error("Bed not found.", status.HTTP_404_NOT_FOUND)
+                problem = bed_problem(sp, bed)
+                if problem:
+                    return error(problem)
+            else:
+                bed = free_bed_for(sp)
+                if bed is None:
+                    return error("No free bed in a matching hostel. Add rooms in Blueprint, or choose a bed.")
+            HostelBed.objects.filter(pk=bed.pk).update(student_id=sp.id)
+        where = f"{bed.room.campus.name}, Room {bed.room.name}, Bed {bed.position + 1}"
+        return Response({"success": True, "message": f"Approved. {sp.user.full_name} is in {where}.", "bed": where})
+
+
+class RequestRejectView(APIView):
+    """The warden turns a hostel request down: the student is no longer marked as staying in the hostel."""
+
+    permission_classes = [CanApprove]
+
+    def post(self, request, pk):
+        sp = StudentProfile.objects.select_related("user").filter(pk=pk).first()
+        if sp is None:
+            return error("Student not found.", status.HTTP_404_NOT_FOUND)
+        if sp.residence_status != "RESIDENT" or HostelBed.objects.filter(student=sp).exists():
+            return error("This student has no waiting hostel request.")
+        StudentProfile.objects.filter(pk=sp.pk).update(residence_status="NON_RESIDENT")
+        return Response({"success": True, "message": f"Request of {sp.user.full_name} rejected."})

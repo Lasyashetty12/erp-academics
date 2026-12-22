@@ -27,29 +27,26 @@ def free_bed_for(sp: StudentProfile):
 
 
 def place(sp: StudentProfile) -> None:
-    """Give a bed to a resident without one, or free the bed of someone who no longer stays."""
-    bed = HostelBed.objects.filter(student=sp).first()
+    """Free the bed of a student who no longer stays in the hostel (or was deactivated).
+
+    A resident without a bed is a hostel request: the warden approves it (``approve_request``), and only then
+    is a bed given. Nothing here ever seats a student by itself."""
     if wants_bed(sp):
-        if bed is None:
-            free = free_bed_for(sp)
-            if free is not None:
-                free.student = sp
-                free.save(update_fields=["student"])
-    elif bed is not None:
+        return
+    bed = HostelBed.objects.filter(student=sp).first()
+    if bed is not None:
         bed.student = None
         bed.save(update_fields=["student"])
 
 
-def place_everyone() -> None:
-    """After hostel rooms change: seat every resident who has no bed yet."""
-    with transaction.atomic():
-        waiting = (
-            StudentProfile.objects.select_related("user")
-            .filter(residence_status="RESIDENT", user__is_active=True, hostel_bed__isnull=True)
-            .order_by("school_class__code", "roll_number")
-        )
-        for sp in waiting:
-            place(sp)
+def bed_problem(sp: StudentProfile, bed: HostelBed):
+    """Why this student cannot take this bed, or None."""
+    if bed.student_id and bed.student_id != sp.id:
+        return "This bed is already occupied."
+    kind = hostel_type_for(sp)
+    if kind and bed.room.campus.hostel_type and bed.room.campus.hostel_type != kind:
+        return f"{bed.room.campus.name} is a {bed.room.campus.hostel_type.lower()} hostel."
+    return None
 
 
 def bed_name(beds_in_room: int, position: int) -> str:

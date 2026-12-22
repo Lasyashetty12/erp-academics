@@ -103,41 +103,67 @@ def test_blueprint_validation_messages(principal):
 
 # ---------- hostel beds follow the student records ----------
 
+def approve(user, student, **body):
+    return client_for(user).post(f"/api/hostel/requests/{student.id}/approve", body, format="json")
+
+
 @pytest.mark.django_db
-def test_residents_get_beds_by_gender_and_lose_them_when_leaving(principal, school_class):
+def test_hostel_request_waits_for_the_warden_then_gets_a_bed_by_gender(principal, warden, school_class):
     boy = resident("boy", school_class, 1)
     girl = resident("girl", school_class, 2, gender="Female")
     c = client_for(principal)
     c.post("/api/blueprint/campuses", hostel(), format="json")
-    assert HostelBed.objects.get(student=boy).room.campus.hostel_type == "BOYS"
-    assert not HostelBed.objects.filter(student=girl).exists()  # no girls hostel yet
     c.post("/api/blueprint/campuses", hostel("Girls Hostel", kind="GIRLS"), format="json")
+    # adding hostel rooms or students never seats anyone by itself
+    assert not HostelBed.objects.filter(student__in=[boy, girl]).exists()
+    # the principal cannot approve, only a warden can
+    assert approve(principal, boy).status_code == 403
+    res = approve(warden, boy)
+    assert res.status_code == 200, res.content
+    assert HostelBed.objects.get(student=boy).room.campus.hostel_type == "BOYS"
+    assert approve(warden, boy).status_code == 400  # already has a bed
+    assert approve(warden, girl).status_code == 200
     assert HostelBed.objects.get(student=girl).room.campus.hostel_type == "GIRLS"
-    # A new resident is placed at once; one who moves out frees the bed.
+    # a new resident waits again; one who moves out frees the bed
     late = resident("late", school_class, 3)
-    assert HostelBed.objects.filter(student=late).exists()
+    assert not HostelBed.objects.filter(student=late).exists()
     boy.residence_status = "NON_RESIDENT"
     boy.save()
     assert not HostelBed.objects.filter(student=boy).exists()
 
 
 @pytest.mark.django_db
+def test_warden_can_choose_the_bed_or_reject(principal, warden, school_class):
+    a, b = resident("a", school_class, 1), resident("b", school_class, 2)
+    client_for(principal).post("/api/blueprint/campuses", hostel(beds=2, rooms=1), format="json")
+    last = HostelBed.objects.order_by("-position").first()
+    res = approve(warden, a, bed_id=str(last.id))
+    assert res.status_code == 200 and HostelBed.objects.get(student=a).position == 1
+    assert approve(warden, b, bed_id=str(last.id)).status_code == 400  # taken
+    assert client_for(principal).post(f"/api/hostel/requests/{b.id}/reject").status_code == 403
+    assert client_for(warden).post(f"/api/hostel/requests/{b.id}/reject").status_code == 200
+    b.refresh_from_db()
+    assert b.residence_status == "NON_RESIDENT"
+    assert approve(warden, b).status_code == 400  # no request any more
+
+
+@pytest.mark.django_db
 def test_students_list_shows_hostel_bed_for_hostel_requests(principal, warden, school_class):
     sp = resident("boy", school_class, 1)
     client_for(principal).post("/api/blueprint/campuses", hostel(), format="json")
-    res = client_for(warden).get("/api/students?residence_status=RESIDENT")
-    assert res.status_code == 200
-    row = res.json()["students"][0]
-    assert row["id"] == str(sp.id)
+    row = client_for(warden).get("/api/students?residence_status=RESIDENT").json()["students"][0]
+    assert row["id"] == str(sp.id) and not row["hostel_bed_number"]  # still waiting for approval
+    approve(warden, sp)
+    row = client_for(warden).get("/api/students?residence_status=RESIDENT").json()["students"][0]
     assert row["hostel_bed_number"] == "Boys Hostel A, Room 100, Bed 1"
 
 
 @pytest.mark.django_db
-def test_room_with_students_cannot_lose_beds(principal, school_class):
-    resident("a", school_class, 1)
-    resident("b", school_class, 2)
+def test_room_with_students_cannot_lose_beds(principal, warden, school_class):
+    a, b = resident("a", school_class, 1), resident("b", school_class, 2)
     c = client_for(principal)
     made = c.post("/api/blueprint/campuses", hostel(rooms=1), format="json").json()["campus"]
+    assert approve(warden, a).status_code == 200 and approve(warden, b).status_code == 200
     body = hostel(rooms=1, beds=1)
     body["rooms"][0]["id"] = made["rooms"][0]["id"]
     res = c.put(f"/api/blueprint/campuses/{made['id']}", body, format="json")
@@ -149,6 +175,7 @@ def test_room_shuffle_swaps_two_students(principal, warden, school_class):
     a, b = resident("a", school_class, 1), resident("b", school_class, 2)
     made = client_for(principal).post("/api/blueprint/campuses", hostel(beds=1), format="json").json()["campus"]
     r0, r1 = made["rooms"][0]["id"], made["rooms"][1]["id"]
+    assert approve(warden, a).status_code == 200 and approve(warden, b).status_code == 200
     assert HostelBed.objects.get(student=a).room_id == int(r0)
     res = client_for(warden).post("/api/hostel/placements", {"placements": [
         {"student_id": str(a.id), "room_id": r1, "position": 0},
@@ -164,6 +191,7 @@ def test_hostel_records_tab_allots_and_vacates(principal, warden, school_class):
     a = resident("a", school_class, 1)
     made = client_for(principal).post("/api/blueprint/campuses", hostel(beds=2, rooms=1), format="json").json()["campus"]
     w = client_for(warden)
+    assert approve(warden, a).status_code == 200
     h = w.get("/api/hostel/hierarchy").json()
     assert [b["student_id"] for b in h["beds"]] == [str(a.id), None]
     assert h["rooms"][0]["block_id"] == made["id"] and h["beds"][0]["student_name"] == "a"

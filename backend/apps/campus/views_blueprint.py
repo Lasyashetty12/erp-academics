@@ -14,7 +14,6 @@ from apps.accounts.models import Role
 from apps.timetable.models import TimetableEntry
 
 from .common import IsStaff, error, text, whole
-from .hostel import place_everyone
 from .models import Campus, CampusClassroom, HostelBed, HostelRoom
 
 MAX_FLOORS = 12
@@ -226,8 +225,6 @@ class CampusListView(APIView):
                 _save(campus, cleaned)
         except BlueprintError as exc:
             return error(exc.message, exc.code)
-        if kind == Campus.Kind.HOSTEL:
-            place_everyone()
         return Response({"campus": serialize_campus(campuses_queryset().get(pk=campus.pk))}, status=status.HTTP_201_CREATED)
 
 
@@ -246,8 +243,6 @@ class CampusDetailView(APIView):
                 _save(campus, cleaned)
         except BlueprintError as exc:
             return error(exc.message, exc.code)
-        if campus.kind == Campus.Kind.HOSTEL:
-            place_everyone()
         return Response({"campus": serialize_campus(campuses_queryset().get(pk=campus.pk))})
 
     def delete(self, request, pk):
