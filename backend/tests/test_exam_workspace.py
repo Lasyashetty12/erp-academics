@@ -252,3 +252,34 @@ def test_removing_the_exam_removes_its_calendar_date(setup):
     save_exam(setup)
     client_for(setup["office"]).delete("/api/exam-workspace/plan")
     assert ExamPlan.objects.count() == 0 and CalendarEvent.objects.count() == 0
+
+
+def test_exam_papers_come_from_the_question_paper_generator(setup):
+    from qpaper.models import Paper
+
+    s = setup
+    other = SchoolClass.objects.get(code="11A")
+    long_paper = Paper.objects.create(name="Physics 2nd PU", duration_min=180, klass="12", structure={"subjects": []})
+    short_paper = Paper.objects.create(name="Physics 1st PU", duration_min=90, klass="11", structure={"subjects": []})
+    c = client_for(s["office"])
+    body = plan_body(s)
+    body["plan"]["sectionIds"] = [str(s["class"].id), str(other.id)]
+    body["plan"]["papers"] = [
+        {"id": str(long_paper.id), "sectionIds": [str(s["class"].id)]},
+        {"id": str(short_paper.id), "sectionIds": [str(other.id)]},
+    ]
+    res = c.put("/api/exam-workspace/plan", body, format="json")
+    assert res.status_code == 200, res.content
+    plan = res.json()["plan"]
+    assert plan["durationMin"] == 180  # the longest paper decides, not the 120 sent
+    assert [(p["name"], p["durationMin"], p["sectionIds"]) for p in plan["papers"]] == [
+        ("Physics 2nd PU", 180, [str(s["class"].id)]), ("Physics 1st PU", 90, [str(other.id)])]
+    # a class in two papers, a class without a paper, and a deleted paper are refused
+    clash = {**body, "plan": {**body["plan"], "papers": [{"id": str(long_paper.id), "sectionIds": [str(s["class"].id), str(other.id)]}, {"id": str(short_paper.id), "sectionIds": [str(other.id)]}]}}
+    assert c.put("/api/exam-workspace/plan", clash, format="json").status_code == 400
+    missing = {**body, "plan": {**body["plan"], "papers": [{"id": str(long_paper.id), "sectionIds": [str(s["class"].id)]}]}}
+    assert c.put("/api/exam-workspace/plan", missing, format="json").status_code == 400
+    gone = {**body, "plan": {**body["plan"], "papers": [{"id": "00000000-0000-0000-0000-000000000000", "sectionIds": [str(s["class"].id), str(other.id)]}]}}
+    assert c.put("/api/exam-workspace/plan", gone, format="json").status_code == 400
+    # the exam office can list the saved papers
+    assert c.get("/api/qpaper/papers/").status_code == 200

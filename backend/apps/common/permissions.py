@@ -23,7 +23,7 @@ class QuestionPaperStaff(BasePermission):
     """The question paper generator is for staff: admins, principals, HODs and teachers."""
 
     message = "The question paper generator is for staff."
-    allowed = ("ADMIN", "PRINCIPAL", "HOD", "TEACHER")
+    allowed = ("ADMIN", "PRINCIPAL", "HOD", "TEACHER", "EXAM_DEPARTMENT")
 
     def has_permission(self, request, view):
         user = request.user

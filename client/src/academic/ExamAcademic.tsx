@@ -6,7 +6,7 @@ import { Staff, SubjectName, TEACHING_SUBJECTS, allSections, getStudents, pct, s
 import { floorName, loadClassroomsFor, totalCapacity } from './classrooms';
 import { loadSites, siteLabel, activeSiteId } from './sites';
 import { onSynced } from './workspace';
-import { ExamPlan, Syllabus, clearPlan, examAttendance, fixPlan, freeFaculty, fmtTime, loadPlan, planStart, savePlan, sectionsFor, todayIso } from './examPlan';
+import { ExamPaper, ExamPlan, SavedPaper, Syllabus, clearPlan, fetchSavedPapers, examAttendance, fixPlan, freeFaculty, fmtTime, loadPlan, planStart, savePlan, sectionsFor, todayIso } from './examPlan';
 import { Room3D } from './Room3D';
 import type { FloorRoom } from '../components/ExamFloor3D';
 const ExamFloor3D = lazyWithRetry(() => import('../components/ExamFloor3D').then((m) => ({ default: m.ExamFloor3D })));
@@ -76,7 +76,7 @@ const StaffLink: React.FC<{ s: Pick<Staff, 'id' | 'name'>; size?: number }> = ({
 );
 
 const spreadDemand = (rooms: number): Record<string, number> => { const d: Record<string, number> = {}; for (let i = 0; i < rooms; i++) { const k = TEACHING_SUBJECTS[i % TEACHING_SUBJECTS.length]; d[k] = (d[k] || 0) + 1; } return d; };
-const newPlan = (): ExamPlan => ({ campus: activeSiteId(), name: 'Grand Test 4', date: todayIso(), start: '09:00', durationMin: 180, syllabus: '2nd', sectionIds: [], roomIds: [], demand: {} });
+const newPlan = (): ExamPlan => ({ campus: activeSiteId(), name: 'Grand Test 4', date: todayIso(), start: '09:00', durationMin: 180, syllabus: '2nd', sectionIds: [], papers: [], roomIds: [], demand: {} });
 
 // ---------- set up: 5 steps ----------
 const STEPS = ['Exam', 'Classes', 'Rooms', 'Seating', 'Faculty'];
@@ -92,14 +92,28 @@ const Setup: React.FC<{ onSaved: () => void; onOpenBlueprint?: () => void }> = (
   const pickCampus = (id: string) => set({ campus: id, roomIds: [], demand: {} });
   const [seatRoom, setSeatRoom] = usePS<string>(T, 'seatroom', '');
   const set = (p: Partial<ExamPlan>) => setPlan((x) => ({ ...x, ...p }));
+  // The papers saved in the Question Paper Generator. The exam lasts as long as its longest paper.
+  const [saved_papers, setSavedPapers] = useState<SavedPaper[] | null>(null);
+  const [papersError, setPapersError] = useState('');
+  useEffect(() => { fetchSavedPapers().then(setSavedPapers).catch((e) => { setPapersError(e?.message || 'Could not load the saved papers.'); setSavedPapers([]); }); }, []);
+  const papers = plan.papers || [];
+  const setPapers = (next: ExamPaper[]) => set({ papers: next, sectionIds: [...new Set(next.flatMap((p) => p.sectionIds))], durationMin: next.length ? Math.max(...next.map((p) => p.durationMin)) : plan.durationMin, roomIds: [], demand: {} });
+  const togglePaper = (sp: SavedPaper) => {
+    if (papers.some((p) => p.id === sp.id)) return setPapers(papers.filter((p) => p.id !== sp.id));
+    // an exam saved before papers existed keeps its classes on the first paper chosen
+    setPapers([...papers, { id: sp.id, name: sp.name, durationMin: sp.duration_min, sectionIds: papers.length ? [] : plan.sectionIds }]);
+  };
+  const togglePaperClass = (paperId: string, sectionId: string) => setPapers(papers.map((p) => (p.id === paperId
+    ? { ...p, sectionIds: p.sectionIds.includes(sectionId) ? p.sectionIds.filter((x) => x !== sectionId) : [...p.sectionIds, sectionId] }
+    : { ...p, sectionIds: p.sectionIds.filter((x) => x !== sectionId) })));  // a class writes one paper only
   const allowed = useMemo(() => sectionsFor(), []);
   const picked = allowed.filter((s) => plan.sectionIds.includes(s.id));
   const chosenRooms = rooms.filter((r) => plan.roomIds.includes(r.id));
   const seating = useMemo(() => buildSeating(chosenRooms, picked, studentsOf, plan.syllabus, plan.pattern), [chosenRooms, picked, plan.syllabus, plan.pattern]);
   const used = seating.plans.filter((p) => p.count > 0);
   const total = Object.values(plan.demand).reduce((a, b) => a + b, 0);
-  const canNext = step === 0 ? !!plan.name.trim() && !!plan.date : step === 1 ? picked.length > 0 : step === 2 ? seating.unplaced === 0 && chosenRooms.length > 0 : true;
-  const hint = step === 1 && !picked.length ? 'Choose at least one class.' : step === 2 && seating.unplaced > 0 ? `${seating.unplaced} students still need a seat. Add a room.` : step === 4 && total !== used.length ? `You need ${used.length} faculty in total, you asked for ${total}.` : '';
+  const canNext = step === 0 ? !!plan.name.trim() && !!plan.date && papers.length > 0 : step === 1 ? picked.length > 0 && papers.every((p) => p.sectionIds.length > 0) : step === 2 ? seating.unplaced === 0 && chosenRooms.length > 0 : true;
+  const hint = step === 0 && !papers.length ? 'Choose at least one question paper.' : step === 1 && papers.some((p) => !p.sectionIds.length) ? `Choose the classes that write ${papers.find((p) => !p.sectionIds.length)!.name}.` : step === 1 && !picked.length ? 'Choose at least one class.' : step === 2 && seating.unplaced > 0 ? `${seating.unplaced} students still need a seat. Add a room.` : step === 4 && total !== used.length ? `You need ${used.length} faculty in total, you asked for ${total}.` : '';
 
   const pickSyllabus = (sy: Syllabus) => set({ syllabus: sy, roomIds: [], demand: {} });
   const autoPick = () => set({ roomIds: autoRooms(rooms, picked, studentsOf, plan.syllabus, plan.pattern), demand: {} });
@@ -145,22 +159,48 @@ const Setup: React.FC<{ onSaved: () => void; onOpenBlueprint?: () => void }> = (
             <div className="lg:col-span-2"><CampusPick value={campus} onChange={pickCampus} /></div>
             <label className="text-xs text-slate-500">Date<input type="date" value={plan.date} onChange={(e) => set({ date: e.target.value })} className={field} /></label>
             <label className="text-xs text-slate-500">Starts at<input type="time" value={plan.start} onChange={(e) => set({ start: e.target.value })} className={field} /></label>
-            <label className="text-xs text-slate-500">How long (minutes)<select value={plan.durationMin} onChange={(e) => set({ durationMin: +e.target.value })} className={field}>{[60, 90, 120, 180, 200, 240].map((m) => <option key={m} value={m}>{m} minutes</option>)}</select></label>
+            <div className="text-xs text-slate-500">How long<p className="mt-1 px-3 py-2.5 rounded-xl border border-dashed border-[#ded9cf] bg-[#faf8f5] text-sm text-slate-900">{papers.length ? `${plan.durationMin} minutes (longest paper)` : 'Set by the papers you choose'}</p></div>
           </div>
+        </Card>
+      )}
+      {step === 0 && (
+        <Card title="Which question papers?" right={<span className="text-xs text-slate-500">{papers.length} chosen</span>}>
+          <p className="text-xs text-slate-500 mb-3">These are the papers saved in the Question Paper Generator. Choose every paper written in this exam. The exam lasts as long as the longest one.</p>
+          {saved_papers === null ? <p className="py-6 text-center text-sm text-slate-500">Loading the saved papers…</p>
+            : papersError ? <p role="alert" className="py-4 text-sm font-semibold text-red-700">{papersError}</p>
+            : saved_papers.length === 0 ? <p className="py-4 text-sm text-slate-600">No saved papers yet. Make a paper in the <b>Question Paper Generator</b> first, then come back here.</p>
+            : (
+              <div className="grid sm:grid-cols-2 gap-3">
+                {saved_papers.map((sp) => { const on = papers.some((p) => p.id === sp.id); return (
+                  <button key={sp.id} type="button" onClick={() => togglePaper(sp)} aria-pressed={on} className={`text-left rounded-xl border px-4 py-3 transition ${on ? 'border-[#a3161b] bg-[#fff6f4] ring-1 ring-[#a3161b]' : 'border-[#ded9cf] bg-white hover:border-[#a3161b]'}`}>
+                    <span className="flex items-start justify-between gap-2"><b className="text-sm text-slate-900">{sp.name}</b>{on && <Check className="w-4 h-4 text-[#a3161b] shrink-0" />}</span>
+                    <span className="mt-1 block text-xs text-slate-500">{[sp.exam_label, sp.klass].filter(Boolean).join(' · ')}</span>
+                    <span className="mt-1 block text-xs text-slate-600"><b>{sp.duration_min} min</b> · {sp.question_count} questions</span>
+                  </button>); })}
+              </div>
+            )}
         </Card>
       )}
 
       {step === 1 && (
-        <Card title="Which classes write it?" right={<span className="flex gap-3 text-xs font-semibold"><button onClick={() => set({ sectionIds: allowed.map((s) => s.id), roomIds: [], demand: {} })} className="text-[#a3161b] hover:underline">Select all</button><button onClick={() => set({ sectionIds: [], roomIds: [], demand: {} })} className="text-slate-500 hover:underline">Clear</button></span>}>
-          {['11', '12', 'LT'].filter((std) => allowed.some((s) => s.std === std)).map((std) => (
-            <div key={std} className="mb-4 last:mb-0">
-              <p className="text-xs font-semibold text-slate-500 mb-2">{std === 'LT' ? 'Long Term (2nd PU paper)' : `${std}th Standard (${std === '11' ? '1st' : '2nd'} PU paper)`}</p>
-              <div className="flex flex-wrap gap-2">
-                {allowed.filter((s) => s.std === std).map((s) => { const on = plan.sectionIds.includes(s.id); return (
-                  <button key={s.id} onClick={() => set({ sectionIds: on ? plan.sectionIds.filter((x) => x !== s.id) : [...plan.sectionIds, s.id], roomIds: [], demand: {} })} className={`px-3 py-2 rounded-xl border text-xs font-semibold text-left ${on ? 'bg-[#a3161b] text-white border-[#a3161b]' : 'bg-white text-slate-700 border-[#ded9cf] hover:border-[#a3161b]'}`}>{s.title}<span className={`block font-normal ${on ? 'text-white/80' : 'text-slate-500'}`}>{s.count} students</span></button>); })}
-              </div>
-            </div>
+        <div className="space-y-4">
+          {papers.map((pp) => (
+            <Card key={pp.id} title={`Which classes write ${pp.name}?`} right={<span className="text-xs text-slate-500">{pp.durationMin} minutes · {pp.sectionIds.length} classes</span>}>
+              {['11', '12', 'LT'].filter((std) => allowed.some((s) => s.std === std)).map((std) => (
+                <div key={std} className="mb-4 last:mb-0">
+                  <p className="text-xs font-semibold text-slate-500 mb-2">{std === 'LT' ? 'Long Term (2nd PU paper)' : `${std}th Standard (${std === '11' ? '1st' : '2nd'} PU paper)`}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {allowed.filter((s) => s.std === std).map((s) => {
+                      const on = pp.sectionIds.includes(s.id); const other = papers.find((o) => o.id !== pp.id && o.sectionIds.includes(s.id));
+                      return (
+                        <button key={s.id} type="button" onClick={() => togglePaperClass(pp.id, s.id)} title={other ? `Writes ${other.name}. Tap to move it to this paper.` : undefined} className={`px-3 py-2 rounded-xl border text-xs font-semibold text-left ${on ? 'bg-[#a3161b] text-white border-[#a3161b]' : other ? 'bg-[#f4f1ec] text-slate-400 border-[#e6e0d6]' : 'bg-white text-slate-700 border-[#ded9cf] hover:border-[#a3161b]'}`}>{s.title}<span className={`block font-normal ${on ? 'text-white/80' : 'text-slate-500'}`}>{other ? `On ${other.name}` : `${s.count} students`}</span></button>);
+                    })}
+                  </div>
+                </div>
+              ))}
+            </Card>
           ))}
+        <Card title="Syllabus and seating">
           {picked.some((s) => s.std === 'LT') && (
             <div className="mt-4 pt-4 border-t border-[#ece4da]">
               <p className="text-xs font-semibold text-slate-700">Which syllabus is the paper on for LT students?</p>
@@ -172,6 +212,7 @@ const Setup: React.FC<{ onSaved: () => void; onOpenBlueprint?: () => void }> = (
           <p className="mt-3 text-[11px] text-slate-500">{(() => { const g = new Set(picked.map((s) => (s.std === '11' ? '1st' : s.std === 'LT' ? plan.syllabus : '2nd'))); return g.size > 1 ? 'You picked 1st PU and 2nd PU papers: they sit on alternate seats, so all 3 seats on a bench are used.' : 'All the classes you picked write the same paper: only 2 students sit on each bench, the middle seat stays empty, and the rest sit in the next room.'; })()}</p>
           <p className="text-xs text-slate-500 mt-2">{picked.length} classes · {picked.reduce((a, s) => a + s.count, 0)} students</p>
         </Card>
+        </div>
       )}
 
       {step === 2 && (

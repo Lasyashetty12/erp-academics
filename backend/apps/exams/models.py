@@ -87,6 +87,9 @@ class ExamPlan(TimeStampedModel):
     syllabus = models.CharField(max_length=3, choices=Syllabus.choices, default=Syllabus.SECOND)
     pattern = models.CharField(max_length=8, choices=Pattern.choices, default=Pattern.ZIGZAG)
     sections = models.ManyToManyField(SchoolClass, related_name="exam_plans")
+    # The question papers (saved in the Question Paper Generator) written in this exam, and which classes write each:
+    # [{"id": paper uuid, "name", "durationMin", "sectionIds": [class ids]}]. The exam lasts as long as its longest paper.
+    papers = models.JSONField(default=list, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )

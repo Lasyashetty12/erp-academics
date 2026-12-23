@@ -10,6 +10,7 @@ import secrets
 from datetime import date as Date
 from datetime import timedelta
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
@@ -86,6 +87,7 @@ def plan_payload(plan):
         "syllabus": plan.syllabus,
         "pattern": plan.pattern,
         "sectionIds": [str(i) for i in plan.sections.order_by("id").values_list("id", flat=True)],
+        "papers": plan.papers or [],
         "roomIds": [str(r.room_id) for r in rooms],
         "demand": {r.department: r.duties.count() for r in plan.duty_requests.all()},
     }
@@ -175,6 +177,41 @@ class StateView(APIView):
         return Response(state_payload(request.user))
 
 
+def _clean_papers(raw, section_ids):
+    """The papers of an exam: each a saved Question Paper Generator paper with the classes that write it."""
+    if not raw:
+        return []
+    if not isinstance(raw, list) or len(raw) > 20:
+        raise ValueError("Choose up to 20 papers.")
+    from qpaper.models import Paper
+
+    out, seen_papers, seen_sections = [], set(), set()
+    for item in raw:
+        pid = str((item or {}).get("id") or "")
+        try:
+            paper = Paper.objects.filter(pk=pid).first()
+        except (ValueError, ValidationError):
+            paper = None
+        if paper is None:
+            raise ValueError("A chosen question paper was deleted. Choose the papers again.")
+        if pid in seen_papers:
+            raise ValueError(f"{paper.name} is chosen twice.")
+        seen_papers.add(pid)
+        sections = [int(s) for s in (item or {}).get("sectionIds") or [] if str(s).isdigit()]
+        if not sections:
+            raise ValueError(f"Choose the classes that write {paper.name}.")
+        if set(sections) - section_ids:
+            raise ValueError(f"{paper.name} has a class that is not part of this exam.")
+        clash = seen_sections & set(sections)
+        if clash:
+            raise ValueError("A class cannot write two papers in the same exam.")
+        seen_sections |= set(sections)
+        out.append({"id": pid, "name": paper.name, "durationMin": paper.duration_min, "sectionIds": [str(s) for s in sections]})
+    if seen_sections != section_ids:
+        raise ValueError("Every class of the exam must write one of the chosen papers.")
+    return out
+
+
 def _clean_plan(data):
     name = str(data.get("name") or "").strip()[:128]
     if not name:
@@ -193,6 +230,9 @@ def _clean_plan(data):
     if not 15 <= duration <= 600:
         raise ValueError("The exam must last between 15 minutes and 10 hours.")
     section_ids = [int(s) for s in data.get("sectionIds") or [] if str(s).isdigit()]
+    papers = _clean_papers(data.get("papers"), set(section_ids))
+    if papers:
+        duration = max(p["durationMin"] for p in papers)  # the exam lasts as long as its longest paper
     room_ids = [int(r) for r in data.get("roomIds") or [] if str(r).isdigit()]
     if not section_ids:
         raise ValueError("Choose at least one class.")
@@ -210,7 +250,7 @@ def _clean_plan(data):
         "name": name, "date": plan_date, "start": start, "duration": duration,
         "syllabus": data.get("syllabus") if data.get("syllabus") in ExamPlan.Syllabus.values else "2nd",
         "pattern": data.get("pattern") if data.get("pattern") in ExamPlan.Pattern.values else "zigzag",
-        "sections": sections, "rooms": [rooms[r] for r in room_ids], "campus": campus,
+        "sections": sections, "rooms": [rooms[r] for r in room_ids], "campus": campus, "papers": papers,
     }
 
 
@@ -291,6 +331,7 @@ class PlanView(APIView):
                 plan.name, plan.date, plan.start_time = cleaned["name"], cleaned["date"], cleaned["start"]
                 plan.duration_min, plan.syllabus, plan.pattern = cleaned["duration"], cleaned["syllabus"], cleaned["pattern"]
                 plan.campus = cleaned["campus"]
+                plan.papers = cleaned["papers"]
                 plan.save()
                 plan.sections.set(cleaned["sections"])
                 kept = [r.id for r in cleaned["rooms"]]

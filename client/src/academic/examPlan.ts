@@ -7,9 +7,13 @@ import { examSave, onExamState } from './workspace';
 
 // The current exam plan, as saved on the server (GET /api/exam-workspace/state fills it).
 export type Syllabus = '1st' | '2nd'; // the paper LT (repeater) classes write; 11th and 12th follow their own class
+/** A question paper saved in the Question Paper Generator that is written in this exam, with the classes that write it. */
+export interface ExamPaper { id: string; name: string; durationMin: number; sectionIds: string[] }
+export interface SavedPaper { id: string; name: string; exam_label: string; klass: string; duration_min: number; question_count: number; date: string | null }
+export const fetchSavedPapers = () => apiFetch<SavedPaper[]>('/qpaper/papers/');
 export interface ExamPlan {
   name: string; date: string; start: string; durationMin: number;
-  campus?: string; /* site id where the exam is conducted */ syllabus: Syllabus; /* LT paper */ pattern?: 'zigzag' | 'ushape'; sectionIds: string[]; roomIds: string[]; demand: Record<string, number>; // demand = faculty wanted from each department
+  campus?: string; /* site id where the exam is conducted */ syllabus: Syllabus; /* LT paper */ pattern?: 'zigzag' | 'ushape'; sectionIds: string[]; papers?: ExamPaper[]; roomIds: string[]; demand: Record<string, number>; // demand = faculty wanted from each department
 }
 export const sectionsFor = () => allSections();
 const KEY = 'mt-exam-plan';
@@ -21,6 +25,7 @@ export const fixPlan = (p: any): ExamPlan => ({
   syllabus: p?.syllabus === '1st' ? '1st' : '2nd',
   pattern: p?.pattern === 'ushape' ? 'ushape' : 'zigzag', sectionIds: Array.isArray(p?.sectionIds) ? p.sectionIds : [], roomIds: Array.isArray(p?.roomIds) ? p.roomIds : [],
   demand: p?.demand && typeof p.demand === 'object' ? p.demand : {},
+  papers: Array.isArray(p?.papers) ? p.papers.filter((x: any) => x && typeof x.id === 'string').map((x: any) => ({ id: x.id, name: String(x.name || 'Paper'), durationMin: Number(x.durationMin) || 180, sectionIds: Array.isArray(x.sectionIds) ? x.sectionIds.map(String) : [] })) : [],
 });
 let cached: ExamPlan | null = null;
 let attendance: Record<string, 'present' | 'absent' | 'leave'> = {};
