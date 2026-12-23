@@ -8,6 +8,7 @@ import { doneOpen, hasReturn, peekOpen, returnBack, usePS } from './persist';
 import { Avatar, Card, Chip, EditableCard, Empty, PageHead, PhotoBox, PickCard, Pill, ResetPasswordButton, StandardIcon, TabBar } from './uiPeople';
 import { StudentTestAnalysis } from './StudentViews';
 import { loadRealStudent, studentTests, type ApiAnalysisTest, type Student as SampleStudent } from './sampleData';
+import { DateInput } from '../components/DateInput';
 
 interface ApiSection {
   id: string;
@@ -482,6 +483,15 @@ const RealTestAnalysis: React.FC<{ profile: ApiStudentDetail }> = ({ profile }) 
   return <StudentTestAnalysis student={student} />;
 };
 
+/** A student's own test analysis, for the student portal: the same screens staff see in the student's profile. */
+export const MyTestAnalysis: React.FC<{ studentId: string; name: string }> = ({ studentId, name }) => (
+  <RealTestAnalysis profile={{
+    id: studentId, register_number: '', name, photo_url: null, date_of_birth: null, gender: null, phone: null, email: null, address: null,
+    parent_name: '', parent_phone: '', parent_email: null, class_id: 'me', section_id: 'me', batch_id: 'me', sslc_result: null,
+    residence_status: 'DAY_SCHOLAR', admission_type: '', is_active: 1, class_name: 'My class', section_name: 'Me', batch_name: '',
+  }} />
+);
+
 export const RealStudentProfileView: React.FC<{
   studentId: string;
   canEdit: boolean;
@@ -789,7 +799,7 @@ const AddRealStudentModal: React.FC<{
           </label>
           <label className="block">
             <span className="block text-xs font-semibold text-slate-600 mb-1">Date of birth</span>
-            <input className={inp} type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
+            <DateInput className={inp}  value={dob} onChange={(e) => setDob(e.target.value)} />
           </label>
           <label className="block">
             <span className="block text-xs font-semibold text-slate-600 mb-1">SSLC result</span>

@@ -4,6 +4,8 @@ import { ArrowLeft, Trash2 } from 'lucide-react';
 import { apiFetch } from '../../services/api';
 import { TestLink } from './TestLink';
 import { PaperPicker } from './PaperPicker';
+import { RichText } from './RichText';
+import { DateInput } from '../../components/DateInput';
 
 type Mode = 'ONLINE' | 'OFFLINE';
 type Status = 'SCHEDULED' | 'LIVE' | 'COMPLETED' | 'CANCELLED';
@@ -35,6 +37,10 @@ type QuestionRow = {
   option_d: string;
   marks: number;
   sort_order: number;
+  images?: string[];
+  option_images?: string[][];
+  chapter?: string;
+  concept?: string;
   correct_option?: Option;
 };
 
@@ -57,7 +63,6 @@ const btnGold =
 const btnGhost =
   'inline-flex items-center gap-2 rounded-xl border border-[#ded9cf] bg-white px-3 py-2 text-sm text-slate-700 hover:bg-[#fdfcfb]';
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
-const STATUSES: Status[] = ['SCHEDULED', 'LIVE', 'COMPLETED', 'CANCELLED'];
 const OPTIONS: Option[] = ['A', 'B', 'C', 'D'];
 
 const EMPTY_TEST = {
@@ -155,20 +160,6 @@ function TestDetail({
     }
   };
 
-  const changeStatus = async (status: Status) => {
-    try {
-      await apiFetch(`/online-tests/${testId}/`, {
-        method: 'PUT',
-        headers: JSON_HEADERS,
-        body: JSON.stringify({ status }),
-      });
-      await load();
-      onChanged();
-    } catch (x) {
-      setErr(errorText(x));
-    }
-  };
-
   const removeTest = async () => {
     if (!window.confirm('Delete this test, its questions and all submissions?')) return;
     try {
@@ -198,17 +189,6 @@ function TestDetail({
           <ArrowLeft className="h-4 w-4" /> All tests
         </button>
         <div className="flex items-center gap-2">
-          <select
-            value={test.status}
-            onChange={(e) => changeStatus(e.target.value as Status)}
-            className="rounded-xl border border-[#ded9cf] bg-white px-3 py-2 text-sm"
-          >
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
           <button onClick={removeTest} className={btnGhost}>
             <Trash2 className="h-4 w-4" /> Delete test
           </button>
@@ -235,9 +215,7 @@ function TestDetail({
             {questions.map((item, i) => (
               <li key={item.id} className="rounded-xl border border-[#ded9cf] p-3">
                 <div className="flex items-start justify-between gap-3">
-                  <p className="text-sm font-medium text-slate-900">
-                    {i + 1}. {item.question_text}
-                  </p>
+                  <RichText className="text-sm font-medium text-slate-900" text={`**${i + 1}.** ${item.question_text}`} images={item.images} />
                   <button onClick={() => removeQuestion(item.id)} className="text-slate-400 hover:text-[#a3161b]" title="Remove">
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -248,11 +226,11 @@ function TestDetail({
                       key={o}
                       className={item.correct_option === o ? 'font-semibold text-[#a3161b]' : ''}
                     >
-                      {o}. {item[`option_${o.toLowerCase()}` as 'option_a']}
+                      <span className="flex gap-1">{o}. <RichText text={item[`option_${o.toLowerCase()}` as 'option_a']} images={item.option_images?.[OPTIONS.indexOf(o)] || []} /></span>
                     </li>
                   ))}
                 </ul>
-                <p className="mt-1 text-xs text-slate-500">{item.marks} mark(s)</p>
+                <p className="mt-1 text-xs text-slate-500">{item.marks} mark(s){item.chapter ? ` · ${item.chapter}${item.concept ? ` · ${item.concept}` : ''}` : ''}</p>
               </li>
             ))}
           </ol>
@@ -491,9 +469,9 @@ export function OnlineTestsPage({ onOpenPapers }: { onOpenPapers?: () => void } 
             </option>
           ))}
         </select>
-        <input
+        <DateInput
           required
-          type="date"
+          
           value={form.scheduled_date}
           onChange={(e) => setForm({ ...form, scheduled_date: e.target.value })}
           className={inputCls}

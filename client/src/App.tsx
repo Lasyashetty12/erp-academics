@@ -66,10 +66,12 @@ try {
   const attend = new URLSearchParams(window.location.search).get('attend');
   if (attend && /^\d+$/.test(attend)) {
     sessionStorage.setItem('attend-test', attend);
+    sessionStorage.setItem('attend-only', attend); // a student who comes in this way sees only this test
     window.history.replaceState({}, '', window.location.pathname);
   }
 } catch { /* ignore */ }
 
+const AttendOnly = lazyWithRetry(() => import('./features/online-tests/AttendOnly').then((m) => ({ default: m.AttendOnly })));
 const StudentTimetableView = lazyWithRetry(() => import('./pages/StudentTimetableView').then((m) => ({ default: m.StudentTimetableView })));
 const AdminTimetableView = lazyWithRetry(() => import('./pages/AdminTimetableView').then((m) => ({ default: m.AdminTimetableView })));
 const SmsModule = lazyWithRetry(() => import('./pages/SmsModule').then((m) => ({ default: m.SmsModule })));
@@ -170,7 +172,7 @@ export function App() {
     if (!user?.id) return;
     if (!sessionStorage.getItem('attend-test')) return;
     if (user.role === 'STUDENT') setActiveTab('tests');
-    else sessionStorage.removeItem('attend-test'); // test links are for students
+    else { sessionStorage.removeItem('attend-test'); sessionStorage.removeItem('attend-only'); } // test links are for students
   }, [user?.id, user?.role]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Push notification tap routing: the service worker either postMessages an
@@ -253,6 +255,12 @@ export function App() {
   // signing the saved session back in on refresh: wait for the user before drawing any screen
   if (!user) {
     return <div className="h-[100dvh] flex items-center justify-center text-sm text-slate-500 bg-[#f6f2ec]">Opening your workspace…</div>;
+  }
+
+  // Came in by a shared test link: only that test is shown, with no menu or other screen.
+  const attendOnly = user.role === 'STUDENT' ? Number((() => { try { return sessionStorage.getItem('attend-only'); } catch { return null; } })()) : 0;
+  if (attendOnly) {
+    return <><ToastContainer /><Suspense fallback={null}><AttendOnly testId={attendOnly} /></Suspense></>;
   }
 
   return (

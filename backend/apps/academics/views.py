@@ -92,6 +92,12 @@ def _teacher(profile):
 MAX_WEEKLY = 42
 
 
+def _subject_of(department: str) -> str:
+    """The subject name a department stands for ("Chemistry Department" -> "Chemistry")."""
+    d = department.strip()
+    return d[: -len(" Department")] if d.endswith(" Department") else d
+
+
 class SectionPlanView(APIView):
     """Subjects of one class, how many periods each gets in a week, and the faculty who teach it.
 
@@ -113,10 +119,13 @@ class SectionPlanView(APIView):
         names = {s.name for s in subjects}
         if any(s.name in LANGUAGES for s in subjects):
             names |= set(LANGUAGE_BLOCK)  # the block's faculty is shown for every language class
-        faculty = TeacherProfile.objects.filter(department__in=names).select_related("user").order_by("employee_code")
+        # A department is saved as "Chemistry" or "Chemistry Department"; both belong to the subject Chemistry.
+        faculty = TeacherProfile.objects.filter(
+            department__in=names | {f"{n} Department" for n in names}
+        ).select_related("user").order_by("employee_code")
         by_dept = {}
         for t in faculty:
-            by_dept.setdefault(t.department, []).append(
+            by_dept.setdefault(_subject_of(t.department), []).append(
                 {"id": t.id, "name": t.user.full_name, "employee_code": t.employee_code}
             )
         return Response(
@@ -167,7 +176,9 @@ class SectionPlanView(APIView):
                     if teacher_id in (None, ""):
                         setattr(subject, field, None)
                         continue
-                    teacher = TeacherProfile.objects.filter(id=teacher_id, department=subject.name).first()
+                    teacher = TeacherProfile.objects.filter(
+                        id=teacher_id, department__in=[subject.name, f"{subject.name} Department"]
+                    ).first()
                     if teacher is None:
                         raise ValidationError({"plan": f"Teacher {teacher_id} does not teach {subject.name}."})
                     setattr(subject, field, teacher)

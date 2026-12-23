@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Card, Chip, Empty, PageHead } from './ui';
 import { usePS } from './persist';
 import { loadClassrooms } from './classrooms';
-import { ClassRow, GridClass, PlanSubject, PlanTeacher, PublishEntry, SavedCell, SectionSave, getClasses, getSectionPlan, getSectionTimetables, getVersionEntries, getVersionGrid, publishTimetable, saveSectionPlan, saveSectionTimetable } from './timetableApi';
+import { FacultyRow, getAllTeachers, ClassRow, GridClass, PlanSubject, PlanTeacher, PublishEntry, SavedCell, SectionSave, getClasses, getSectionPlan, getSectionTimetables, getVersionEntries, getVersionGrid, publishTimetable, saveSectionPlan, saveSectionTimetable } from './timetableApi';
 import { VersionsCard } from './VersionsCard';
 import { NumberInput } from '../components/NumberInput';
 
@@ -665,6 +665,8 @@ export const TimetableGenerator: React.FC<{ onBack: () => void; onViewVersion?: 
   const [versionTick, setVersionTick] = useState(0);
   const [saved, setSaved] = useState<Record<string, SectionSave>>({});
   const [saving, setSaving] = useState<string | null>(null);
+  const [allTeachers, setAllTeachers] = useState<FacultyRow[]>([]);
+  useEffect(() => { getAllTeachers().then(setAllTeachers).catch(() => { /* the dropdown stays empty */ }); }, []);
   const valueOf = (day: string, rowId: string, key: string) => cells[cellOf(day, rowId, key)] || '';
   // Every grid cell is a wrapping text area, so a subject name or a block's teacher lines are never cut off.
   // A block cell (it names faculty, so it contains ":") lists its subject lines left-aligned.
@@ -937,6 +939,27 @@ export const TimetableGenerator: React.FC<{ onBack: () => void; onViewVersion?: 
                               cellsOut.push(
                                 <td key={x.key} colSpan={span} className="border border-slate-400 p-0">
                                   {cellField(text, (v) => setCells((p) => { const next = { ...p }; keys.forEach((k) => { next[k] = v; }); return next; }), `${r.title} ${x.label}`)}
+                                  {subjectIds[keys[0]] != null && !text.includes(':') && (() => {
+                                    const subjectName = text.split(' · ')[0];
+                                    const deptOf = (t: FacultyRow) => t.department.replace(/ Department$/, '');
+                                    const same = allTeachers.filter((t) => deptOf(t) === subjectName);
+                                    const others = allTeachers.filter((t) => deptOf(t) !== subjectName);
+                                    const opt = (t: FacultyRow) => <option key={t.id} value={t.id}>{t.full_name} ({t.employee_code})</option>;
+                                    return (
+                                      <select aria-label={`Faculty for ${r.title} ${x.label}`} value={teacherIds[keys[0]] ?? ''}
+                                        onChange={(e) => {
+                                          const t = allTeachers.find((y) => String(y.id) === e.target.value);
+                                          if (!t) return;
+                                          setCells((p) => { const next = { ...p }; keys.forEach((k) => { next[k] = `${subjectName} · ${t.full_name}`; }); return next; });
+                                          setTeacherIds((p) => { const next = { ...p }; keys.forEach((k) => { next[k] = t.id; }); return next; });
+                                        }}
+                                        className="w-full border-t border-slate-300 bg-white/70 text-[10px] px-1 py-1 outline-none">
+                                        {teacherIds[keys[0]] == null && <option value="">Choose faculty</option>}
+                                        <optgroup label={`${subjectName} faculty`}>{same.map(opt)}</optgroup>
+                                        {others.length > 0 && <optgroup label="Other departments">{others.map(opt)}</optgroup>}
+                                      </select>
+                                    );
+                                  })()}
                                 </td>
                               );
                               i += span;

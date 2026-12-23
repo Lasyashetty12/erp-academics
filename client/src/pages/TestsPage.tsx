@@ -4,6 +4,7 @@ import { apiFetch } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { Plus, X, ArrowLeft, Monitor, FileText, Upload, ListChecks, Trophy } from 'lucide-react';
 import { NumberInput } from '../components/NumberInput';
+import { DateInput } from '../components/DateInput';
 
 export const TestsPage: React.FC = () => {
   const { currentBranch } = useAuth();
@@ -120,7 +121,7 @@ const CreateTestModal: React.FC<{ branchId: string; meta: any; onClose: () => vo
             {meta.subjects?.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
           <div className="grid grid-cols-3 gap-3">
-            <input required type="date" value={form.scheduled_date || ''} onChange={(e) => update('scheduled_date', e.target.value)} className="input" />
+            <DateInput required  value={form.scheduled_date || ''} onChange={(e) => update('scheduled_date', e.target.value)} className="input" />
             <input type="time" value={form.start_time || ''} onChange={(e) => update('start_time', e.target.value)} className="input" />
             <NumberInput type="number" value={form.duration_minutes} onChange={(e) => update('duration_minutes', Number(e.target.value))} placeholder="Minutes" className="input" />
           </div>

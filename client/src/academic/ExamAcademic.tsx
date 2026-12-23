@@ -16,6 +16,7 @@ import { dutyPdf, studentListPdf } from './examPdf';
 import { gotoDetail, usePS } from './persist';
 import { Avatar, Card, PageHead, Pill, StatCard, TabBar } from './ui';
 import { NumberInput } from '../components/NumberInput';
+import { DateInput } from '../components/DateInput';
 
 // Which campus the exam is conducted at (each campus has its own classrooms from Blueprint).
 const CampusPick: React.FC<{ value: string; onChange: (id: string) => void; label?: string }> = ({ value, onChange, label = 'Exam conducting campus' }) => (
@@ -157,7 +158,7 @@ const Setup: React.FC<{ onSaved: () => void; onOpenBlueprint?: () => void }> = (
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <label className="text-xs text-slate-500 lg:col-span-2">Exam name<input value={plan.name} onChange={(e) => set({ name: e.target.value })} className={field} /></label>
             <div className="lg:col-span-2"><CampusPick value={campus} onChange={pickCampus} /></div>
-            <label className="text-xs text-slate-500">Date<input type="date" value={plan.date} onChange={(e) => set({ date: e.target.value })} className={field} /></label>
+            <label className="text-xs text-slate-500">Date<DateInput  value={plan.date} onChange={(e) => set({ date: e.target.value })} className={field} /></label>
             <label className="text-xs text-slate-500">Starts at<input type="time" value={plan.start} onChange={(e) => set({ start: e.target.value })} className={field} /></label>
             <div className="text-xs text-slate-500">How long<p className="mt-1 px-3 py-2.5 rounded-xl border border-dashed border-[#ded9cf] bg-[#faf8f5] text-sm text-slate-900">{papers.length ? `${plan.durationMin} minutes (longest paper)` : 'Set by the papers you choose'}</p></div>
           </div>

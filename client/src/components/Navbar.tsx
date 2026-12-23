@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useBrand } from '../context/BrandContext';
 import { apiFetch } from '../services/api';
+import { showToast } from '../utils/toast';
 import { Avatar } from '../academic/uiPeople';
 import {
   Building2,
@@ -64,9 +65,19 @@ export const Navbar: React.FC<NavbarProps> = ({ onMenuClick, onNavigate }) => {
   }, [showNotifications]);
 
   const notificationsOff = useRef(false);
+  // Ids already on screen. After the first load, any new unread one pops up as a message.
+  const seenIds = useRef<Set<string> | null>(null);
   const loadNotifications = async () => {
     try {
       const res = await apiFetch<{ notifications: Notification[]; unreadCount: number }>('/notifications/me');
+      if (seenIds.current === null) {
+        seenIds.current = new Set(res.notifications.map((n) => n.id));
+      } else {
+        const fresh = res.notifications.filter((n) => !n.is_read && !seenIds.current!.has(n.id)).reverse();
+        fresh.slice(-3).forEach((n) => showToast(n.message ? `${n.title} — ${n.message}` : n.title, 'info', 9000));
+        if (fresh.length > 3) showToast(`${fresh.length - 3} more new notifications`, 'info', 9000);
+        res.notifications.forEach((n) => seenIds.current!.add(n.id));
+      }
       setNotifications(res.notifications);
       setUnreadCount(res.unreadCount);
     } catch (err) {
@@ -78,11 +89,12 @@ export const Navbar: React.FC<NavbarProps> = ({ onMenuClick, onNavigate }) => {
 
   useEffect(() => {
     if (!user) return;
+    seenIds.current = null;
     if (!notificationsOff.current) loadNotifications();
     // Light polling so the badge updates without a full page refresh; paused while the tab is hidden.
     const interval = setInterval(() => {
       if (!document.hidden && !notificationsOff.current) loadNotifications();
-    }, 60000);
+    }, 20000);
     return () => clearInterval(interval);
   }, [user?.id]);
 

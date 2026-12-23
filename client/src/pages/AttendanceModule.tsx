@@ -24,6 +24,7 @@ import {
   Download
 } from 'lucide-react';
 import { IconAttendance } from '../components/ModuleIcons';
+import { DateInput } from '../components/DateInput';
 
 // Which of the 3 attendance types a role actually needs to see. Floor
 // In-Charge only ever runs the classroom lecture round — evening study and
@@ -609,8 +610,8 @@ export const AttendanceModule: React.FC = () => {
             <div className="flex flex-col items-end gap-1">
               <div className="flex items-center gap-2 bg-white border border-[#ded9cf] rounded-xl px-3 py-1.5 text-xs">
                 <Calendar className="w-4 h-4 text-slate-500" />
-                <input
-                  type="date"
+                <DateInput
+                  
                   max={new Date().toISOString().split('T')[0]}
                   value={pickerDate}
                   onChange={(e) => setPickerDate(e.target.value)}
@@ -964,8 +965,8 @@ export const AttendanceModule: React.FC = () => {
 
             <div className="flex items-center gap-2 bg-white border border-[#ded9cf] rounded-xl px-3 py-1.5 text-xs">
               <Calendar className="w-4 h-4 text-slate-500" />
-              <input
-                type="date"
+              <DateInput
+                
                 value={eveningDate}
                 max={new Date().toISOString().split('T')[0]}
                 onChange={(e) => setEveningDate(e.target.value)}
@@ -1068,8 +1069,8 @@ export const AttendanceModule: React.FC = () => {
 
             <div className="flex items-center gap-2 bg-white border border-[#ded9cf] rounded-xl px-3 py-1.5 text-xs">
               <Calendar className="w-4 h-4 text-slate-500" />
-              <input
-                type="date"
+              <DateInput
+                
                 value={hostelDate}
                 max={new Date().toISOString().split('T')[0]}
                 onChange={(e) => setHostelDate(e.target.value)}

@@ -4,6 +4,7 @@ import { apiFetch } from '../services/api';
 import { showToast } from '../utils/toast';
 import { GroupIcon, PageHead, PickCard, StandardIcon } from '../academic/ui';
 import { NumberInput } from '../components/NumberInput';
+import { DateInput } from '../components/DateInput';
 
 type ClassRow = { id: number; name: string; standard: string; stream: string; section: string; student_count: number };
 type SubjectRow = { id: number; name: string };
@@ -136,7 +137,7 @@ export const BoardMarksPage: React.FC = () => {
               <input required value={d.examName} onChange={(e) => setD({ ...d, examName: e.target.value })} placeholder="e.g. Cycle 1 or Preparatory Exam" className={field} />
             </label>
             <label className="block text-xs font-semibold text-slate-600">Exam date
-              <input required type="date" value={d.date} onChange={(e) => setD({ ...d, date: e.target.value })} className={field} />
+              <DateInput required  value={d.date} onChange={(e) => setD({ ...d, date: e.target.value })} className={field} />
             </label>
             <label className="block text-xs font-semibold text-slate-600">Academic year
               <input value={d.academicYear} onChange={(e) => setD({ ...d, academicYear: e.target.value })} className={field} />

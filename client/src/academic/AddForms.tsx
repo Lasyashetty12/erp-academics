@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { ALL_DEPTS, NewStaff, SubjectName, TEACHING_SUBJECTS, STREAM_LABEL, addSection, addStaff, addStudent, allSections, getStaff, getStandards, Staff, Student } from './sampleData';
 import { NumberInput } from '../components/NumberInput';
+import { DateInput } from '../components/DateInput';
 
 const input = 'w-full px-3 py-2 rounded-xl border border-[#ded9cf] bg-white text-sm text-slate-900 outline-none focus:border-[#a3161b]';
 
@@ -58,7 +59,7 @@ export const AddStaffModal: React.FC<{ dept?: SubjectName; onClose: () => void; 
       <F label="Qualification"><input className={input} value={f.qualification} onChange={(e) => set('qualification', e.target.value)} /></F>
       <F label="Experience (years)"><NumberInput className={input} type="number" min={0} value={f.experience} onChange={(e) => set('experience', Number(e.target.value) || 0)} /></F>
       <F label="Region"><input className={input} value={f.region} onChange={(e) => set('region', e.target.value)} /></F>
-      <F label="Date of joining"><input className={input} type="date" value={f.joined} onChange={(e) => set('joined', e.target.value)} /></F>
+      <F label="Date of joining"><DateInput className={input}  value={f.joined} onChange={(e) => set('joined', e.target.value)} /></F>
     </Modal>
   );
 };
@@ -110,7 +111,7 @@ export const AddStudentModal: React.FC<{ sectionId?: string; onClose: () => void
       <F label="Student name" wide><input className={input} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus /></F>
       <F label="Roll / register number"><input className={input} value={f.roll} onChange={(e) => setF({ ...f, roll: e.target.value })} placeholder="Auto if empty" /></F>
       <F label="Gender"><select className={input} value={f.gender} onChange={(e) => setF({ ...f, gender: e.target.value as 'Male' | 'Female' })}><option>Male</option><option>Female</option></select></F>
-      <F label="Date of birth"><input className={input} type="date" value={f.dob} onChange={(e) => setF({ ...f, dob: e.target.value })} /></F>
+      <F label="Date of birth"><DateInput className={input}  value={f.dob} onChange={(e) => setF({ ...f, dob: e.target.value })} /></F>
       <F label="Blood group"><select className={input} value={f.blood} onChange={(e) => setF({ ...f, blood: e.target.value })}>{['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map((b) => <option key={b}>{b}</option>)}</select></F>
       <F label="Father's name"><input className={input} value={f.fatherName} onChange={(e) => setF({ ...f, fatherName: e.target.value })} /></F>
       <F label="Father's occupation"><input className={input} value={f.fatherOccupation} onChange={(e) => setF({ ...f, fatherOccupation: e.target.value })} /></F>

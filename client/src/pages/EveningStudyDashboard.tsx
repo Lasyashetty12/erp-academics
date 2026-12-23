@@ -15,6 +15,7 @@ import {
   Users,
   CheckCheck
 } from 'lucide-react';
+import { DateInput } from '../components/DateInput';
 
 export const EveningStudyDashboard: React.FC = () => {
   const { user, currentBranch } = useAuth();
@@ -151,8 +152,8 @@ export const EveningStudyDashboard: React.FC = () => {
             <div className="flex flex-wrap items-center gap-3 text-xs">
               <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
                 <Calendar className="w-4 h-4 text-slate-500" />
-                <input
-                  type="date"
+                <DateInput
+                  
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
                   className="bg-transparent font-semibold text-slate-800 outline-none"

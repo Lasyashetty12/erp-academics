@@ -277,27 +277,27 @@ const realSec = new Map<string, Map<string, TestResult[]>>();
 export const isReal = (st: Student) => realSec.get(st.sectionId)?.has(st.id) ?? false;
 export interface ApiAnalysisTest {
   id: string; name: string; date: string; mode: string; group?: string; marks: number; max: number; rank: number; class_size: number; class_avg: number | null; top: number | null;
-  subjects: { subject: string; marks: number; max: number; questions: { n: number; text: string; options: Record<string, string>; key: string; marked: string; status: QResult['status']; marks: number }[] }[];
+  subjects: { subject: string; marks: number; max: number; questions: { n: number; text: string; options: Record<string, string>; key: string; marked: string; status: QResult['status']; marks: number; chapter?: string; concept?: string; secs?: number; images?: string[]; option_images?: string[][]; solution?: string; solution_images?: string[] }[] }[];
 }
 /** Puts one real student and the tests the server returned in the store (in memory only), so the analysis screens can read them. */
 export const loadRealStudent = (sec: SectionDef, st: Student, api: ApiAnalysisTest[]) => {
   const tests: TestResult[] = api.map((t) => {
     let n = 0;
     const questions: QResult[] = t.subjects.flatMap((sub) => sub.questions.map((q) => ({
-      n: ++n, subject: sub.subject as SubjectName, chapter: t.name, status: q.status, marked: q.marked, key: q.key, secs: 0,
+      n: ++n, subject: sub.subject as SubjectName, chapter: q.chapter || t.name, status: q.status, marked: q.marked, key: q.key, secs: q.secs ?? 0,
       text: q.text, opts: ['A', 'B', 'C', 'D'].map((l) => ({ l, text: q.options[l] ?? '' })),
     })));
     const subjects: SubjectResult[] = t.subjects.map((sub) => {
       const qs = questions.filter((q) => q.subject === (sub.subject as SubjectName));
       const correct = qs.filter((q) => q.status === 'correct').length; const wrong = qs.filter((q) => q.status === 'wrong').length;
-      return { subject: sub.subject as SubjectName, total: qs.length, correct, wrong, skipped: qs.length - correct - wrong, marks: sub.marks, max: sub.max, mins: 0 };
+      return { subject: sub.subject as SubjectName, total: qs.length, correct, wrong, skipped: qs.length - correct - wrong, marks: sub.marks, max: sub.max, mins: Math.round(qs.reduce((a, q) => a + q.secs, 0) / 60) };
     });
     const correct = subjects.reduce((a, x) => a + x.correct, 0); const wrong = subjects.reduce((a, x) => a + x.wrong, 0);
     const size = Math.max(1, t.class_size);
     return {
       id: t.id, name: t.name, date: t.date, kind: t.mode === 'ONLINE' ? 'Online' : 'Offline', group: t.group || 'Class tests', marks: t.marks, max: t.max,
       percent: Math.max(0, pct(t.marks, t.max)), rank: t.rank, classSize: size, percentile: size > 1 ? Math.round(((size - t.rank) / (size - 1)) * 1000) / 10 : 100,
-      correct, wrong, skipped: subjects.reduce((a, x) => a + x.skipped, 0), accuracy: pct(correct, correct + wrong), mins: 0, subjects, questions,
+      correct, wrong, skipped: subjects.reduce((a, x) => a + x.skipped, 0), accuracy: pct(correct, correct + wrong), mins: subjects.reduce((a, x) => a + x.mins, 0), subjects, questions,
       classAvg: t.class_avg == null ? undefined : Math.max(0, pct(t.class_avg, t.max)), topper: t.top == null ? undefined : Math.max(0, pct(t.top, t.max)),
     };
   });

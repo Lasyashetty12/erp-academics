@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import date, datetime, time, timedelta
 
 from django.db import IntegrityError, transaction
-from django.db.models import Count
+from django.db.models import Count, Sum
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -50,6 +50,24 @@ def online_window(test: OnlineTest):
     return opens, closes
 
 
+def effective_status(test: OnlineTest, now=None) -> str:
+    """Where a test is, by the clock: Scheduled before it opens, Live while it is open, Completed after. Nobody sets it by hand.
+    Only a test an old version marked Cancelled stays Cancelled."""
+    if test.status == OnlineTest.Status.CANCELLED:
+        return test.status
+    now = now or timezone.now()
+    today = timezone.localdate(now)
+    if test.mode == OnlineTest.Mode.ONLINE:
+        opens, closes = online_window(test)
+        if now < opens:
+            return OnlineTest.Status.SCHEDULED
+        if closes:
+            return OnlineTest.Status.COMPLETED if now > closes else OnlineTest.Status.LIVE
+    if test.scheduled_date > today:
+        return OnlineTest.Status.SCHEDULED
+    return OnlineTest.Status.LIVE if test.scheduled_date == today else OnlineTest.Status.COMPLETED
+
+
 def _student_block(test: OnlineTest, *, submitting: bool) -> str | None:
     """Why a student may not open (or submit) this test right now, or None if allowed."""
     if test.status == OnlineTest.Status.CANCELLED:
@@ -59,8 +77,6 @@ def _student_block(test: OnlineTest, *, submitting: bool) -> str | None:
     if now < opens:
         return f"This test opens at {timezone.localtime(opens):%d %b %Y, %I:%M %p}."
     if submitting:
-        if test.status == OnlineTest.Status.COMPLETED:
-            return "This test is closed."
         if closes and now > closes + SUBMIT_GRACE:
             return "Time is over: this test no longer accepts answers."
     return None
@@ -98,7 +114,7 @@ def _test_row(test: OnlineTest, **extra) -> dict:
         "id": test.id,
         "title": test.title,
         "mode": test.mode,
-        "status": test.status,
+        "status": effective_status(test),
         "class_id": test.school_class_id,
         "class_name": test.school_class.name,
         "subject_id": test.subject_id,
@@ -124,10 +140,35 @@ def _question_row(q: OnlineTestQuestion, *, with_answer: bool) -> dict:
         "option_d": q.option_d,
         "marks": q.marks,
         "sort_order": q.sort_order,
+        "images": q.images or [],
+        "option_images": q.option_images or [],
+        "subject_name": q.subject_name,
+        "chapter": q.chapter,
+        "concept": q.concept,
     }
     if with_answer:
         row["correct_option"] = q.correct_option
+        row["solution"] = q.solution
+        row["solution_images"] = q.solution_images or []
     return row
+
+
+def _sync_total(test: OnlineTest) -> None:
+    """An online test is worth the sum of its questions' marks, so the score is always out of what was set."""
+    total = test.questions.aggregate(t=Sum("marks"))["t"]
+    if total and total != test.total_marks:
+        OnlineTest.objects.filter(id=test.id).update(total_marks=total)
+
+
+def _paths(value, limit: int = 12) -> list[str]:
+    """A list of picture paths from the request, ignoring anything that is not a short string."""
+    if not isinstance(value, list):
+        return []
+    return [v[:500] for v in value if isinstance(v, str) and v.strip()][:limit]
+
+
+def _text(value, limit: int) -> str:
+    return str(value or "").strip()[:limit]
 
 
 def _submission_row(s: OnlineTestSubmission, *, with_answers: bool) -> dict:
@@ -172,10 +213,9 @@ class TestListCreateView(APIView):
             qs = qs.filter(mode=qp["mode"])
         if qp.get("class_id") and not profile:
             qs = qs.filter(school_class_id=qp["class_id"])
-        if qp.get("status"):
-            qs = qs.filter(status=qp["status"])
+        want_status = qp.get("status")
 
-        tests = list(qs)
+        tests = [t for t in qs if not want_status or effective_status(t) == want_status]
         mine = {}
         if profile:
             mine = {
@@ -220,6 +260,10 @@ class TestListCreateView(APIView):
             created_by=request.user,
         )
         label = "Online" if mode == OnlineTest.Mode.ONLINE else "Offline"
+        from apps.campus.notify import notify, students_of
+
+        notify(students_of([test.school_class_id], exclude=request.user), f"{label} test scheduled: {test.title}",
+               f"{scheduled:%d %b %Y}" + (f", {test.start_time:%H:%M}" if test.start_time else "") + f" · {test.duration_minutes} minutes.", "tests")
         return Response(
             {"success": True, "id": test.id, "message": f"{label} test created successfully."},
             status=status.HTTP_201_CREATED,
@@ -247,7 +291,18 @@ class TestDetailView(APIView):
             if profile:
                 blocked = _student_block(test, submitting=False)
                 if blocked:
+                    opens, _ = online_window(test)
+                    if test.status != OnlineTest.Status.CANCELLED and timezone.now() < opens:
+                        # not open yet: the student gets the test's details (no questions) to show instructions and a countdown
+                        return Response({
+                            "test": _test_row(test, question_count=test.questions.count()),
+                            "questions": [], "locked": True, "server_time": timezone.now().isoformat(),
+                        })
                     return Response({"error": blocked}, status=status.HTTP_403_FORBIDDEN)
+            if profile and not OnlineTestSubmission.objects.filter(test=test, student=profile).exists():
+                _, closes = online_window(test)
+                if closes and timezone.now() > closes + SUBMIT_GRACE:
+                    return Response({"error": "This test is closed. The time to write it is over."}, status=status.HTTP_403_FORBIDDEN)
             with_answer = not profile
             questions = [
                 _question_row(q, with_answer=with_answer)
@@ -274,10 +329,6 @@ class TestDetailView(APIView):
             test.scheduled_date = parsed
         if "start_time" in d:
             test.start_time = _parse_time(d.get("start_time"))
-        if d.get("status") is not None:
-            if d["status"] not in OnlineTest.Status.values:
-                return Response({"error": "Unknown status."}, status=status.HTTP_400_BAD_REQUEST)
-            test.status = d["status"]
         if d.get("duration_minutes") is not None:
             test.duration_minutes = int(_number(d["duration_minutes"], test.duration_minutes)) or test.duration_minutes
         if d.get("total_marks") is not None:
@@ -343,7 +394,15 @@ class TestQuestionCreateView(APIView):
             correct_option=d["correct_option"],
             marks=_number(d.get("marks"), 1) or 1,
             sort_order=OnlineTestQuestion.objects.filter(test=test).count(),
+            images=_paths(d.get("images")),
+            option_images=[_paths(x, 4) for x in (d.get("option_images") or [])[:4]] if isinstance(d.get("option_images"), list) else [],
+            subject_name=_text(d.get("subject_name"), 100),
+            chapter=_text(d.get("chapter"), 200),
+            concept=_text(d.get("concept"), 200),
+            solution=_text(d.get("solution"), 20000),
+            solution_images=_paths(d.get("solution_images")),
         )
+        _sync_total(test)
         return Response(
             {"success": True, "id": question.id, "message": "Question added successfully."},
             status=status.HTTP_201_CREATED,
@@ -366,10 +425,15 @@ class TestQuestionDetailView(APIView):
         if d.get("marks") is not None:
             question.marks = _number(d["marks"], question.marks)
         question.save()
+        _sync_total(question.test)
         return Response({"success": True, "message": "Question updated successfully."})
 
     def delete(self, request, question_id: int):
-        OnlineTestQuestion.objects.filter(id=question_id).delete()
+        question = OnlineTestQuestion.objects.select_related("test").filter(id=question_id).first()
+        if question:
+            test = question.test
+            question.delete()
+            _sync_total(test)
         return Response({"success": True, "message": "Question removed successfully."})
 
 
@@ -419,9 +483,22 @@ class TestSubmitView(APIView):
             for q in test.questions.all()
             if str(answers.get(str(q.id), "")) == q.correct_option
         )
+        # Time on each question, kept to the questions of this test and to sensible numbers.
+        raw_stats = request.data.get("stats")
+        stats: dict = {}
+        if isinstance(raw_stats, dict):
+            for q in test.questions.all():
+                one = raw_stats.get(str(q.id))
+                if isinstance(one, dict):
+                    try:
+                        secs = max(0, min(int(float(one.get("secs") or 0)), 86400))
+                    except (TypeError, ValueError):
+                        secs = 0
+                    stats[str(q.id)] = {"secs": secs, "visited": bool(one.get("visited")), "marked": bool(one.get("marked"))}
         fields = {
             "marks_obtained": marks_obtained,
             "answers": answers,
+            "stats": stats,
             "submitted_at": timezone.now(),
         }
         if profile:
@@ -479,4 +556,57 @@ class TestMySubmissionView(APIView):
         )
         return Response({
             "submission": _submission_row(submission, with_answers=True) if submission else None,
+        })
+
+
+class TestMyAnalysisView(APIView):
+    """Everything about one submitted test for the analysis page: each question with the answer given, the right
+    answer, the solution, the time spent, and how the rest of the class did. A student sees only their own."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request, test_id: int):
+        profile = _student_profile(request.user)
+        if profile:
+            target = profile
+        else:
+            if request.user.role not in (Role.ADMIN, Role.PRINCIPAL, Role.TEACHER):
+                return Response({"error": "Access denied."}, status=status.HTTP_403_FORBIDDEN)
+            target = StudentProfile.objects.filter(id=request.query_params.get("student_id")).first()
+            if not target:
+                return Response({"error": "student_id is required."}, status=status.HTTP_400_BAD_REQUEST)
+        test = OnlineTest.objects.select_related("subject").filter(id=test_id).first()
+        if not test or test.school_class_id != target.school_class_id:
+            return Response({"error": "Test not found."}, status=status.HTTP_404_NOT_FOUND)
+        mine = OnlineTestSubmission.objects.filter(test=test, student=target).first()
+        if not mine or not mine.submitted_at:
+            return Response({"error": "Submit the test to see the analysis."}, status=status.HTTP_404_NOT_FOUND)
+
+        everyone = list(OnlineTestSubmission.objects.filter(test=test, submitted_at__isnull=False))
+        rows = []
+        for n, q in enumerate(test.questions.all(), start=1):
+            qid = str(q.id)
+            given = str((mine.answers or {}).get(qid, "") or "")
+            st = (mine.stats or {}).get(qid, {})
+            right = sum(1 for s in everyone if str((s.answers or {}).get(qid, "") or "") == q.correct_option)
+            times = [int(((s.stats or {}).get(qid) or {}).get("secs") or 0) for s in everyone]
+            rows.append({
+                "n": n, "id": q.id, "text": q.question_text,
+                "options": {"A": q.option_a, "B": q.option_b, "C": q.option_c, "D": q.option_d},
+                "images": q.images or [], "option_images": q.option_images or [],
+                "subject": q.subject_name or (test.subject.name if test.subject_id else "General"),
+                "chapter": q.chapter, "concept": q.concept,
+                "key": q.correct_option, "solution": q.solution, "solution_images": q.solution_images or [],
+                "marks": q.marks, "marked": given or "-",
+                "status": "skipped" if not given else ("correct" if given == q.correct_option else "wrong"),
+                "secs": int(st.get("secs") or 0), "visited": bool(st.get("visited")) or bool(given), "flagged": bool(st.get("marked")),
+                "batch_right_pct": round(100 * right / len(everyone), 1) if everyone else 0,
+                "batch_avg_secs": round(sum(times) / len(times)) if times else 0,
+            })
+        return Response({
+            "test": {"id": test.id, "title": test.title, "duration_minutes": test.duration_minutes, "total_marks": sum(r["marks"] for r in rows) or test.total_marks},
+            "marks_obtained": mine.marks_obtained,
+            "time_used_secs": sum(r["secs"] for r in rows),
+            "class_size": len(everyone),
+            "questions": rows,
         })

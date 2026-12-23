@@ -227,8 +227,8 @@ def _clean_plan(data):
         duration = int(data.get("durationMin"))
     except (TypeError, ValueError):
         raise ValueError("Choose how long the exam is.") from None
-    if not 15 <= duration <= 600:
-        raise ValueError("The exam must last between 15 minutes and 10 hours.")
+    if not 5 <= duration <= 600:
+        raise ValueError("The exam must last between 5 minutes and 10 hours.")
     section_ids = [int(s) for s in data.get("sectionIds") or [] if str(s).isdigit()]
     papers = _clean_papers(data.get("papers"), set(section_ids))
     if papers:
@@ -308,6 +308,19 @@ def _sync_calendar(plan):
     )
 
 
+def _announce_exam(plan, by, new):
+    """Tell the students of the chosen classes and all staff that an exam was set up or changed."""
+    from apps.accounts.models import Role
+    from apps.campus.notify import notify, students_of, users_with_roles
+
+    when = f"{plan.date:%d %b %Y}, {_hhmm(plan.start_time)}"
+    head = f"{'Exam scheduled' if new else 'Exam updated'}: {plan.name}"
+    body = f"{when} · {plan.duration_min} minutes."
+    notify(students_of(plan.sections.values_list("id", flat=True), exclude=by), head, body, "tests")
+    staff = (Role.ADMIN, Role.PRINCIPAL, Role.HOD, Role.TEACHER, Role.EXAM_DEPARTMENT)
+    notify(users_with_roles(staff, exclude=by), head, body, "exam-management")
+
+
 class PlanView(APIView):
     """PUT {"plan": {...}, "seats": [...]} saves the exam (replacing the current one); DELETE removes it."""
 
@@ -322,11 +335,13 @@ class PlanView(APIView):
             cleaned = _clean_plan(data.get("plan") or {})
             with transaction.atomic():
                 plan = current or ExamPlan(created_by=request.user)
+                before = (plan.name, plan.date, plan.start_time) if plan.pk else None
                 if current is not None:
                     # A different exam (new name or date) is a new plan; the old one stays in the history.
                     same = current.name == cleaned["name"] and current.date == cleaned["date"]
                     if not same:
                         plan = ExamPlan(created_by=request.user)
+                        before = None
                 _check_room_clash(cleaned, plan.pk)
                 plan.name, plan.date, plan.start_time = cleaned["name"], cleaned["date"], cleaned["start"]
                 plan.duration_min, plan.syllabus, plan.pattern = cleaned["duration"], cleaned["syllabus"], cleaned["pattern"]
@@ -340,6 +355,11 @@ class PlanView(APIView):
                 ExamDutyRequest.objects.filter(plan=plan).exclude(duties__room_id__in=kept).delete()
                 _save_seats(plan, data.get("seats"), cleaned)
                 _sync_calendar(plan)
+                from apps.online_tests.exam_sync import sync_exam_tests
+
+                sync_exam_tests(plan, request.user)
+                if before != (plan.name, plan.date, plan.start_time):
+                    _announce_exam(plan, request.user, new=before is None)
         except ValueError as exc:
             return _error(str(exc))
         return Response(state_payload(request.user))
@@ -349,6 +369,9 @@ class PlanView(APIView):
             return _error("Only Exam Management can remove an exam.", status.HTTP_403_FORBIDDEN)
         plan = current_plan()
         if plan is not None:
+            from apps.online_tests.exam_sync import remove_exam_tests
+
+            remove_exam_tests(plan)
             plan.delete()
         return Response(state_payload(request.user))
 

@@ -3,9 +3,10 @@ import { DatePill } from '../components/DatePill';
 import React, { useEffect, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import { usePS } from './persist';
+import { DraftBar, PALBtn, useAttendanceDraft } from './attendanceDraft';
 import {
   DayCode, StaffOverview, StudentRow, downloadCsv, fetchAllStaff, fetchAllStudents, getStaffOverview, getStudentLeaderboard, getStudentOverview, leaderboardCsvPath,
-  isoDate, prevWorkday, saveStudentMarks,
+  isoDate, prevWorkday, saveStudentMarks, saveStaffMarks, StaffRow,
 } from './attendanceApi';
 import { AMBER, Avatar, Bar, BarChart, Card, Chip, Donut, Empty, GREEN, GroupIcon, Legend, PageHead, PeopleModal, PersonRow, PickCard, RED, StandardIcon, StatCard, SubjectIcon } from './ui';
 
@@ -224,19 +225,25 @@ const SectionList: React.FC<{ classId: number; title: string; sub: string; onBac
     return () => { live = false; };
   }, [classId, dateIso]);
 
-  const counts = (rows ?? []).reduce((a, s) => { if (s.status === 'P') a.p++; else if (s.status === 'A') a.a++; else if (s.status === 'L') a.l++; return a; }, { p: 0, a: 0, l: 0 });
+  const dr = useAttendanceDraft(`att-draft:student:${classId}:${dateIso}`);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const shown = (s: StudentRow): DayCode | null => dr.draft[s.id] ?? s.status;
+  const counts = (rows ?? []).reduce((a, s) => { const c = shown(s); if (c === 'P') a.p++; else if (c === 'A') a.a++; else if (c === 'L') a.l++; return a; }, { p: 0, a: 0, l: 0 });
 
-  // Show the new mark at once, then save it. If saving fails, put the old mark back.
-  const mark = async (s: StudentRow, code: DayCode) => {
-    const before = s.status;
-    const show = (status: DayCode | null) => setRows((list) => (list ?? []).map((x) => (x.id === s.id ? { ...x, status } : x)));
-    show(code);
+  // Marks stay a draft on screen until Save attendance sends them all at once.
+  const save = async () => {
+    setBusy(true);
+    setError(null);
     try {
-      await saveStudentMarks(dateIso, [{ student: s.id, status: code }]);
+      const entries = Object.entries(dr.draft).map(([id, status]) => ({ student: Number(id), status }));
+      await saveStudentMarks(dateIso, entries);
+      setRows((list) => (list ?? []).map((x) => (dr.draft[x.id] ? { ...x, status: dr.draft[x.id] } : x)));
+      dr.clear();
+      setNote(`Attendance saved for ${entries.length} student${entries.length === 1 ? '' : 's'}.`);
     } catch (e) {
-      show(before);
-      setError((e as Error).message || 'Could not save the mark');
-    }
+      setError((e as Error).message || 'Could not save attendance');
+    } finally { setBusy(false); }
   };
 
   const label = (k: DayCode) => (k === 'P' ? 'Present' : k === 'A' ? 'Absent' : 'On leave');
@@ -252,7 +259,12 @@ const SectionList: React.FC<{ classId: number; title: string; sub: string; onBac
         <StatCard label="Absent (A)" value={counts.a} onClick={() => setPop('A')} />
         <StatCard label="Leave (L)" value={counts.l} tone="gold" onClick={() => setPop('L')} />
       </div>
-      <Card title="Student list" right={<span className="text-[11px] text-slate-500">tap P / A / L to mark</span>}>
+      <DraftBar count={dr.count} busy={busy} message={note} onSave={save} onDiscard={() => { dr.clear(); setNote(null); }} />
+      <Card title="Student list" right={
+        <span className="inline-flex items-center gap-3 text-[11px] text-slate-500">
+          tap P / A / L to mark
+          {(rows ?? []).length > 0 && <button onClick={() => dr.setMany((rows ?? []).filter((x) => x.status !== 'P' || dr.draft[x.id]).map((x) => x.id), 'P')} className="font-semibold text-[#a3161b]">Mark all present</button>}
+        </span>}>
         {rows === null && !error && <Empty text="Loading students…" />}
         {rows !== null && rows.length === 0 && <Empty text="No students in this section." />}
         <ul className="divide-y divide-[#f3ede6]">
@@ -261,12 +273,70 @@ const SectionList: React.FC<{ classId: number; title: string; sub: string; onBac
               <span className="w-6 text-xs text-slate-500 text-right">{s.roll_number}</span>
               <Avatar name={s.name} pid={String(s.id)} size={38} square />
               <span className="min-w-0 flex-1"><b className="block text-sm text-slate-900 truncate">{s.name}</b><span className="text-[11px] text-slate-500">Roll {s.roll_number}</span></span>
-              <span className="inline-flex gap-1">
-                {(['P', 'A', 'L'] as const).map((k) => (
-                  <button key={k} onClick={() => mark(s, k)}
-                    className={`w-8 h-8 rounded-lg text-xs font-bold transition ${s.status === k ? (k === 'P' ? 'bg-emerald-500 text-white' : k === 'A' ? 'bg-red-500 text-white' : 'bg-amber-400 text-white') : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>{k}</button>
-                ))}
-              </span>
+              <PALBtn current={shown(s)} drafted={dr.draft[s.id] != null} onPick={(k) => { setNote(null); dr.set(s.id, k); }} />
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </div>
+  );
+};
+
+// Mark teachers or staff for one date: P / A / L as a draft, then Save attendance.
+const StaffMarking: React.FC<{ group: 'Teaching' | 'Non-Teaching'; onSaved: () => void }> = ({ group, onSaved }) => {
+  const [date, setDate] = useState(prevWorkday());
+  const dateIso = isoDate(date);
+  const type = STAFF_TYPE[group];
+  const [rows, setRows] = useState<StaffRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const dr = useAttendanceDraft(`att-draft:staff:${type}:${dateIso}`);
+
+  useEffect(() => {
+    let live = true;
+    setError(null);
+    fetchAllStaff({ date: dateIso, staff_type: type })
+      .then((r) => { if (live) setRows(r); })
+      .catch((e: Error) => { if (live) setError(e.message || 'Could not load'); });
+    return () => { live = false; };
+  }, [dateIso, type]);
+
+  const shown = (t: StaffRow): DayCode | null => dr.draft[t.id] ?? t.status;
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const entries = Object.entries(dr.draft).map(([id, status]) => ({ teacher: Number(id), status }));
+      await saveStaffMarks(dateIso, entries);
+      setRows((list) => (list ?? []).map((x) => (dr.draft[x.id] ? { ...x, status: dr.draft[x.id] } : x)));
+      dr.clear();
+      setNote(`Attendance saved for ${entries.length} staff.`);
+      onSaved();
+    } catch (e) {
+      setError((e as Error).message || 'Could not save attendance');
+    } finally { setBusy(false); }
+  };
+  const count = (c: DayCode) => (rows ?? []).filter((t) => shown(t) === c).length;
+
+  return (
+    <div className="space-y-3">
+      <DraftBar count={dr.count} busy={busy} message={note} onSave={save} onDiscard={() => { dr.clear(); setNote(null); }} />
+      {error && <Problem error={error} />}
+      <Card title={`Mark ${group.toLowerCase()} staff`} right={
+        <span className="inline-flex items-center gap-3">
+          <span className="text-[11px] text-slate-500">P {count('P')} · A {count('A')} · L {count('L')}</span>
+          {(rows ?? []).length > 0 && <button onClick={() => dr.setMany((rows ?? []).filter((x) => shown(x) !== 'P').map((x) => x.id), 'P')} className="text-[11px] font-semibold text-[#a3161b]">Mark all present</button>}
+          <DatePill value={date} onChange={(d) => { setDate(d); setNote(null); }} />
+        </span>}>
+        {rows === null && !error && <Empty text="Loading staff…" />}
+        {rows !== null && rows.length === 0 && <Empty text="No staff in this group yet." />}
+        <ul className="divide-y divide-[#f3ede6]">
+          {(rows ?? []).map((t) => (
+            <li key={t.id} className="py-2.5 flex items-center gap-3">
+              <Avatar name={t.name} pid={String(t.id)} size={38} square />
+              <span className="min-w-0 flex-1"><b className="block text-sm text-slate-900 truncate">{t.name}</b><span className="text-[11px] text-slate-500">{t.department || t.employee_code}</span></span>
+              <PALBtn current={shown(t)} drafted={dr.draft[t.id] != null} onPick={(k) => { setNote(null); dr.set(t.id, k); }} />
             </li>
           ))}
         </ul>
@@ -303,8 +373,8 @@ const StaffScreen: React.FC<{ group: 'Teaching' | 'Non-Teaching'; onGroup: (g: '
   };
 
   const depts = Array.from(new Set((s?.staff ?? []).map((t) => t.department).filter(Boolean)));
-  type StaffRow = NonNullable<StaffOverview['staff']>[number];
-  const staffTable = (list: StaffRow[]) => (
+  type OverviewStaff = NonNullable<StaffOverview['staff']>[number];
+  const staffTable = (list: OverviewStaff[]) => (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead><tr className="text-left text-xs text-slate-500 border-b border-[#f0ebe4]"><th className="py-2 pr-3">Staff</th><th className="pr-3">Present</th><th className="pr-3">Leave</th><th className="pr-3">Absent</th><th className="pr-3 w-36">Attendance</th></tr></thead>
@@ -330,6 +400,7 @@ const StaffScreen: React.FC<{ group: 'Teaching' | 'Non-Teaching'; onGroup: (g: '
       <div className="flex gap-2">
         {(['Teaching', 'Non-Teaching'] as const).map((x) => <Chip key={x} active={group === x} onClick={() => onGroup(x)}>{x}</Chip>)}
       </div>
+      <StaffMarking group={group} onSaved={data.reload} />
       <div className="flex gap-2">
         {range.map((r) => <Chip key={r} active={period === r} onClick={() => setPeriod(r)}>{RANGE_LABEL[r]}</Chip>)}
       </div>

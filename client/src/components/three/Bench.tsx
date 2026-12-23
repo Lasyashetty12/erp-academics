@@ -73,8 +73,8 @@ export function computeRoomFootprint(benchCount: number, seatsPerBench: number, 
   const startX = -roomWidth / 2 + benchWidth / 2;
   const benchPositions: { x: number; z: number }[] = [];
   for (let idx = 0; idx < benches; idx++) {
-    const r = Math.floor(idx / cols);
-    const c = idx % cols;
+    const r = idx % rows; // benches are numbered down each column
+    const c = Math.floor(idx / rows);
     benchPositions.push({ x: startX + c * cellWidth, z: ROOM_FRONT_MARGIN + r * rowPitch });
   }
 

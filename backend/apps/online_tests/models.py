@@ -33,6 +33,9 @@ class OnlineTest(models.Model):
     total_marks = models.FloatField(default=100)
     question_paper = models.FileField(upload_to="online_tests/papers/", null=True, blank=True)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.SCHEDULED)
+    # Set when Exam Management made this test: one per class for each question paper of the exam.
+    exam_plan = models.ForeignKey("exams.ExamPlan", on_delete=models.SET_NULL, null=True, blank=True, related_name="online_tests")
+    paper_id = models.CharField(max_length=40, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -68,6 +71,14 @@ class OnlineTestQuestion(models.Model):
     correct_option = models.CharField(max_length=1, choices=Option.choices)
     marks = models.FloatField(default=1)
     sort_order = models.PositiveIntegerField(default=0)
+    # Brought in from a question paper: pictures, which subject/chapter/concept it tests, and the worked solution.
+    images = models.JSONField(default=list, blank=True)  # [path, ...] placed in the text with [[img:N]]
+    option_images = models.JSONField(default=list, blank=True)  # four lists of paths, one per option
+    subject_name = models.CharField(max_length=100, blank=True)
+    chapter = models.CharField(max_length=200, blank=True)
+    concept = models.CharField(max_length=200, blank=True)
+    solution = models.TextField(blank=True)
+    solution_images = models.JSONField(default=list, blank=True)
 
     class Meta:
         db_table = "online_tests_question"
@@ -80,6 +91,8 @@ class OnlineTestSubmission(models.Model):
     student = models.ForeignKey(StudentProfile, on_delete=models.CASCADE, related_name="online_test_submissions")
     marks_obtained = models.FloatField(null=True, blank=True)
     answers = models.JSONField(default=dict)
+    # {question id: {"secs": seconds spent on it, "visited": bool, "marked": bool}}
+    stats = models.JSONField(default=dict, blank=True)
     submitted_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:

@@ -4,6 +4,7 @@ import { apiFetch } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { Plus, X, Trash2, CalendarDays } from 'lucide-react';
 import { baseCalendar } from '../academic/calendarData';
+import { DateInput } from '../components/DateInput';
 
 const TYPE_STYLES: Record<string, string> = {
   HOLIDAY: 'bg-rose-50 border-rose-200 text-rose-700',
@@ -146,15 +147,15 @@ export const CalendarPage: React.FC = () => {
                 <option value="MEETING">Meeting</option>
               </select>
               <div className="grid grid-cols-2 gap-2">
-                <input
+                <DateInput
                   required
-                  type="date"
+                  
                   value={form.event_date}
                   onChange={(e) => setForm({ ...form, event_date: e.target.value })}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs outline-none"
                 />
-                <input
-                  type="date"
+                <DateInput
+                  
                   value={form.end_date}
                   onChange={(e) => setForm({ ...form, end_date: e.target.value })}
                   placeholder="End date (optional)"

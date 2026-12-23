@@ -3,6 +3,7 @@ import { showToast } from '../utils/toast';
 import { apiFetch } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { Plus, X, CheckCircle2, Clock, MessageCircle } from 'lucide-react';
+import { DateInput } from '../components/DateInput';
 
 const STATUS_STYLES: Record<string, string> = {
   OPEN: 'bg-amber-50 border-amber-200 text-amber-700',
@@ -125,9 +126,9 @@ export const CounsellingModule: React.FC = () => {
                   <option key={s.id} value={s.id}>{s.name} ({s.register_number})</option>
                 ))}
               </select>
-              <input
+              <DateInput
                 required
-                type="date"
+                
                 value={form.session_date}
                 onChange={(e) => setForm({ ...form, session_date: e.target.value })}
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs outline-none"
@@ -147,8 +148,8 @@ export const CounsellingModule: React.FC = () => {
               />
               <div>
                 <label className="block text-[11px] font-bold text-slate-500 mb-1">Follow-up date (optional)</label>
-                <input
-                  type="date"
+                <DateInput
+                  
                   value={form.follow_up_date}
                   onChange={(e) => setForm({ ...form, follow_up_date: e.target.value })}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs outline-none"

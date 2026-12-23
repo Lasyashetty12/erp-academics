@@ -114,10 +114,11 @@ def test_hod_cannot_pick_a_teacher_who_has_a_lecture(setup):
     assert req["status"] == "assigned" and req["staffIds"] == [str(setup["t2"].id), str(setup["t3"].id)]
     # the HOD was asked in the bell, and each picked teacher hears about the duty there
     bell = hod.get("/api/notifications/me").json()
-    assert bell["unreadCount"] == 1 and bell["notifications"][0]["link_tab"] == "invigilator-requests"
+    assert [n["link_tab"] for n in bell["notifications"]] == ["invigilator-requests", "exam-management"]  # the duty request, and the exam itself
     t2 = client_for(setup["t2"].user)
     mine = t2.get("/api/notifications/me").json()
-    assert mine["unreadCount"] == 1 and mine["notifications"][0]["title"].startswith("Invigilation duty")
+    assert mine["notifications"][0]["title"].startswith("Invigilation duty")
+    assert mine["notifications"][1]["title"].startswith("Exam scheduled")
     assert t2.post("/api/notifications/read-all").status_code == 200
     assert t2.get("/api/notifications/me").json()["unreadCount"] == 0
 
@@ -283,3 +284,34 @@ def test_exam_papers_come_from_the_question_paper_generator(setup):
     assert c.put("/api/exam-workspace/plan", gone, format="json").status_code == 400
     # the exam office can list the saved papers
     assert c.get("/api/qpaper/papers/").status_code == 200
+
+
+def test_saving_an_exam_puts_its_tests_in_each_classes_tests_at_once(setup):
+    from apps.online_tests.models import OnlineTest, OnlineTestSubmission
+    from qpaper.models import Paper, QuestionSnapshot
+
+    s = setup
+    snap = {"kind": "single", "text": "Pressure $p$ [[img:0]]", "images": ["/media/a.png"], "chapter": "Fluids", "topic": "Bernoulli",
+            "options": [{"text": "1", "images": []}, {"text": "", "images": ["/media/o.png"]}, {"text": "3", "images": []}, {"text": "4", "images": []}],
+            "answer": "B", "solution": "Because.", "solutionImages": []}
+    QuestionSnapshot.objects.create(key="K1", data=snap)
+    QuestionSnapshot.objects.create(key="K2", data={**snap, "kind": "multi"})  # not a single-answer question: left out
+    paper = Paper.objects.create(
+        name="Physics", duration_min=90, klass="12",
+        structure={"subjects": [{"name": "Physics", "sections": [{"id": "s1", "type": "single", "count": 2, "marking": {"full": 4}}]}]},
+        slots={"s1": ["K1", "K2"]},
+    )
+    c = client_for(s["office"])
+    body = plan_body(s)
+    body["plan"]["papers"] = [{"id": str(paper.id), "sectionIds": [str(s["class"].id)]}]
+    assert c.put("/api/exam-workspace/plan", body, format="json").status_code == 200
+    t = OnlineTest.objects.get()
+    assert (t.school_class_id, t.mode, t.duration_minutes, t.title) == (s["class"].id, "ONLINE", 90, body["plan"]["name"])
+    assert t.scheduled_date.isoformat() == body["plan"]["date"] and t.total_marks == 4
+    q = t.questions.get()
+    assert (q.correct_option, q.chapter, q.concept, q.subject_name, q.images, q.option_b) == ("B", "Fluids", "Bernoulli", "Physics", ["/media/a.png"], "[[img:0]]")
+    # saving again changes nothing twice; a test students have written is never removed
+    assert c.put("/api/exam-workspace/plan", body, format="json").status_code == 200 and OnlineTest.objects.count() == 1
+    assert OnlineTestSubmission.objects.create(test=t, student=s["students"][0], marks_obtained=0, answers={}, submitted_at=t.created_at).pk
+    assert c.delete("/api/exam-workspace/plan").status_code == 200
+    assert OnlineTest.objects.count() == 1 and OnlineTest.objects.get().exam_plan_id is None

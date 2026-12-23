@@ -1,5 +1,6 @@
 import { Classroom, workingBenches } from './classrooms';
 import { SectionDef, Student } from './sampleData';
+import { benchAt } from './benchGrid';
 
 // Seating rules (benches normally have 3 seats):
 //  - papers for two syllabuses (1st PU and 2nd PU): the two classes sit on alternate seats, so every seat is used
@@ -10,7 +11,7 @@ export const groupOf = (std: string, lt: Group = '2nd'): Group => (std === '11' 
 export const groupName = (g: Group) => (g === '1st' ? '1st PU' : '2nd PU');
 
 export type SeatPattern = 'zigzag' | 'ushape';
-export const PATTERNS: [SeatPattern, string, string][] = [['zigzag', 'Zig-zag', 'By roll number: 1st on the left, 2nd on the right, 3rd next to the 1st, 4th next to the 2nd'], ['ushape', 'U shape', 'By roll number: one after another down one side of the benches in a column, then back up the other side of the same benches, then the next column']];
+export const PATTERNS: [SeatPattern, string, string][] = [['zigzag', 'Zig-zag', 'By roll number: the 1st and 2nd sit at the two corners of the first bench, the 3rd and 4th at the two corners of the second bench, and so on down the column'], ['ushape', 'U shape', 'By roll number: one after another down one side of the benches in a column, then back up the other side of the same benches, then the next column']];
 export interface Seat { bench: number; side: number; row: number; col: number; label: string; student?: Student; group?: Group; lt?: boolean }
 export interface RoomPlan { room: Classroom; cols: number; seats: Seat[]; count: number }
 
@@ -27,7 +28,7 @@ export const buildSeating = (rooms: Classroom[], secs: SectionDef[], studentsOf:
     const cols = benchCols(room); const seats: Seat[] = [];
     for (let b = 0; b < room.benches; b++) {
       if (room.damaged.includes(b + 1)) continue; // a damaged bench has no seats
-      const row = Math.floor(b / cols), col = b % cols;
+      const { row, col } = benchAt(b, room.benches, cols); // benches are numbered down each column
       for (let s = 0; s < room.perBench; s++) seats.push({ bench: b, side: s, row, col, label: `${row + 1}-${col + 1}${room.perBench > 1 ? 'LMR'[s] || String(s + 1) : ''}` });
     }
     // Students go in roll-number order; the pattern decides where the next roll number sits.
@@ -38,10 +39,8 @@ export const buildSeating = (rooms: Classroom[], secs: SectionDef[], studentsOf:
       const pass = (x: Seat) => Math.max(used.indexOf(x.side), 0);
       order = [...seats].sort((a, b) => a.col - b.col || pass(a) - pass(b) || (pass(a) % 2 ? b.row - a.row : a.row - b.row));
     } else {
-      // zig-zag: 1st on the far left, 2nd on the far right, 3rd next in from the left, 4th next in from the right ...
-      const seatsPerRow = cols * room.perBench; const pos = (x: Seat) => x.col * room.perBench + x.side;
-      const rank = (x: Seat) => { const p = pos(x); const fromLeft = p, fromRight = seatsPerRow - 1 - p; return fromLeft <= fromRight ? fromLeft * 2 : fromRight * 2 + 1; };
-      order = [...seats].sort((a, b) => a.row - b.row || rank(a) - rank(b));
+      // zig-zag: bench by bench (down the column): the 1st and 2nd at the two corners of bench 1, the 3rd and 4th at bench 2, ...
+      order = [...seats].sort((a, b) => a.bench - b.bench || a.side - b.side);
     }
     order.forEach((seat) => {
       let g: Group | null;

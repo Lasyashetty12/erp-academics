@@ -1,5 +1,6 @@
 // Leave for one period: the teacher asks, the head of department accepts it with a substitute or rejects it.
 // An accepted request is a dated change, shown in this week's class and teacher timetables.
+import { DatePill } from '../components/DatePill';
 import React, { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../services/api';
 import { showToast } from '../utils/toast';
@@ -35,10 +36,7 @@ export const WeekPicker: React.FC<{ offset: number; onChange: (n: number) => voi
       <button onClick={() => onChange(offset - 1)} className="px-2 py-1 rounded-lg border border-[#ded9cf] bg-white font-bold" aria-label="Earlier week">‹</button>
       <b className="text-slate-800 min-w-[130px] text-center">{offset === 0 ? 'This week' : offset === 1 ? 'Next week' : offset === -1 ? 'Last week' : 'Week'} · {fmt(w[0])} – {fmt(w[5])}</b>
       <button onClick={() => onChange(offset + 1)} className="px-2 py-1 rounded-lg border border-[#ded9cf] bg-white font-bold" aria-label="Later week">›</button>
-      <label className="relative inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[#ded9cf] bg-white cursor-pointer hover:border-[#c28535]" title="Pick a date from the calendar">
-        <svg viewBox="0 0 24 24" className="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
-        <input type="date" aria-label="Go to the week of a date" onChange={(e) => e.target.value && onChange(offsetOf(e.target.value))} className="absolute inset-0 opacity-0 cursor-pointer w-full" />
-      </label>
+      <DatePill value={w[0]} allowFuture allowSunday onChange={(d) => onChange(offsetOf(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`))} />
     </span>
   );
 };

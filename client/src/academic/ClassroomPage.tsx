@@ -14,20 +14,21 @@ const MAX_BENCHES = 80; // the server checks the same limit
 export const ClassroomPage: React.FC<{ campus: Campus; room: CampusRoom; canEdit: boolean; onBack: () => void; onHome: () => void; onSaved: (c: Campus) => void }> = ({ campus, room, canEdit, onBack, onHome, onSaved }) => {
   const isSet = !!room.benches;
   const [columns, setColumns] = useState(isSet ? room.columns || 3 : 3);
-  const [rows, setRows] = useState(isSet ? Math.ceil(room.benches! / (room.columns || 3)) : 5);
+  const rowsAtStart = isSet ? Math.ceil(room.benches! / (room.columns || 3)) : 5;
+  const [rows, setRows] = useState(rowsAtStart);
   const [perBench, setPerBench] = useState(room.per_bench || 3);
   // Kept as "row-column", so a damaged bench stays in its place when rows or columns change.
-  const [marks, setMarks] = useState<string[]>(() => (room.damaged || []).map((n) => `${Math.floor((n - 1) / columns) + 1}-${((n - 1) % columns) + 1}`));
+  const [marks, setMarks] = useState<string[]>(() => (room.damaged || []).map((n) => `${((n - 1) % rowsAtStart) + 1}-${Math.floor((n - 1) / rowsAtStart) + 1}`));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   const benches = rows * columns;
   const tooMany = benches > MAX_BENCHES;
-  const damaged = marks.map((m) => m.split('-').map(Number)).filter(([r, c]) => r <= rows && c <= columns).map(([r, c]) => (r - 1) * columns + c).sort((a, b) => a - b);
+  const damaged = marks.map((m) => m.split('-').map(Number)).filter(([r, c]) => r <= rows && c <= columns).map(([r, c]) => (c - 1) * rows + r).sort((a, b) => a - b);
   const change = (apply: () => void) => { apply(); setDirty(true); setError(''); };
   const toggle = (bench: number) => change(() => {
-    const key = `${Math.floor((bench - 1) / columns) + 1}-${((bench - 1) % columns) + 1}`;
+    const key = `${((bench - 1) % rows) + 1}-${Math.floor((bench - 1) / rows) + 1}`;
     setMarks((m) => (m.includes(key) ? m.filter((x) => x !== key) : [...m, key]));
   });
   const leave = (go: () => void) => { if (!dirty || window.confirm('Leave without saving the changes to this room?')) go(); };
@@ -80,10 +81,10 @@ export const ClassroomPage: React.FC<{ campus: Campus; room: CampusRoom; canEdit
               </Suspense>
               {damaged.length > 0 && (
                 <div className="mt-4">
-                  <p className="text-xs font-semibold text-slate-700 mb-2">Damaged benches (row 1 is nearest the board)</p>
+                  <p className="text-xs font-semibold text-slate-700 mb-2">Damaged benches (row 1 is nearest the board; benches are numbered down each column)</p>
                   <ul className="flex flex-wrap gap-2">
                     {damaged.map((n) => {
-                      const place = `Row ${Math.floor((n - 1) / columns) + 1}, column ${((n - 1) % columns) + 1}`;
+                      const place = `Row ${((n - 1) % rows) + 1}, column ${Math.floor((n - 1) / rows) + 1}`;
                       return (
                         <li key={n} className="inline-flex items-center gap-1.5 rounded-full bg-red-50 border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700">
                           {place}

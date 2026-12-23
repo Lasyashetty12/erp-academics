@@ -79,6 +79,9 @@ export async function fetchAllStaff(params: Record<string, string>): Promise<Sta
 export const saveStudentMarks = (date: string, entries: { student: number; status: DayCode }[]) =>
   apiFetch<{ saved: number }>('/attendance/daily/students/mark', { method: 'PUT', body: JSON.stringify({ date, entries }) });
 
+export const saveStaffMarks = (date: string, entries: { teacher: number; status: DayCode }[]) =>
+  apiFetch<{ saved: number }>('/attendance/daily/staff/mark', { method: 'PUT', body: JSON.stringify({ date, entries }) });
+
 export interface LeaderRow { rank: number; id: number; name: string; class_code: string; roll_number: number; present: number; leave: number; absent: number; marked: number; percent_present: number }
 export interface Leaderboard { from: string; to: string; students: LeaderRow[] }
 

@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   CheckCheck
 } from 'lucide-react';
+import { DateInput } from '../components/DateInput';
 
 export const SubstitutionCenter: React.FC = () => {
   const { user, currentBranch } = useAuth();
@@ -138,8 +139,8 @@ export const SubstitutionCenter: React.FC = () => {
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
             <Calendar className="w-4 h-4 text-slate-500" />
-            <input
-              type="date"
+            <DateInput
+              
               value={date}
               onChange={(e) => setDate(e.target.value)}
               className="bg-transparent font-semibold text-slate-800 outline-none"
@@ -284,8 +285,8 @@ export const SubstitutionCenter: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Absence Date</label>
-                <input
-                  type="date"
+                <DateInput
+                  
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 outline-none"

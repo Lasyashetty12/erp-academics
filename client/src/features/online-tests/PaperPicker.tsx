@@ -12,7 +12,7 @@ const btnGold =
 /** Questions of a paper in paper order: only single-answer questions with four options and an A-D answer fit a test. */
 async function importable(paperId: string) {
   const paper = await api.paper(paperId);
-  const fit: { text: string; options: string[]; answer: string; marks: number }[] = [];
+  const fit: { text: string; options: string[]; optionImages: string[][]; answer: string; marks: number; images: string[]; subject: string; chapter: string; concept: string; solution: string; solutionImages: string[] }[] = [];
   let skipped = 0;
   for (const sub of paper.structure.subjects) {
     for (const sec of sub.sections) {
@@ -21,7 +21,14 @@ async function importable(paperId: string) {
         if (!q) continue;
         const letter = /^[A-D]$/.test(q.answer) ? q.answer : '';
         if (sec.type === 'single' && q.kind === 'single' && q.options.length === 4 && letter && q.text.trim()) {
-          fit.push({ text: q.text, options: q.options.map((o) => o.text), answer: letter, marks: sec.marking.full || 1 });
+          fit.push({
+            text: q.text,
+            // an option that is only a picture is written as its first picture
+            options: q.options.map((o) => o.text.trim() || (o.images?.length ? '[[img:0]]' : '')),
+            optionImages: q.options.map((o) => o.images || []),
+            answer: letter, marks: sec.marking.full || 1, images: q.images || [], subject: sub.name, chapter: q.chapter || '', concept: q.topic || '',
+            solution: q.solution || '', solutionImages: q.solutionImages || [],
+          });
         } else {
           skipped += 1;
         }
@@ -64,6 +71,13 @@ export function PaperPicker({ testId, onImported, onOpenPapers }: { testId: numb
             option_d: q.options[3],
             correct_option: q.answer,
             marks: q.marks,
+            images: q.images,
+            option_images: q.optionImages,
+            subject_name: q.subject,
+            chapter: q.chapter,
+            concept: q.concept,
+            solution: q.solution,
+            solution_images: q.solutionImages,
           }),
         });
       }

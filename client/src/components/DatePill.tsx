@@ -32,7 +32,25 @@ const STYLE = `
 
 // Rounded date button that opens a calendar. Sundays and future dates can't be picked.
 // Keys: arrows move, PageUp/PageDown change month, Enter selects, Escape closes.
-export const DatePill: React.FC<{ value: Date; onChange: (d: Date) => void }> = ({ value, onChange }) => {
+export interface DatePillProps {
+  value: Date;
+  onChange: (d: Date) => void;
+  /** Let dates after today be picked (exam and test scheduling). */
+  allowFuture?: boolean;
+  /** Let Sundays be picked. */
+  allowSunday?: boolean;
+  min?: Date;
+  max?: Date;
+  /** 'field' looks like a form input and opens to the left edge. */
+  look?: 'pill' | 'field';
+  className?: string;
+  placeholder?: string;
+  /** With no value, the trigger shows the placeholder. */
+  empty?: boolean;
+  disabled?: boolean;
+}
+
+export const DatePill: React.FC<DatePillProps> = ({ value, onChange, allowFuture, allowSunday, min, max, look = 'pill', className, placeholder, empty, disabled }) => {
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const [view, setView] = useState(() => new Date(value.getFullYear(), value.getMonth(), 1));
@@ -104,7 +122,14 @@ export const DatePill: React.FC<{ value: Date; onChange: (d: Date) => void }> = 
     });
   }, [view]);
 
-  const isOff = (d: Date) => d.getDay() === 0 || d > today;
+  const isOff = (d: Date) =>
+    (!allowSunday && d.getDay() === 0) || (!allowFuture && d > today) || (min != null && d < startOfDay(min)) || (max != null && d > startOfDay(max));
+  const lastMonthStart = (): Date | null => {
+    const cap = max ? startOfDay(max) : allowFuture ? null : today;
+    return cap ? new Date(cap.getFullYear(), cap.getMonth(), 1) : null;
+  };
+
+  const isFarOff = (d: Date) => (!allowFuture && d > today) || (max != null && d > startOfDay(max));
 
   const pick = (d: Date) => {
     if (isOff(d)) {
@@ -119,7 +144,8 @@ export const DatePill: React.FC<{ value: Date; onChange: (d: Date) => void }> = 
 
   const shiftMonth = (n: number) => {
     const next = new Date(view.getFullYear(), view.getMonth() + n, 1);
-    if (next > today) return;
+    const cap = lastMonthStart();
+    if (cap && next > cap) return;
     setDir(n > 0 ? 'next' : 'prev');
     setView(next);
   };
@@ -127,7 +153,7 @@ export const DatePill: React.FC<{ value: Date; onChange: (d: Date) => void }> = 
   const move = (delta: number) => {
     const next = new Date(focus);
     next.setDate(focus.getDate() + delta);
-    if (next > today) return;
+    if (isFarOff(next)) return;
     kbd.current = true;
     if (next.getMonth() !== view.getMonth() || next.getFullYear() !== view.getFullYear()) {
       setDir(next > view ? 'next' : 'prev');
@@ -140,7 +166,7 @@ export const DatePill: React.FC<{ value: Date; onChange: (d: Date) => void }> = 
     const base = new Date(focus.getFullYear(), focus.getMonth() + n, 1);
     const last = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
     const target = new Date(base.getFullYear(), base.getMonth(), Math.min(focus.getDate(), last));
-    if (target > today) return;
+    if (isFarOff(target)) return;
     kbd.current = true;
     setDir(n > 0 ? 'next' : 'prev');
     setView(base);
@@ -164,10 +190,11 @@ export const DatePill: React.FC<{ value: Date; onChange: (d: Date) => void }> = 
     }
   };
 
-  const nextDisabled = new Date(view.getFullYear(), view.getMonth() + 1, 1) > today;
+  const cap = lastMonthStart();
+  const nextDisabled = cap != null && new Date(view.getFullYear(), view.getMonth() + 1, 1) > cap;
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className={`relative ${look === 'field' ? 'w-full' : ''}`}>
       <style>{STYLE}</style>
       <button
         type="button"
@@ -181,13 +208,18 @@ export const DatePill: React.FC<{ value: Date; onChange: (d: Date) => void }> = 
         }}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="group flex items-center gap-2 rounded-full border border-[#ded9cf] bg-white px-4 py-2 text-xs font-semibold text-slate-800 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[#a3161b]/40 hover:bg-[#fff6f4] hover:shadow-md active:scale-95"
+        disabled={disabled}
+        className={
+          look === 'field'
+            ? `group flex w-full items-center gap-2 text-left disabled:opacity-60 ${className ?? 'rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm'}`
+            : 'group flex items-center gap-2 rounded-full border border-[#ded9cf] bg-white px-4 py-2 text-xs font-semibold text-slate-800 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[#a3161b]/40 hover:bg-[#fff6f4] hover:shadow-md active:scale-95'
+        }
       >
         <CalendarDays
-          className="h-4 w-4 transition-transform duration-300 group-hover:-rotate-12"
+          className="h-4 w-4 shrink-0 transition-transform duration-300 group-hover:-rotate-12"
           style={{ color: MAROON }}
         />
-        {label(value)}
+        {empty ? <span className="text-slate-400">{placeholder ?? 'Select date'}</span> : label(value)}
       </button>
 
       {open && (
@@ -195,7 +227,7 @@ export const DatePill: React.FC<{ value: Date; onChange: (d: Date) => void }> = 
           role="dialog"
           aria-label="Choose date"
           onKeyDown={onBoxKey}
-          className={`absolute right-0 z-50 mt-2 w-72 origin-top-right rounded-2xl border border-slate-200 bg-white p-4 shadow-xl ${
+          className={`absolute ${look === 'field' ? 'left-0' : 'right-0'} z-[70] mt-2 w-72 origin-top-right rounded-2xl border border-slate-200 bg-white p-4 shadow-xl ${
             closing ? 'dp-box-out' : 'dp-box-in'
           }`}
         >
@@ -269,7 +301,7 @@ export const DatePill: React.FC<{ value: Date; onChange: (d: Date) => void }> = 
           </div>
 
           <div className="mt-3 flex items-center justify-between text-xs font-semibold">
-            {today.getDay() !== 0 ? (
+            {!isOff(today) ? (
               <button
                 type="button"
                 onClick={() => pick(today)}

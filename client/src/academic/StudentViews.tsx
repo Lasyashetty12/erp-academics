@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { apiFetch } from '../services/api';
+import { TestAnalysis as OnlineTestAnalysis } from '../features/online-tests/TestAnalysis';
 import { DbReportCard } from './DbReportCard';
 import { ArrowLeft, Award, ClipboardCheck, Crosshair, Download, FileText, Pencil, Phone, XCircle } from 'lucide-react';
 import {
@@ -721,7 +722,16 @@ const TestReportCard: React.FC<{ student: Student; test: TestResult; only?: Subj
 };
 
 // ---------- test level (NEET-prep style) ----------
-const TestAnalysis: React.FC<{ student: Student; testId: string; subject?: SubjectName; onBack: () => void }> = ({ student, testId, subject: only, onBack }) => {
+// A test the student wrote online has the full analysis (same page the student sees after submitting). Other tests keep this older view.
+const TestAnalysis: React.FC<{ student: Student; testId: string; subject?: SubjectName; onBack: () => void }> = (props) => {
+  const t = studentTests(props.student).find((x) => x.id === props.testId);
+  const id = Number(props.testId);
+  if (isReal(props.student) && t?.kind === 'Online' && t.questions.length > 0 && Number.isInteger(id)) {
+    return <OnlineTestAnalysis testId={id} studentId={props.student.id} backLabel="Back" onBack={props.onBack} />;
+  }
+  return <LegacyTestAnalysis {...props} />;
+};
+const LegacyTestAnalysis: React.FC<{ student: Student; testId: string; subject?: SubjectName; onBack: () => void }> = ({ student, testId, subject: only, onBack }) => {
   const test = studentTests(student).find((t) => t.id === testId) as TestResult;
   // opened from a chapter: only that subject's part of the test is shown (questions, marks, report card and practice)
   const scoped = useMemo(() => (only ? test.questions.filter((x) => x.subject === only) : test.questions), [test, only]);

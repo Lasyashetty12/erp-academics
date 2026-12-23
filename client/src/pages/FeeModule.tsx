@@ -4,6 +4,7 @@ import { apiFetch } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { showToast } from '../utils/toast';
 import { Card, Chip, Empty, Pill, StatCard, TabBar } from '../academic/uiPeople';
+import { DateInput } from '../components/DateInput';
 
 // Fee setting and collection. The office sets fee heads per standard (optionally one batch, or hostel
 // residents only) and records payments; a student sees their own fees and receipts.
@@ -135,7 +136,7 @@ const FeeSetting: React.FC<{ opts: Options }> = ({ opts }) => {
             <label className="space-y-1"><span className="text-xs font-semibold text-slate-600">Amount (₹)</span>
               <input className={input} inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/[^\d.]/g, '') })} /></label>
             <label className="space-y-1"><span className="text-xs font-semibold text-slate-600">Due date</span>
-              <input type="date" className={input} value={form.due_date} onChange={(e) => setForm({ ...form, due_date: e.target.value })} /></label>
+              <DateInput  className={input} value={form.due_date} onChange={(e) => setForm({ ...form, due_date: e.target.value })} /></label>
             <label className="flex items-center gap-2 pt-6"><input type="checkbox" checked={form.residents_only} onChange={(e) => setForm({ ...form, residents_only: e.target.checked })} /><span className="text-xs font-semibold text-slate-600">Hostel residents only</span></label>
             <div className="sm:col-span-2 lg:col-span-3 flex justify-end gap-2">
               <button type="button" onClick={() => setForm(null)} className="px-4 py-2 rounded-xl border border-[#ded9cf] text-xs font-semibold">Cancel</button>
@@ -240,7 +241,7 @@ const Collect: React.FC<{ opts: Options }> = ({ opts }) => {
                     <label className="space-y-1"><span className="text-xs font-semibold text-slate-600">Mode</span>
                       <select className={input} value={pay.mode} onChange={(e) => setPay({ ...pay, mode: e.target.value })}>{opts.modes.map((m) => <option key={m}>{m}</option>)}</select></label>
                     <label className="space-y-1"><span className="text-xs font-semibold text-slate-600">Paid on</span>
-                      <input type="date" className={input} value={pay.paid_on} onChange={(e) => setPay({ ...pay, paid_on: e.target.value })} /></label>
+                      <DateInput  className={input} value={pay.paid_on} onChange={(e) => setPay({ ...pay, paid_on: e.target.value })} /></label>
                     <div className="sm:col-span-2 flex justify-end"><button disabled={busy} className="px-4 py-2 rounded-xl bg-[#a3161b] text-white text-xs font-semibold disabled:opacity-50">{busy ? 'Saving…' : 'Save receipt'}</button></div>
                   </form>
                 </Card>

@@ -8,6 +8,7 @@ import { useLoad, useUi } from "../components/hooks";
 import { Loading } from "../components/ui";
 import { paths } from "../lib/paths";
 import { sectionMarks, TYPE_LABEL } from "../lib/rich";
+import { DateInput } from '../../../components/DateInput';
 
 const KEY = "qp.new";
 interface Draft {
@@ -221,7 +222,7 @@ function Details({ draft, update, back }: { draft: Draft; update: (d: Draft) => 
       {draft.note && <div className="qp-note qp-info">{draft.note}</div>}
       <div className="qp-card"><div className="qp-grid">
         <label className="qp-f">Paper name<input id="qp-d-name" value={d.name} placeholder="e.g. Weekly Test 5" onChange={(e) => setDetails({ name: e.target.value })} /></label>
-        <label className="qp-f">Date<input type="date" value={d.date} onChange={(e) => setDetails({ date: e.target.value })} /></label>
+        <label className="qp-f">Date<DateInput  value={d.date} onChange={(e) => setDetails({ date: e.target.value })} /></label>
         <label className="qp-f">Duration (minutes)<input type="number" min={5} max={600} value={d.duration} onChange={(e) => setDetails({ duration: Number(e.target.value) || d.duration })} /></label>
         <label className="qp-f">Class<input value={d.klass} placeholder="e.g. II PUC PCMB" onChange={(e) => setDetails({ klass: e.target.value })} /></label>
         <label className="qp-f">Institute name (printed at the top)<input value={d.institute} placeholder="Optional" onChange={(e) => setDetails({ institute: e.target.value })} /></label>

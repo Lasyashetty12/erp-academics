@@ -90,7 +90,7 @@ const Campuses: React.FC<{ onExit: () => void }> = ({ onExit }) => {
 
 /** A small plan of the benches: one dot each, red when damaged. */
 const BenchDots: React.FC<{ room: CampusRoom }> = ({ room: r }) => (
-  <span aria-hidden className="grid gap-[3px] w-fit" style={{ gridTemplateColumns: `repeat(${r.columns || 3}, 1fr)` }}>
+  <span aria-hidden className="grid gap-[3px] w-fit" style={{ gridAutoFlow: 'column', gridTemplateRows: `repeat(${Math.ceil((r.benches || 0) / (r.columns || 3))}, auto)` }}>
     {Array.from({ length: r.benches || 0 }, (_, i) => <i key={i} className={`w-3.5 h-1.5 rounded-[2px] ${r.damaged?.includes(i + 1) ? 'bg-[#b91c1c]' : 'bg-[#c9a678]'}`} />)}
   </span>
 );

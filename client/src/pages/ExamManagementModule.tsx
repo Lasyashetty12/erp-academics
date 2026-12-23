@@ -12,6 +12,7 @@ import { ExamReports } from './ExamReports';
 import { PaperStudioFrame } from '../components/PaperStudioFrame';
 import { Sparkles, Layers } from 'lucide-react';
 import { loadSites } from '../academic/sites';
+import { DateInput } from '../components/DateInput';
 
 // Campus names a room can be placed on (the buildings/campuses set up under Blueprint for the branch).
 const campusNamesFor = (extra: (string | undefined | null)[] = []) => {
@@ -784,7 +785,7 @@ const CreateExamView: React.FC<{ onCancel: () => void; onCreated: (id: string) =
                   <option value="">Select subject...</option>
                   {subjects.map((sub) => <option key={sub.id} value={sub.id}>{sub.name}</option>)}
                 </select>
-                <input type="date" value={s.exam_date} onChange={(e) => updateSession(idx, { exam_date: e.target.value })} className="bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs outline-none" />
+                <DateInput  value={s.exam_date} onChange={(e) => updateSession(idx, { exam_date: e.target.value })} className="bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs outline-none" />
                 <input type="time" value={s.start_time} onChange={(e) => updateSession(idx, { start_time: e.target.value })} className="bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs outline-none" />
                 <input type="time" value={s.end_time} onChange={(e) => updateSession(idx, { end_time: e.target.value })} className="bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs outline-none" />
                 <div className="flex items-center gap-1">

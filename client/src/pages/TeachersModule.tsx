@@ -39,6 +39,7 @@ import {
 import { IconStaffs, IconTimetable } from '../components/ModuleIcons';
 import { INITIAL_TEACHERS } from '../data/mockInstitutionalData';
 import { NumberInput } from '../components/NumberInput';
+import { DateInput } from '../components/DateInput';
 
 const DEFAULT_DEPTS = [
   { id: 'dept-phy', name: 'Physics Department', code: 'PHY' },
@@ -826,8 +827,8 @@ export const TeachersModule: React.FC = () => {
             <div className="flex items-center gap-3 w-full sm:w-auto">
               <div className="flex items-center gap-2 bg-white border border-[#ded9cf] rounded-xl px-3 py-1.5 text-xs">
                 <Calendar className="w-4 h-4 text-slate-500" />
-                <input
-                  type="date"
+                <DateInput
+                  
                   value={subDate}
                   onChange={(e) => setSubDate(e.target.value)}
                   className="bg-transparent font-semibold text-slate-800 outline-none"
@@ -1208,8 +1209,8 @@ export const TeachersModule: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Absence Date</label>
-                <input
-                  type="date"
+                <DateInput
+                  
                   value={subDate}
                   onChange={(e) => setSubDate(e.target.value)}
                   className="w-full bg-slate-50 border border-[#ded9cf] rounded-xl px-3 py-2 text-xs text-slate-900 outline-none"

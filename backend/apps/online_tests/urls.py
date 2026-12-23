@@ -16,5 +16,6 @@ urlpatterns = [
     path("<int:test_id>/submit/", v.TestSubmitView.as_view(), name="online-test-submit"),
     path("<int:test_id>/marks/", r.TestMarksView.as_view(), name="online-test-marks"),
     path("<int:test_id>/results/", v.TestResultsView.as_view(), name="online-test-results"),
+    path("<int:test_id>/my-analysis/", v.TestMyAnalysisView.as_view(), name="online-test-my-analysis"),
     path("<int:test_id>/my-submission/", v.TestMySubmissionView.as_view(), name="online-test-my-submission"),
 ]

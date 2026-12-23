@@ -17,6 +17,7 @@ from apps.common.permissions import roles
 
 from .common import IsSignedIn, error, text
 from .models import Announcement, CalendarEvent, SmsLog, SmsWorkflow
+from .notify import notify, users_with_roles
 
 POSTERS = (
     Role.ADMIN, Role.PRINCIPAL, Role.HOD, Role.TEACHER, Role.WARDEN, Role.HEAD_WARDEN,
@@ -74,6 +75,11 @@ class AnnouncementListView(APIView):
             target_roles=[t[:32] for t in targets] if targets else None, is_pinned=bool(data.get("is_pinned")),
             posted_by=request.user,
         )
+        wanted = set()
+        for t in targets or []:
+            wanted.add(ROLE_ALIASES.get(t, t))
+        notify(users_with_roles(wanted or None, exclude=request.user),
+               f"{'Urgent notice' if a.category == 'URGENT' else 'Notice'}: {a.title}", a.content[:200], "noticeboard")
         return Response({"announcement": serialize_announcement(a)}, status=status.HTTP_201_CREATED)
 
 
@@ -136,6 +142,9 @@ class CalendarListView(APIView):
             title=title, description=str(data.get("description") or "")[:2000], event_date=start, end_date=end,
             event_type=kind if kind in CalendarEvent.Type.values else "EVENT", created_by=request.user,
         )
+        when = start.strftime("%d %b %Y") + (f" to {end.strftime('%d %b %Y')}" if end else "")
+        notify(users_with_roles(None, exclude=request.user), f"{e.get_event_type_display()}: {e.title}",
+               f"{when}. {e.description}".strip()[:200], "calendar")
         return Response({"event": serialize_event(e)}, status=status.HTTP_201_CREATED)
 
 

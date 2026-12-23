@@ -22,14 +22,15 @@ from rest_framework.permissions import IsAuthenticated
 from apps.academics.models import StudentProfile
 from apps.accounts.models import Role
 from apps.online_tests.models import OnlineTest, OnlineTestQuestion, OnlineTestSubmission
-from apps.online_tests.views import STAFF, online_window
+from apps.online_tests.views import STAFF, effective_status, online_window
 
 
 def conducted(test: OnlineTest, now: datetime) -> bool:
     """True once the exam has taken place: completed, an online window that has closed, or an offline date reached."""
-    if test.status == OnlineTest.Status.CANCELLED:
+    state = effective_status(test, now)
+    if state == OnlineTest.Status.CANCELLED:
         return False
-    if test.status == OnlineTest.Status.COMPLETED:
+    if state == OnlineTest.Status.COMPLETED:
         return True
     today = timezone.localdate(now)
     if test.mode == OnlineTest.Mode.ONLINE:
@@ -182,9 +183,11 @@ class StudentAnalysisView(APIView):
             return Response({"error": "You can only open your own analysis."}, status=status.HTTP_403_FORBIDDEN)
 
         now = timezone.now()
+        # A test the student has already submitted counts at once: they should not wait for the window to close.
+        mine_done = set(OnlineTestSubmission.objects.filter(student=student, submitted_at__isnull=False).values_list("test_id", flat=True))
         tests = [
             t for t in OnlineTest.objects.select_related("subject", "school_class").filter(school_class_id=student.school_class_id)
-            if conducted(t, now)
+            if conducted(t, now) or t.id in mine_done
         ]
         subs = {
             (s.test_id, s.student_id): s
@@ -220,21 +223,35 @@ class StudentAnalysisView(APIView):
             for t in mine:
                 sub = subs[(t.id, student.id)]
                 answers = sub.answers or {}
-                qrows = []
+                stats = sub.stats or {}
+                by_subject = defaultdict(list)
                 for i, q in enumerate(questions.get(t.id, []), start=1):
                     given = str(answers.get(str(q.id), "") or "")
-                    qrows.append({
+                    st = stats.get(str(q.id)) or {}
+                    by_subject[q.subject_name or (t.subject.name if t.subject_id else "General")].append({
                         "n": i, "text": q.question_text, "options": {"A": q.option_a, "B": q.option_b, "C": q.option_c, "D": q.option_d},
                         "key": q.correct_option, "marked": given or "-", "marks": q.marks,
                         "status": "skipped" if not given else ("correct" if given == q.correct_option else "wrong"),
+                        "chapter": q.chapter, "concept": q.concept, "secs": int(st.get("secs") or 0),
+                        "visited": bool(st.get("visited")) or bool(given), "flagged": bool(st.get("marked")),
+                        "images": q.images or [], "option_images": q.option_images or [],
+                        "solution": q.solution, "solution_images": q.solution_images or [],
                     })
-                subjects.append({
-                    "subject": t.subject.name if t.subject_id else "General", "marks": round(sub.marks_obtained, 2),
-                    "max": t.total_marks, "questions": qrows,
-                })
+                if by_subject:
+                    # one row per subject of the paper; marks and full marks come from the questions themselves
+                    for name, qrows in by_subject.items():
+                        subjects.append({
+                            "subject": name, "marks": round(sum(r["marks"] for r in qrows if r["status"] == "correct"), 2),
+                            "max": round(sum(r["marks"] for r in qrows), 2), "questions": qrows,
+                        })
+                else:
+                    subjects.append({
+                        "subject": t.subject.name if t.subject_id else "General", "marks": round(sub.marks_obtained, 2),
+                        "max": t.total_marks, "questions": [],
+                    })
             out.append({
                 "id": str(mine[0].id), "name": mine[0].title, "date": day, "mode": mine[0].mode, "group": _group(mine[0]),
-                "marks": round(my_total, 2), "max": sum(t.total_marks for t in mine), "rank": rank, "class_size": len(totals),
+                "marks": round(my_total, 2), "max": round(sum(x["max"] for x in subjects), 2), "rank": rank, "class_size": len(totals),
                 "class_avg": round(sum(totals.values()) / len(totals), 2), "top": round(ordered[0], 2),
                 "subjects": subjects,
             })

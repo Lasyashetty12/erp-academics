@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { RoomPlan, Seat } from './seating';
+import { benchAt } from './benchGrid';
 
 // 3D classroom: benches as boxes, every seat shows the student's roll number. Tap a seat to open the student.
 const SW = 40, SH = 30, BH = 12, GAP = 18;
@@ -25,7 +26,7 @@ export const Room3D: React.FC<{ plan: RoomPlan; color: (s: Seat) => string; onSe
               <div style={{ position: 'absolute', inset: 0, background: '#fff', border: '2px solid #8c1118', borderRadius: 8 }} />
               <div style={{ position: 'absolute', left: fw * 0.2, right: fw * 0.2, top: 8, height: 18, background: '#8c1118', color: '#fff', fontSize: 10, fontWeight: 700, textAlign: 'center', lineHeight: '18px', borderRadius: 3, transform: 'translateZ(2px)' }}>BOARD · {room.name}</div>
               {benches.map((b) => {
-                const row = Math.floor(b / cols), col = b % cols; const x = GAP + col * (bw + GAP), y = 44 + row * (bd + GAP);
+                const { row, col } = benchAt(b, room.benches, cols); const x = GAP + col * (bw + GAP), y = 44 + row * (bd + GAP);
                 return (
                   <div key={b} style={{ position: 'absolute', left: x, top: y, width: bw, height: bd, transformStyle: 'preserve-3d' }}>
                     <div style={{ position: 'absolute', inset: 0, background: '#e9d7b5', border: '1px solid #b8955a', borderRadius: 3, transform: `translateZ(${BH}px)`, display: 'flex', gap: 0, padding: 4, boxSizing: 'border-box' }}>

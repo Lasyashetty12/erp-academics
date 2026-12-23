@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { IconStudents } from '../components/ModuleIcons';
 import { INITIAL_STUDENTS } from '../data/mockInstitutionalData';
+import { DateInput } from '../components/DateInput';
 
 const DOC_TYPES = ['AADHAR', 'STUDY_CERTIFICATE', 'SSLC_MARKS_CARD', 'TC', 'CASTE_INCOME_CERTIFICATE', 'EWS', 'PWD'];
 const DOC_LABELS: Record<string, string> = {
@@ -1270,8 +1271,8 @@ export const StudentsModule: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Date of Birth</label>
-                  <input
-                    type="date"
+                  <DateInput
+                    
                     value={createForm.date_of_birth}
                     onChange={(e) => setCreateForm({ ...createForm, date_of_birth: e.target.value })}
                     className="w-full bg-slate-50 border border-[#ded9cf] rounded-xl px-3 py-2 text-xs text-slate-900 outline-none"

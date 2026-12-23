@@ -41,6 +41,8 @@ export type PlanInput = { subject: number; weekly_periods: number; track1_teache
 export const saveSectionPlan = (classId: number, plan: PlanInput[]) =>
   apiFetch<{ saved: number }>('/academics/section-plan', { method: 'PUT', body: JSON.stringify({ school_class: classId, plan }) });
 
+export const getAllTeachers = () => allPages<FacultyRow>('/academics/teachers', { staff_type: 'TEACHING' });
+
 export const getFacultyByDepartment = (department: string) => allPages<FacultyRow>('/academics/teachers', { department });
 
 export interface EntryRow { id: number; school_class: number; subject: number; subject_name: string; teacher: number | null; teacher_name: string | null; room: number | null; room_name: string | null; day_of_week: string; period_number: number }

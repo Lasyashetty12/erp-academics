@@ -7,6 +7,7 @@ import { fmtDate, useLoad, useUi } from "../components/hooks";
 import { Dialog, Loading, PageHead } from "../components/ui";
 import { paths } from "../lib/paths";
 import { questionMarks, sectionMarks, TYPE_LABEL } from "../lib/rich";
+import { DateInput } from '../../../components/DateInput';
 
 export default function PaperPage() {
   const id = useParams().id!;
@@ -67,7 +68,7 @@ function EditDetails({ paper, onClose, onSaved }: { paper: Paper; onClose: () =>
       <h2>Paper details</h2>
       <div className="qp-grid">
         <label className="qp-f">Paper name<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-        <label className="qp-f">Date<input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+        <label className="qp-f">Date<DateInput  value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
         <label className="qp-f">Duration (minutes)<input type="number" value={f.duration_min} onChange={(e) => setF({ ...f, duration_min: Number(e.target.value) || f.duration_min })} /></label>
         <label className="qp-f">Class<input value={f.klass} onChange={(e) => setF({ ...f, klass: e.target.value })} /></label>
         <label className="qp-f">Institute name<input value={f.institute} onChange={(e) => setF({ ...f, institute: e.target.value })} /></label>

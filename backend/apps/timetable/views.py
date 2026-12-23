@@ -4,6 +4,7 @@ from collections import defaultdict
 from django.core.cache import cache
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -93,9 +94,10 @@ class GenerateTimetableView(APIView):
 
 
 class PeriodListView(APIView):
-    """The teaching periods with their start and end times. Gaps between them are the breaks."""
+    """The teaching periods with their start and end times. Gaps between them are the breaks. Anyone signed in may read them
+    (a student's timetable shows the times)."""
 
-    permission_classes = [roles(Role.ADMIN, Role.PRINCIPAL)]
+    permission_classes = [IsAuthenticated]
 
     def get(self, request):
         return Response(
