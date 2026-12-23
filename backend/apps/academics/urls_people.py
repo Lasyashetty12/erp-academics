@@ -30,6 +30,7 @@ urlpatterns = [
     path("students/<int:pk>", st.StudentDetailView.as_view(), name="student-detail"),
     path("students/<int:pk>/marks/<str:category>", st.StudentMarksView.as_view(), name="student-marks"),
     path("students/<int:pk>/photo", st.StudentPhotoView.as_view(), name="student-photo"),
+    path("students/<int:pk>/password", st.StudentPasswordView.as_view(), name="student-password"),
     path("admissions", ad.AdmissionListCreateView.as_view(), name="admissions"),
     path("admissions/<int:pk>", ad.AdmissionDetailView.as_view(), name="admission-detail"),
     path("admissions/<int:pk>/admit", ad.AdmissionAdmitView.as_view(), name="admission-admit"),

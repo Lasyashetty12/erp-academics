@@ -6,8 +6,6 @@ In this project a SchoolClass is one section of a standard, so the screen's "cla
 Teachers see only the sections they teach. Students and parents cannot read the roster.
 """
 
-import secrets
-
 import re
 from datetime import date
 
@@ -38,6 +36,9 @@ CanReadRoster = roles(Role.ADMIN, Role.PRINCIPAL, Role.HOD, Role.TEACHER, Role.W
 STANDARD_NAMES = {"11": "11th Standard", "12": "12th Standard", "LT": "Long Term (LT)"}
 NO_STREAM = "STANDARD"
 COMPETITIVE_EXAM_TYPES = ("NEET Test", "JEE Test", "KCET Test")
+# A new student signs in with their register number and this password until an admin resets it.
+STUDENT_DEFAULT_PASSWORD = "123456"
+MIN_PASSWORD_LENGTH = 6
 
 
 def _standard_of(sc: SchoolClass) -> str:
@@ -409,7 +410,7 @@ def create_student(data) -> Response:
     if StudentProfile.objects.filter(register_number=register).exists():
         return _error("A student with this register number already exists.", status.HTTP_409_CONFLICT)
     given_pw = str(data.get("password") or "").strip()
-    raw_pw = given_pw or secrets.token_urlsafe(9)
+    raw_pw = given_pw or STUDENT_DEFAULT_PASSWORD
     first, last = _split_name(name)
     with transaction.atomic():
         last_roll = (
@@ -583,3 +584,20 @@ class StudentPhotoView(APIView):
         sp.photo_url = url
         sp.save(update_fields=["photo_url"])
         return Response({"success": True, "photoUrl": url})
+
+
+class StudentPasswordView(APIView):
+    """An administrator sets a new sign-in password for one student."""
+
+    permission_classes = [roles(Role.ADMIN)]
+
+    def post(self, request, pk):
+        sp = StudentProfile.objects.select_related("user").filter(pk=pk).first()
+        if not sp:
+            return _error("Student not found.", status.HTTP_404_NOT_FOUND)
+        password = str((request.data or {}).get("password") or "")
+        if len(password) < MIN_PASSWORD_LENGTH or not password.strip():
+            return _error(f"The password must be at least {MIN_PASSWORD_LENGTH} characters.")
+        sp.user.set_password(password)
+        sp.user.save(update_fields=["password"])
+        return Response({"success": True, "message": f"Password reset for {sp.register_number or sp.user.username}."})
