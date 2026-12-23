@@ -11,7 +11,7 @@ import {
 } from './sampleData';
 import {
   Avatar, Bar, BarChart, Card, Chip, Donut, EditableCard, Empty, GREEN, AMBER, RED, GREY, Legend,
-  PageHead, PeopleModal, PersonRow, PhotoBox, Pill, StatCard, SubjectIcon, TabBar,
+  PageHead, PeopleModal, PersonRow, PhotoBox, Pill, ResetPasswordButton, StatCard, SubjectIcon, TabBar,
 } from './uiPeople';
 
 interface ApiDepartment {
@@ -480,6 +480,7 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
         tab={nav.tab || 'Account'}
         setTab={(t) => setNav({ v: 'staff', kind: record.kind, id: record.id, tab: t })}
         canEdit={record.kind === 'teaching' ? canManage : isAdminOrPrincipal}
+        canResetPassword={user?.role === 'ADMIN' && record.kind === 'teaching'}
         onUpdated={loadData}
       />
     </div>
@@ -599,8 +600,9 @@ const RealStaffDetail: React.FC<{
   tab: string;
   setTab: (t: string) => void;
   canEdit: boolean;
+  canResetPassword?: boolean;
   onUpdated: () => void;
-}> = ({ record, tab, setTab, canEdit, onUpdated }) => {
+}> = ({ record, tab, setTab, canEdit, canResetPassword, onUpdated }) => {
   const [timetable, setTimetable] = useState<ApiTimetableSlot[]>([]);
   const [ttLoading, setTtLoading] = useState(false);
 
@@ -676,7 +678,7 @@ const RealStaffDetail: React.FC<{
           uploadTo={canEdit ? `/${record.kind === 'teaching' ? 'teachers' : 'staff'}/${record.id}/photo` : undefined}
           onUploaded={onUpdated}
         />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h2 className="text-xl font-bold font-heading">{record.name}</h2>
           <p className="text-sm text-white/80">{record.designation}</p>
           <p className="text-xs text-white/65 mt-1">
@@ -684,6 +686,11 @@ const RealStaffDetail: React.FC<{
             {(record.kind === 'teaching' ? record.raw.phone : record.raw.phone) ? ` · ${record.kind === 'teaching' ? record.raw.phone : record.raw.phone}` : ''}
           </p>
         </div>
+        {canResetPassword && record.kind === 'teaching' && (
+          <div className="self-start">
+            <ResetPasswordButton endpoint={`/teachers/${record.id}/password`} name={record.name} loginId={record.raw.employee_id} />
+          </div>
+        )}
       </div>
       <TabBar
         items={record.kind === 'non-teaching' ? ['Account', 'Attendance'] : ['Account', 'Attendance', 'Timetable']}

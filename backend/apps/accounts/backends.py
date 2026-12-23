@@ -1,25 +1,33 @@
 from django.contrib.auth.backends import ModelBackend
 
 
-class RegisterNumberBackend(ModelBackend):
-    """Lets a student sign in with the register / roll number typed on the Add student form.
+def _one(qs, field: str, typed: str):
+    """The single profile whose `field` matches what was typed, ignoring case; the exact spelling breaks a tie."""
+    matches = list(qs.filter(**{f"{field}__iexact": typed})[:2])
+    if len(matches) > 1:
+        matches = [m for m in matches if getattr(m, field) == typed]
+    return matches[0] if len(matches) == 1 else None
 
-    Their stored username is student_<register>, so the plain username check misses it.
-    Runs after ModelBackend, so a real username always wins.
+
+class RegisterNumberBackend(ModelBackend):
+    """Lets students sign in with their register / roll number and faculty with their employee ID.
+
+    Those are what the Add student and Add faculty forms ask for, but the stored usernames differ
+    (student_<register>, or the email name). Runs after ModelBackend, so a real username always wins.
     """
 
     def authenticate(self, request, username=None, password=None, **kwargs):
         if not username or password is None:
             return None
-        from apps.academics.models import StudentProfile
+        from apps.academics.models import StaffType, StudentProfile, TeacherProfile
 
-        register = str(username).strip()
-        matches = list(StudentProfile.objects.select_related("user").filter(register_number__iexact=register)[:2])
-        if len(matches) > 1:  # differ only by case: insist on the exact spelling
-            matches = [m for m in matches if m.register_number == register]
-        if len(matches) != 1:
+        typed = str(username).strip()
+        profile = _one(StudentProfile.objects.select_related("user"), "register_number", typed) or _one(
+            TeacherProfile.objects.select_related("user").filter(staff_type=StaffType.TEACHING), "employee_code", typed
+        )
+        if profile is None:
             return None
-        user = matches[0].user
+        user = profile.user
         if user.check_password(password) and self.user_can_authenticate(user):
             return user
         return None

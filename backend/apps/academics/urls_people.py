@@ -16,6 +16,7 @@ urlpatterns = [
     path("teachers/<int:pk>", v.TeacherDetailView.as_view(), name="teacher-detail"),
     path("people/me/photo", v.MyPhotoView.as_view(), name="my-photo"),
     path("teachers/<int:pk>/photo", v.PersonPhotoView.as_view(kind="teacher"), name="teacher-photo"),
+    path("teachers/<int:pk>/password", v.TeacherPasswordView.as_view(), name="teacher-password"),
     path("staff/categories", v.StaffCategoriesView.as_view(), name="staff-categories"),
     path("staff", v.StaffListCreateView.as_view(), name="staff"),
     path("staff/<int:pk>", v.StaffDetailView.as_view(), name="staff-detail"),

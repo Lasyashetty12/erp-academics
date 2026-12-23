@@ -24,7 +24,15 @@ from apps.timetable.models import TimetableEntry, TimetableVersion
 from apps.timetable.models import PeriodSlot
 
 from .models import Batch, Room, SchoolClass, StudentProfile, Subject, TeacherProfile
-from .views_people import _error, _free_username, _split_name, save_posted_photo
+from .views_people import (
+    DEFAULT_LOGIN_PASSWORD,
+    CanResetPassword,
+    _error,
+    _free_username,
+    _split_name,
+    reset_password,
+    save_posted_photo,
+)
 
 CanRead = roles(Role.ADMIN, Role.PRINCIPAL, Role.HOD, Role.TEACHER)
 CanAdd = roles(Role.ADMIN, Role.PRINCIPAL, Role.HOD)
@@ -36,9 +44,6 @@ CanReadRoster = roles(Role.ADMIN, Role.PRINCIPAL, Role.HOD, Role.TEACHER, Role.W
 STANDARD_NAMES = {"11": "11th Standard", "12": "12th Standard", "LT": "Long Term (LT)"}
 NO_STREAM = "STANDARD"
 COMPETITIVE_EXAM_TYPES = ("NEET Test", "JEE Test", "KCET Test")
-# A new student signs in with their register number and this password until an admin resets it.
-STUDENT_DEFAULT_PASSWORD = "123456"
-MIN_PASSWORD_LENGTH = 6
 
 
 def _standard_of(sc: SchoolClass) -> str:
@@ -410,7 +415,7 @@ def create_student(data) -> Response:
     if StudentProfile.objects.filter(register_number=register).exists():
         return _error("A student with this register number already exists.", status.HTTP_409_CONFLICT)
     given_pw = str(data.get("password") or "").strip()
-    raw_pw = given_pw or STUDENT_DEFAULT_PASSWORD
+    raw_pw = given_pw or DEFAULT_LOGIN_PASSWORD
     first, last = _split_name(name)
     with transaction.atomic():
         last_roll = (
@@ -589,15 +594,10 @@ class StudentPhotoView(APIView):
 class StudentPasswordView(APIView):
     """An administrator sets a new sign-in password for one student."""
 
-    permission_classes = [roles(Role.ADMIN)]
+    permission_classes = [CanResetPassword]
 
     def post(self, request, pk):
         sp = StudentProfile.objects.select_related("user").filter(pk=pk).first()
         if not sp:
             return _error("Student not found.", status.HTTP_404_NOT_FOUND)
-        password = str((request.data or {}).get("password") or "")
-        if len(password) < MIN_PASSWORD_LENGTH or not password.strip():
-            return _error(f"The password must be at least {MIN_PASSWORD_LENGTH} characters.")
-        sp.user.set_password(password)
-        sp.user.save(update_fields=["password"])
-        return Response({"success": True, "message": f"Password reset for {sp.register_number or sp.user.username}."})
+        return reset_password(sp.user, sp.register_number, request.data)

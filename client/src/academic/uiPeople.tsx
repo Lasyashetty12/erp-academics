@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { Camera, Pencil } from 'lucide-react';
+import { Camera, Eye, EyeOff, KeyRound, Pencil } from 'lucide-react';
+import { apiFetch } from '../services/api';
 import { getEdits, saveEdits, uploadPhoto } from './store';
 import { showToast } from '../utils/toast';
 import { ArrowLeft, ChevronRight, X } from 'lucide-react';
@@ -445,3 +446,85 @@ const CH_MAP: Record<string, string> = {
 export const ChapterIcon: React.FC<{ chapter: string; className?: string }> = ({ chapter, className = 'w-9 h-9' }) => (
   <svg viewBox="0 0 24 24" className={`${className} shrink-0`} fill="none" stroke="#d6336c" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">{CH[CH_MAP[chapter] || 'target']}</svg>
 );
+
+// Admin only: type a new password for one person (student or faculty). They then sign in with `loginId` and it.
+export const ResetPasswordDialog: React.FC<{ endpoint: string; name: string; loginId: string; onClose: () => void }> = ({ endpoint, name, loginId, onClose }) => {
+  const [password, setPassword] = useState('');
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (password.length < 6) {
+      setErr('The password must be at least 6 characters.');
+      return;
+    }
+    setBusy(true);
+    setErr(null);
+    try {
+      await apiFetch(endpoint, { method: 'POST', body: JSON.stringify({ password }) });
+      showToast(`Password reset. ${name} signs in with ${loginId} and the new password.`, 'success');
+      onClose();
+    } catch (e: any) {
+      setErr(e?.message || 'Could not reset the password.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" role="dialog" aria-modal="true" aria-labelledby="reset-pw-title">
+      <form onSubmit={submit} className="w-full max-w-md rounded-3xl bg-white shadow-xl">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+          <h3 id="reset-pw-title" className="text-lg font-bold font-heading text-slate-900">Reset password</h3>
+          <button type="button" onClick={onClose} aria-label="Close" className="p-1 text-slate-500 hover:text-slate-800"><X className="w-5 h-5" /></button>
+        </div>
+        <div className="px-6 py-5 space-y-3">
+          <p className="text-sm text-slate-600">
+            New password for <span className="font-semibold text-slate-900">{name}</span>. They sign in with <span className="font-semibold text-slate-900">{loginId}</span> and this password.
+          </p>
+          <label htmlFor="reset-pw" className="block text-xs font-semibold text-slate-600">New password</label>
+          <div className="relative">
+            <input
+              id="reset-pw"
+              type={show ? 'text' : 'password'}
+              autoComplete="new-password"
+              autoFocus
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 px-4 py-2.5 pr-11 text-sm focus:outline-none focus:ring-2 focus:ring-[#a3161b]/30"
+            />
+            <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500">
+              {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
+          {err && <p className="text-xs font-semibold text-red-700">{err}</p>}
+        </div>
+        <div className="flex justify-end gap-3 px-6 py-4 border-t border-slate-100">
+          <button type="button" onClick={onClose} className="px-5 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700">Cancel</button>
+          <button type="submit" disabled={busy} className="px-5 py-2 rounded-xl bg-[#a3161b] text-white text-sm font-bold disabled:opacity-60">
+            {busy ? 'Saving…' : 'Reset password'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+};
+
+// Admin only: the white "Reset password" button on a profile header.
+export const ResetPasswordButton: React.FC<{ endpoint: string; name: string; loginId: string }> = ({ endpoint, name, loginId }) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white text-[#8f1218] text-xs font-bold hover:bg-white/90"
+      >
+        <KeyRound className="w-3.5 h-3.5" /> Reset password
+      </button>
+      {open && <ResetPasswordDialog endpoint={endpoint} name={name} loginId={loginId} onClose={() => setOpen(false)} />}
+    </>
+  );
+};

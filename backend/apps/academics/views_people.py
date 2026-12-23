@@ -46,10 +46,26 @@ STATUS_WORDS = {DailyStatus.PRESENT: "PRESENT", DailyStatus.ABSENT: "ABSENT", Da
 
 CanRead = roles(Role.ADMIN, Role.PRINCIPAL, Role.HOD, Role.TEACHER)
 CanManage = roles(Role.ADMIN, Role.PRINCIPAL)
+CanResetPassword = roles(Role.ADMIN)
+
+# New students and faculty sign in with their register number / employee ID and this password
+# until an administrator resets it.
+DEFAULT_LOGIN_PASSWORD = "123456"
+MIN_PASSWORD_LENGTH = 6
 
 
 def _error(message, code=status.HTTP_400_BAD_REQUEST):
     return Response({"error": message}, status=code)
+
+
+def reset_password(user, login_id: str, data) -> Response:
+    """Set the password an administrator typed. Shared by the student and faculty profile pages."""
+    password = str((data or {}).get("password") or "")
+    if len(password) < MIN_PASSWORD_LENGTH or not password.strip():
+        return _error(f"The password must be at least {MIN_PASSWORD_LENGTH} characters.")
+    user.set_password(password)
+    user.save(update_fields=["password"])
+    return Response({"success": True, "message": f"Password reset for {login_id or user.username}."})
 
 
 def _split_name(name: str) -> tuple[str, str]:
@@ -244,7 +260,7 @@ class TeacherListCreateView(APIView):
             return _error("Experience must be a whole number of years.")
         email = (data.get("email") or "").strip()
         given_pw = str(data.get("password") or "").strip()
-        raw_pw = given_pw or secrets.token_urlsafe(9)
+        raw_pw = given_pw or DEFAULT_LOGIN_PASSWORD
         first, last = _split_name(name)
         with transaction.atomic():
             # The row lock makes two people pressing "Add HOD" at once end with one HOD, not two.
@@ -370,6 +386,18 @@ class TeacherDetailView(APIView):
                     return _error("Experience must be a whole number of years.")
             tp.save()
         return Response({"success": True, "message": "Teacher profile updated successfully."})
+
+
+class TeacherPasswordView(APIView):
+    """An administrator sets a new sign-in password for one faculty member or HOD."""
+
+    permission_classes = [CanResetPassword]
+
+    def post(self, request, pk):
+        tp = TeacherProfile.objects.select_related("user").filter(pk=pk, staff_type=StaffType.TEACHING).first()
+        if not tp:
+            return _error("Teacher not found.", status.HTTP_404_NOT_FOUND)
+        return reset_password(tp.user, tp.employee_code, request.data)
 
 
 def _next_staff_code() -> str:
