@@ -230,3 +230,7 @@ LANGUAGE_CODE = "en-us"
 TIME_ZONE = "Asia/Kolkata"
 USE_I18N = True
 USE_TZ = True
+
+# OTP service used for hostel pickups (see apps/campus/otp.py). The key is set on the server only.
+OTP_API_URL = env("OTP_API_URL") or env("HUB_URL") or "http://localhost:18089"
+OTP_API_KEY = env("OTP_API_KEY") or env("HUB_API_KEY") or ""

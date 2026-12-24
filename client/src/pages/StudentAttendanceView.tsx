@@ -89,8 +89,10 @@ function periodStatusBadge(status: PeriodRecord['status']): string {
   }
 }
 
-export const StudentAttendanceView: React.FC = () => {
-  const { user } = useAuth();
+export const StudentAttendanceView: React.FC<{ studentId?: string }> = ({ studentId }) => {
+  const { user: authUser } = useAuth();
+  // A parent opens one of their children; a student opens their own.
+  const user = studentId ? { ...authUser, student_id: studentId } : authUser;
   const [selectedMonth, setSelectedMonth] = useState<Date>(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);

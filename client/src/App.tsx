@@ -14,6 +14,7 @@ import { StudentsAcademic } from './academic/StudentsAcademic';
 import { ClassesAcademic } from './academic/ClassesAcademic';
 import { StaffsAcademic } from './academic/StaffsAcademic';
 import { HostelAcademic } from './academic/HostelAcademic';
+import { HostelRegistry } from './academic/HostelRegistry';
 import { AttendanceAcademic } from './academic/AttendanceAcademic';
 import { ExamAcademic } from './academic/ExamAcademic';
 import { ReportsAcademic } from './academic/ReportsAcademic';
@@ -59,6 +60,9 @@ const ParentConnectAcademic = lazyWithRetry(() => import('./academic/ParentConne
 const AdmissionAcademic = lazyWithRetry(() => import('./academic/AdmissionAcademic').then((m) => ({ default: m.AdmissionAcademic })));
 const CalendarPage = lazyWithRetry(() => import('./pages/CalendarPage').then((m) => ({ default: m.CalendarPage })));
 const ReportingIssues = lazyWithRetry(() => import('./academic/ReportingIssues').then((m) => ({ default: m.ReportingIssues })));
+const ParentAttendance = lazyWithRetry(() => import('./pages/ParentChildren').then((m) => ({ default: m.ParentAttendance })));
+const ParentResults = lazyWithRetry(() => import('./pages/ParentChildren').then((m) => ({ default: m.ParentResults })));
+const ParentOutpass = lazyWithRetry(() => import('./pages/ParentOutpass').then((m) => ({ default: m.ParentOutpass })));
 const OutpassFlow = lazyWithRetry(() => import('./academic/OutpassFlow').then((m) => ({ default: m.OutpassFlow })));
 const StudentAttendanceView = lazyWithRetry(() => import('./pages/StudentAttendanceView').then((m) => ({ default: m.StudentAttendanceView })));
 // A shared test link (/?attend=<id>) is remembered here so it survives the sign-in.
@@ -289,6 +293,8 @@ export function App() {
             <DashboardHome onNavigateTab={(tab) => selectTab(tab)} />
           ) : activeTab === 'staffs' && (leadRole || user?.role === 'EXAM_DEPARTMENT' || !!myDept) ? (
             <Suspense fallback={<AcademicLoading />}><StaffsAcademic onExit={() => setActiveTab('dashboard-home')} lockDept={myDept || undefined} /></Suspense>
+          ) : activeTab === 'students' && (user?.role === 'WARDEN' || user?.role === 'HEAD_WARDEN') ? (
+            <Suspense fallback={<AcademicLoading />}><CampusGate><HostelRegistry onExit={() => setActiveTab('dashboard-home')} /></CampusGate></Suspense>
           ) : activeTab === 'students' && academicRole ? (
             <Suspense fallback={<AcademicLoading />}><StudentsAcademic onExit={() => setActiveTab('dashboard-home')} only={myClasses} staffId={user?.staffId} /></Suspense>
           ) : activeTab === 'classes' && academicRole ? (
@@ -297,6 +303,8 @@ export function App() {
             <Suspense fallback={<AcademicLoading />}><AttendanceAcademic onExit={() => setActiveTab('dashboard-home')} /></Suspense>
           ) : activeTab === 'hostel' && hostelRole ? (
             <Suspense fallback={<AcademicLoading />}><CampusGate><HostelAcademic onExit={() => setActiveTab('dashboard-home')} /></CampusGate></Suspense>
+          ) : activeTab === 'gate-pass' && user?.role === 'PARENT' ? (
+            <div className="space-y-6 max-w-7xl mx-auto"><div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]"><button onClick={() => setActiveTab('dashboard-home')} className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition" title="Back to Dashboard"><ArrowLeft className="w-4 h-4" /></button><div><h1 className="text-lg font-bold text-slate-900 font-heading">Outpass</h1><p className="text-xs text-slate-500">Ask for your child's outpass and follow its decision</p></div></div><Suspense fallback={<AcademicLoading />}><ParentOutpass /></Suspense></div>
           ) : activeTab === 'gate-pass' && hostelRole ? (
             <Suspense fallback={<AcademicLoading />}><CampusGate><HostelAcademic onExit={() => setActiveTab('dashboard-home')} initialTab="Outpass" /></CampusGate></Suspense>
           ) : activeTab === 'reports' && academicRole ? (
@@ -390,6 +398,10 @@ export function App() {
               </div>
               <StudentsModule />
             </div>
+          ) : activeTab === 'attendance' && user?.role === 'PARENT' ? (
+            <div className="space-y-6 max-w-7xl mx-auto"><div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]"><button onClick={() => setActiveTab('dashboard-home')} className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition" title="Back to Dashboard"><ArrowLeft className="w-4 h-4" /></button><div><h1 className="text-lg font-bold text-slate-900 font-heading">Attendance</h1><p className="text-xs text-slate-500">Your child's calendar and period-wise record</p></div></div><Suspense fallback={<AcademicLoading />}><ParentAttendance /></Suspense></div>
+          ) : activeTab === 'test-results' && user?.role === 'PARENT' ? (
+            <div className="space-y-6 max-w-7xl mx-auto"><div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]"><button onClick={() => setActiveTab('dashboard-home')} className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition" title="Back to Dashboard"><ArrowLeft className="w-4 h-4" /></button><div><h1 className="text-lg font-bold text-slate-900 font-heading">Test Results</h1><p className="text-xs text-slate-500">Marks, percentage and rank of each test</p></div></div><Suspense fallback={<AcademicLoading />}><ParentResults /></Suspense></div>
           ) : activeTab === 'attendance' ? (
             <div className="space-y-6 max-w-7xl mx-auto">
               <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">

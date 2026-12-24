@@ -147,7 +147,7 @@ export interface Student {
   id: string; sectionId: string; no: number; name: string; roll: string; gender: 'Male' | 'Female';
   sslc: string; hostel: null | { block: string; floor: string; room: string; bed: string; campusId?: string; roomId?: string; position?: number };
   warden: null | { name: string; phone: string };
-  fatherName: string; fatherOccupation: string; phone: string; dob: string; blood: string; active: boolean; boarder: boolean;
+  fatherName: string; fatherOccupation: string; phone: string; dob: string; blood: string; active: boolean; boarder: boolean; parentUser?: string;
   deact: null | { reason: string; staff: string; date: string };
   ability: number; docs: DocItem[];
 }

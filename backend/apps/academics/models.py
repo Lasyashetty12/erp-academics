@@ -109,6 +109,10 @@ class StudentProfile(TimeStampedModel):
     parent_name = models.CharField(max_length=128, blank=True, default="")
     parent_phone = models.CharField(max_length=32, blank=True, default="")
     parent_email = models.CharField(max_length=254, blank=True, default="")
+    # The parent's sign-in account, so a parent sees (and applies outpasses for) their own child only.
+    parent_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="children"
+    )
     sslc_result = models.CharField(max_length=32, blank=True, default="")
     residence_status = models.CharField(max_length=16, default="NON_RESIDENT")  # NON_RESIDENT or RESIDENT
     admission_type = models.CharField(max_length=16, default="1ST_PU")

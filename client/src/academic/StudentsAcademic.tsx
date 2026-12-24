@@ -500,14 +500,18 @@ export const RealStudentProfileView: React.FC<{
   onHome: () => void;
   onClass: (clsId: string) => void;
   onSection: (secId: string) => void;
-}> = ({ studentId, canEdit, canResetPassword, onBack, onHome, onClass, onSection }) => {
+  /** Which tabs to show (default: all of them). */
+  tabs?: string[];
+  /** A card shown under the header, e.g. the hostel room. */
+  hostelSlot?: React.ReactNode;
+}> = ({ studentId, canEdit, canResetPassword, onBack, onHome, onClass, onSection, tabs, hostelSlot }) => {
   const [profile, setProfile] = useState<ApiStudentDetail | null>(null);
   const [docs, setDocs] = useState<ApiDoc[]>([]);
   const [theory, setTheory] = useState<any[]>([]);
   const [competitive, setCompetitive] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState('Test Analysis');
+  const [tab, setTab] = useState(tabs?.[0] ?? 'Test Analysis');
 
   const loadProfile = useCallback(async () => {
     setLoading(true);
@@ -613,7 +617,9 @@ export const RealStudentProfileView: React.FC<{
         )}
       </div>
 
-      <TabBar items={['Test Analysis', 'Personal Details', 'Documents', 'Marks']} value={tab} onChange={setTab} />
+      {hostelSlot}
+
+      <TabBar items={tabs ?? ['Test Analysis', 'Personal Details', 'Documents', 'Marks']} value={tab} onChange={setTab} />
 
       {tab === 'Test Analysis' && <RealTestAnalysis profile={profile} />}
 

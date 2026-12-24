@@ -58,8 +58,12 @@ export function QuestionList() {
             <span className="qp-badge">{TYPE_LABEL[o.kind]}</span><span className="qp-badge">{DIFF_LABEL[o.difficulty ?? ""]}</span>
             <span className={`qp-badge ${o.source === "scanned" ? "qp-ok" : ""}`}>{o.source === "scanned" ? "Scanned" : "Typed"}</span>
             <span className="qp-sp" />
-            <Link className="qp-btn qp-sm" to={paths.editQuestion(o.id)}>Edit</Link>
-            <button className="qp-btn qp-sm qp-danger" onClick={() => void remove(o.id)}>Delete</button>
+            {o.can_edit === false
+              ? <span className="qp-muted qp-small" title={`Only the ${o.subject} department can change this question`}>{o.subject} department only</span>
+              : <>
+                <Link className="qp-btn qp-sm" to={paths.editQuestion(o.id)}>Edit</Link>
+                <button className="qp-btn qp-sm qp-danger" onClick={() => void remove(o.id)}>Delete</button>
+              </>}
           </div>
           <Html html={cardHTML(o.question)} />
         </div>
@@ -86,6 +90,14 @@ export function QuestionEdit() {
   const ui = useUi();
   const q = useLoad(() => api.ownQuestion(qid), [qid]);
   if (!q.data) return <Loading error={q.error} />;
+  if (q.data.can_edit === false) {
+    return (
+      <div className="qp-card qp-narrow">
+        <PageHead title="Edit question" sub={`Only the ${q.data.subject} department can change ${q.data.subject} questions.`} />
+        <button className="qp-btn" onClick={() => nav(paths.questions())}>Back</button>
+      </div>
+    );
+  }
   return (
     <div className="qp-card qp-narrow">
       <PageHead title="Edit question" sub="Papers that already use this question keep the version they were made with." />

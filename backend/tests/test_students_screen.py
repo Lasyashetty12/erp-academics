@@ -247,3 +247,17 @@ def test_saved_generator_grid_keeps_saturday_slots():
     out = _clean_grid({"7": {"slots": [slot], "sat_slots": [{**slot, "end": "09:00 AM"}], "cells": {"Mon|7|P1": "Physics"}}})
     assert out["7"]["sat_slots"][0]["end"] == "09:00 AM" and out["7"]["slots"][0]["end"] == "09:20 AM"
     assert _clean_grid({"7": {"slots": [slot], "cells": {}}})["7"]["sat_slots"] == []  # older saves still load
+
+
+def test_every_student_gets_a_parent_login_by_mobile_number_and_brothers_share_it(admin, sections):
+    from apps.accounts.models import User
+
+    sec = list(sections.values())[0] if isinstance(sections, dict) else sections[0]
+    assert add(admin, sec, reg="P1", parent_phone="98450 12345", parent_name="Mr Rao").status_code == 201
+    assert add(admin, sec, reg="P2", parent_phone="+91 9845012345", parent_name="Mr Rao").status_code == 201
+    parent = User.objects.get(username="9845012345")
+    assert parent.role == "PARENT"
+    assert [s.register_number for s in parent.children.order_by("register_number")] == ["P1", "P2"]
+    c = APIClient()
+    assert c.post("/api/auth/login", {"username": "9845012345", "password": "123456"}, format="json").status_code == 200
+    assert APIClient().post("/api/auth/login", {"username": "98450 12345", "password": "123456"}, format="json").status_code == 200  # typed with a space

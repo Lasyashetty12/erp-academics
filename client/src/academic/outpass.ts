@@ -7,6 +7,7 @@ export interface Outpass {
   wardenName: string; parentPhone: string; reason: string; destination: string; outAt: string; returnBy: string;
   guardian: string; guardianPhone: string; photo: string; otpVerified: boolean; createdAt: string; createdBy: string;
   status: 'Pending' | 'Approved' | 'Rejected'; decidedBy?: string; decidedAt?: string; note?: string; seen: boolean;
+  byParent?: boolean; released?: boolean; releasedAt?: string | null; releasedBy?: string | null; parentName?: string; otpSent?: boolean;
 }
 let cached: Outpass[] = [];
 onOutpasses((list) => { cached = list as Outpass[]; });
@@ -16,6 +17,17 @@ export const saveOutpasses = (l: Outpass[]) => {
   enqueue(async () => { const res = await apiFetch<{ outpasses: Outpass[] }>('/gate-pass/outpasses', { method: 'PUT', body: JSON.stringify({ outpasses: l }) }); cached = res.outpasses; });
   return true;
 };
+/** Reads the passes again from the server (after a pickup, which the server records). */
+export const refreshOutpasses = async (): Promise<Outpass[]> => {
+  const res = await apiFetch<{ outpasses: Outpass[] }>('/gate-pass/outpasses');
+  cached = res.outpasses;
+  return cached;
+};
+/** The OTP hub: the warden asks the OTP service to send a code to the parent who has come. */
+export const sendPickupOtp = (number: string) => apiFetch<{ sent: boolean; to: string; devCode?: string; expiresIn: number }>(`/gate-pass/outpasses/${number}/otp`, { method: 'POST' });
+export const cancelPickup = (number: string) => apiFetch<{ cancelled: boolean }>(`/gate-pass/outpasses/${number}/otp/cancel`, { method: 'POST' });
+export const releaseOutpass = (number: string, code: string, photo: string) =>
+  apiFetch<{ outpass: Outpass }>(`/gate-pass/outpasses/${number}/release`, { method: 'POST', body: JSON.stringify({ code, photo }) });
 export const nextOutpassId = (l: Outpass[]) => `OP-${new Date().getFullYear()}-${String(l.length + 1).padStart(4, '0')}`;
 
 export const fmtDT = (iso: string) => { const d = new Date(iso); return isNaN(+d) ? iso : d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }); };
@@ -24,8 +36,7 @@ export const fmtDT = (iso: string) => { const d = new Date(iso); return isNaN(+d
 export const checksFor = (o: Outpass) => {
   const hrs = (+new Date(o.returnBy) - +new Date(o.outAt)) / 3600000;
   return [
-    { label: 'Live photo captured at the gate', ok: !!o.photo },
-    { label: 'OTP confirmed by parent / guardian', ok: o.otpVerified },
+    { label: o.byParent ? 'Asked by the parent linked to this student' : 'Asked by a warden', ok: true },
     { label: 'Return time is after leaving time', ok: hrs > 0 },
     { label: 'Leave is within 72 hours', ok: hrs > 0 && hrs <= 72 },
     { label: 'Hostel room and warden on record', ok: !!o.room && !!o.wardenName },
@@ -51,8 +62,8 @@ export const downloadOutpassPdf = async (o: Outpass) => {
   rows.forEach(([k, v]) => { doc.setFont('helvetica', 'bold'); doc.text(k + ':', 48, y); doc.setFont('helvetica', 'normal'); doc.text(doc.splitTextToSize(v, 88), 70, y); y += 7; });
   y = 78;
   const rows2: [string, string][] = [
-    ['Reason', o.reason], ['Destination', o.destination], ['Leaves', fmtDT(o.outAt)], ['Return by', fmtDT(o.returnBy)],
-    ['Going with', `${o.guardian} (${o.guardianPhone})`], ['OTP confirmed', o.otpVerified ? 'Yes - parent / guardian' : 'No'],
+    ['Reason', o.reason], ['Leaves', fmtDT(o.outAt)], ['Return by', fmtDT(o.returnBy)],
+    ['Parent', o.parentName || o.guardian || '-'], ['Handed over', o.released ? `Yes - photo and OTP at ${fmtDT(o.releasedAt || '')}` : 'Not yet (photo and OTP are taken at pickup)'],
   ];
   rows2.forEach(([k, v]) => { doc.setFont('helvetica', 'bold'); doc.text(k + ':', 10, y); doc.setFont('helvetica', 'normal'); doc.text(doc.splitTextToSize(v, 100), 38, y); y += 7; });
   if (o.decidedBy) { doc.setFont('helvetica', 'bold'); doc.text('Decision:', 10, y); doc.setFont('helvetica', 'normal'); doc.text(`${o.status} by ${o.decidedBy}${o.note ? ' - ' + o.note : ''}`, 38, y); y += 7; }

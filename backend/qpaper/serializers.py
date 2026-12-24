@@ -184,18 +184,25 @@ class OwnQuestionSerializer(serializers.ModelSerializer):
     solution_images = serializers.ListField(child=serializers.CharField(), required=False, default=list)
     key = serializers.SerializerMethodField()
     question = serializers.SerializerMethodField()
+    can_edit = serializers.SerializerMethodField()
 
     class Meta:
         model = OwnQuestion
         fields = ["id", "key", "subject", "klass", "chapter", "topic", "kind", "sub_kind", "difficulty", "text", "images", "options",
-                  "answer", "solution", "solution_images", "source", "question", "created_at", "updated_at"]
-        read_only_fields = ["id", "key", "question", "created_at", "updated_at"]
+                  "answer", "solution", "solution_images", "source", "question", "can_edit", "created_at", "updated_at"]
+        read_only_fields = ["id", "key", "question", "can_edit", "created_at", "updated_at"]
 
     def get_key(self, obj: OwnQuestion) -> str:
         return f"{own.PREFIX}{obj.pk}"
 
     def get_question(self, obj: OwnQuestion) -> dict:
         return own.to_question(obj)
+
+    def get_can_edit(self, obj: OwnQuestion) -> bool:
+        from .access import can_edit_question
+
+        request = self.context.get("request")
+        return bool(request and can_edit_question(request.user, obj.subject))
 
     def validate(self, d):
         merged = {**({f: getattr(self.instance, f) for f in ("kind", "text", "images", "options", "answer", "subject", "chapter")} if self.instance else {}), **d}

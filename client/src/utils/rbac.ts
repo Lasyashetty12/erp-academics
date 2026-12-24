@@ -45,7 +45,7 @@ export interface NavItemConfig {
 // Tabs whose screens are connected to the Django API. Add a tab here when its screen is wired up.
 export const LIVE_TABS = new Set<string>(['dashboard-home', 'staffs', 'students', 'classes', 'batches', 'admission', 'attendance', 'timetable', 'timetable-generator', 'leaderboard', 'report-card', 'board-marks', 'questions', 'qpaper', 'tests', 'reports',
   // Chandrakala's exam and campus modules
-  'exam-management', 'my-exam-duty', 'invigilator-requests', 'invigilation-scan', 'exam-seating', 'hostel', 'gate-pass', 'blueprint', 'sms', 'noticeboard', 'fee', 'college-calendar', 'floor-issues']);
+  'exam-management', 'my-exam-duty', 'invigilator-requests', 'invigilation-scan', 'exam-seating', 'hostel', 'gate-pass', 'blueprint', 'sms', 'noticeboard', 'fee', 'college-calendar', 'floor-issues', 'test-results']);
 
 // Modules shown in the workspace, sidebar and Ctrl K search. The Dashboard entry stays so the
 // sidebar can always return home.
@@ -74,6 +74,7 @@ export const SHOWN_TABS = new Set<string>([
   'exam-seating',
   'hostel',
   'gate-pass',
+  'test-results',
   'blueprint',
   'sms',
   'noticeboard',
@@ -84,7 +85,7 @@ export const SHOWN_TABS = new Set<string>([
 
 // Student and parent screens of these modules are not connected yet (parents are not linked to their
 // children, and students have no outpass or hostel screen of their own on the server).
-const HIDDEN_FOR: Record<string, string[]> = { STUDENT: ['gate-pass', 'hostel'], PARENT: ['gate-pass', 'fee', 'exam-seating'] };
+const HIDDEN_FOR: Record<string, string[]> = { STUDENT: ['gate-pass', 'hostel'], PARENT: ['fee', 'exam-seating'] };
 
 // Every role's tiles are shown. Tiles whose screen is not wired to the API yet open the
 // "coming soon" card (see App.tsx), so the workspace is never empty.
@@ -177,7 +178,8 @@ function allRoleNavigation(role: UserRole | string | undefined): {
         menuItems: [
           { id: 'dashboard', label: 'Ward Overview', icon: IconDashboard, targetTab: 'dashboard-home', description: 'Academic score, attendance & notices' },
           { id: 'attendance', label: 'Daily Attendance', icon: IconAttendance, targetTab: 'attendance', description: 'Subject-wise class attendance log' },
-          { id: 'gate-pass', label: 'Outpass Approvals (OTP)', icon: IconGatePass, targetTab: 'gate-pass', description: 'Verify pickup person & approve outpass' },
+          { id: 'test-results', label: 'Test Results', icon: IconTests, targetTab: 'test-results', description: "Your child's marks and rank in each test" },
+          { id: 'gate-pass', label: 'Outpass', icon: IconGatePass, targetTab: 'gate-pass', description: 'Ask for your child\'s outpass and follow it' },
           { id: 'exam-seating', label: 'Exam Seating', icon: IconExamManagement, targetTab: 'exam-seating', description: "Your ward's room, floor and seat for upcoming exams" },
           { id: 'fee', label: 'Fee & Dues', icon: IconFee, targetTab: 'fee', description: 'Fee receipts & payment breakdown' },
           { id: 'noticeboard', label: 'College Notices', icon: IconNoticeboard, targetTab: 'noticeboard', description: 'Circulars from Principal office' }

@@ -25,7 +25,9 @@ from .models import AttendanceRecord, DailyStatus, DailyStudentAttendance
 def _student_for(request, student_id: int):
     student = get_object_or_404(StudentProfile.objects.select_related("user", "school_class"), pk=student_id)
     own = getattr(request.user, "student_profile", None)
-    if request.user.role in (Role.ADMIN, Role.PRINCIPAL, Role.TEACHER, Role.HOD) or (own and own.id == student.id):
+    if request.user.role in (Role.ADMIN, Role.PRINCIPAL, Role.TEACHER, Role.HOD) or (own and own.id == student.id) or (
+        request.user.role == Role.PARENT and student.parent_user_id == request.user.id
+    ):
         return student, None
     return None, Response({"error": "You can only open your own attendance."}, status=status.HTTP_403_FORBIDDEN)
 

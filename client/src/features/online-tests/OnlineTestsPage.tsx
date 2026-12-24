@@ -3,7 +3,10 @@ import type { FormEvent } from 'react';
 import { ArrowLeft, Trash2 } from 'lucide-react';
 import { apiFetch } from '../../services/api';
 import { TestLink } from './TestLink';
-import { PaperPicker } from './PaperPicker';
+import { PaperPicker, downloadPaperPdf, importable } from './PaperPicker';
+import '../qpaper/erpConfig';
+import { api } from '../qpaper/api/client';
+import type { PaperListItem } from '../qpaper/api/types';
 import { RichText } from './RichText';
 import { DateInput } from '../../components/DateInput';
 
@@ -65,6 +68,14 @@ const btnGhost =
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 const OPTIONS: Option[] = ['A', 'B', 'C', 'D'];
 
+const NEW_FORM = {
+  title: '',
+  mode: 'ONLINE' as Mode,
+  paperIds: [] as string[],
+  paperClasses: {} as Record<string, number[]>,
+  scheduled_date: '',
+  start_time: '',
+};
 const EMPTY_TEST = {
   title: '',
   mode: 'ONLINE' as Mode,
@@ -339,10 +350,11 @@ export function OnlineTestsPage({ onOpenPapers }: { onOpenPapers?: () => void } 
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [createdId, setCreatedId] = useState<number | null>(null);
-  const [createdTitle, setCreatedTitle] = useState('');
-  const [form, setForm] = useState(EMPTY_TEST);
+  const [created, setCreated] = useState<{ id: number; title: string }[]>([]);
+  const [form, setForm] = useState(NEW_FORM);
+  const [papers, setPapers] = useState<PaperListItem[] | null>(null);
   const [saving, setSaving] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState<string | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
 
   const loadTests = useCallback(async () => {
@@ -374,39 +386,96 @@ export function OnlineTestsPage({ onOpenPapers }: { onOpenPapers?: () => void } 
     };
   }, []);
 
-  // Subjects are stored per class, so show only the ones for the chosen class.
-  const classSubjects = subjects.filter(
-    (s) => !form.class_id || s.school_class == null || String(s.school_class) === form.class_id,
-  );
+  useEffect(() => {
+    api.papers().then(setPapers).catch(() => setPapers([]));
+  }, []);
+
+  const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+  const pickedPapers = (papers ?? []).filter((p) => form.paperIds.includes(p.id));
+
+  const downloadPaper = async (p: PaperListItem) => {
+    setPdfBusy(p.id);
+    setErr(null);
+    try {
+      await downloadPaperPdf(p.id, p.name);
+    } catch (x) {
+      setErr(errorText(x, 'The question paper could not be made.'));
+    } finally {
+      setPdfBusy(null);
+    }
+  };
 
   const createTest = async (e: FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     setErr(null);
     setNotice(null);
-    setCreatedId(null);
+    setCreated([]);
+    if (!pickedPapers.length) return setErr('Select at least one question paper.');
+    const noClass = pickedPapers.find((p) => !(form.paperClasses[p.id] ?? []).length);
+    if (noClass) return setErr(`Choose the classes that get "${noClass.name}".`);
+    setSaving(true);
+    const online = form.mode === 'ONLINE';
+    const made: { id: number; title: string }[] = [];
+    const left: string[] = [];
     try {
-      const made = await apiFetch<{ id: number }>('/online-tests/', {
-        method: 'POST',
-        headers: JSON_HEADERS,
-        body: JSON.stringify({
-          title: form.title.trim(),
-          mode: form.mode,
-          class_id: Number(form.class_id),
-          subject_id: form.subject_id ? Number(form.subject_id) : null,
-          scheduled_date: form.scheduled_date,
-          start_time: form.start_time || null,
-          duration_minutes: Number(form.duration_minutes) || 60,
-          total_marks: Number(form.total_marks) || 100,
-        }),
-      });
-      setCreatedTitle(form.title.trim());
-      setForm(EMPTY_TEST);
-      setNotice('Test created. Share this link so students can sign in and attend it on any device.');
-      setCreatedId(made?.id ?? null);
+      for (const p of pickedPapers) {
+        const paper = await api.paper(p.id);
+        const names = paper.structure.subjects.map((sub) => sub.name);
+        const fit = online ? (await importable(p.id)).fit : [];
+        if (online && !fit.length) {
+          left.push(`"${p.name}" has no multiple-choice (A-D) questions`);
+          continue;
+        }
+        const marks = online
+          ? fit.reduce((n, q) => n + q.marks, 0)
+          : paper.structure.subjects.reduce(
+              (n, sub) => n + sub.sections.reduce((m, sec) => m + (sec.marking.full || 1) * (paper.slots[sec.id] ?? []).length, 0), 0);
+        for (const cid of form.paperClasses[p.id] ?? []) {
+          const subject = names.length === 1
+            ? subjects.find((s) => s.name.trim().toLowerCase() === names[0].trim().toLowerCase() && (s.school_class == null || s.school_class === cid))
+            : undefined;
+          const title = pickedPapers.length > 1 ? `${form.title.trim()} · ${p.name}` : form.title.trim();
+          const t = await apiFetch<{ id: number }>('/online-tests/', {
+            method: 'POST',
+            headers: JSON_HEADERS,
+            body: JSON.stringify({
+              title,
+              mode: form.mode,
+              class_id: cid,
+              subject_id: subject?.id ?? null,
+              scheduled_date: form.scheduled_date,
+              start_time: form.start_time || null,
+              duration_minutes: paper.duration_min || 60,
+              total_marks: marks || 100,
+            }),
+          });
+          for (const q of fit) {
+            await apiFetch(`/online-tests/${t.id}/questions/`, {
+              method: 'POST',
+              headers: JSON_HEADERS,
+              body: JSON.stringify({
+                question_text: q.text, option_a: q.options[0], option_b: q.options[1], option_c: q.options[2], option_d: q.options[3],
+                correct_option: q.answer, marks: q.marks, images: q.images, option_images: q.optionImages,
+                subject_name: q.subject, chapter: q.chapter, concept: q.concept, solution: q.solution, solution_images: q.solutionImages,
+              }),
+            });
+          }
+          made.push({ id: t.id, title: `${title} · ${classes.find((c) => c.id === cid)?.name ?? ''}` });
+        }
+      }
+      if (made.length) {
+        setForm(NEW_FORM);
+        setNotice(
+          `${made.length} test${made.length === 1 ? '' : 's'} created.` +
+            (online ? ' Share the link so students can sign in and attend on any device.' : ''),
+        );
+        if (online) setCreated(made);
+      }
+      if (left.length) setErr(`${left.join('; ')} so no test was made for ${left.length === 1 ? 'it' : 'them'}.`);
       await loadTests();
     } catch (x) {
       setErr(errorText(x, 'Could not create the test.'));
+      await loadTests().catch(() => undefined);
     } finally {
       setSaving(false);
     }
@@ -427,87 +496,96 @@ export function OnlineTestsPage({ onOpenPapers }: { onOpenPapers?: () => void } 
 
   return (
     <div className="space-y-6">
-      <form onSubmit={createTest} className={`${cardCls} grid gap-3 sm:grid-cols-2 lg:grid-cols-4`}>
-        <h2 className="sm:col-span-2 lg:col-span-4 text-lg font-bold text-slate-900">New test</h2>
+      <form onSubmit={createTest} className={`${cardCls} grid gap-4 sm:grid-cols-2`}>
+        <h2 className="sm:col-span-2 text-lg font-bold text-slate-900">New test</h2>
         <input
           required
           value={form.title}
           onChange={(e) => setForm({ ...form, title: e.target.value })}
           placeholder="Test title"
-          className={`${inputCls} lg:col-span-2`}
-        />
-        <select
-          value={form.mode}
-          onChange={(e) => setForm({ ...form, mode: e.target.value as Mode })}
           className={inputCls}
-        >
+        />
+        <select value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value as Mode })} className={inputCls}>
           <option value="ONLINE">Online</option>
           <option value="OFFLINE">Offline</option>
         </select>
-        <select
-          required
-          value={form.class_id}
-          onChange={(e) => setForm({ ...form, class_id: e.target.value, subject_id: '' })}
-          className={inputCls}
-        >
-          <option value="">Select class</option>
-          {classes.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-        <select
-          value={form.subject_id}
-          onChange={(e) => setForm({ ...form, subject_id: e.target.value })}
-          className={inputCls}
-        >
-          <option value="">No subject</option>
-          {classSubjects.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-        <DateInput
-          required
-          
-          value={form.scheduled_date}
-          onChange={(e) => setForm({ ...form, scheduled_date: e.target.value })}
-          className={inputCls}
-        />
-        <input
-          type="time"
-          value={form.start_time}
-          onChange={(e) => setForm({ ...form, start_time: e.target.value })}
-          className={inputCls}
-        />
-        <input
-          type="number"
-          min={1}
-          value={form.duration_minutes}
-          onChange={(e) => setForm({ ...form, duration_minutes: e.target.value })}
-          placeholder="Minutes"
-          className={inputCls}
-        />
-        <input
-          type="number"
-          min={1}
-          value={form.total_marks}
-          onChange={(e) => setForm({ ...form, total_marks: e.target.value })}
-          placeholder="Total marks"
-          className={inputCls}
-        />
-        <div className="sm:col-span-2 lg:col-span-4 flex items-center gap-3">
+
+        <div className="sm:col-span-2">
+          <p className="mb-1.5 text-sm font-semibold text-slate-700">Question papers <span className="font-normal text-slate-500">(tick a paper, then choose the classes that get it)</span></p>
+          {papers === null ? (
+            <p className="text-sm text-slate-500">Loading your papers...</p>
+          ) : papers.length === 0 ? (
+            <p className="text-sm text-slate-500">
+              You have no papers yet. {onOpenPapers && <button type="button" onClick={onOpenPapers} className="font-semibold text-[#a3161b] hover:underline">Open Question Paper Generator</button>}
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {papers.map((p) => {
+                const on = form.paperIds.includes(p.id);
+                return (
+                  <li key={p.id} className={`rounded-xl border px-3 py-2 ${on ? 'border-[#c28535] bg-[#fdf8ef]' : 'border-[#ded9cf] bg-white'}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <label className="flex flex-1 cursor-pointer items-center gap-3">
+                        <input type="checkbox" checked={on} onChange={() => setForm({ ...form, paperIds: toggle(form.paperIds, p.id) })} className="h-4 w-4 accent-[#c28535]" />
+                        <span>
+                          <span className="block text-sm font-semibold text-slate-900">{p.name}</span>
+                          <span className="block text-xs text-slate-500">{p.exam_label} • {p.question_count} questions • {p.duration_min ?? 60} min</span>
+                        </span>
+                      </label>
+                      {on && form.mode === 'OFFLINE' && (
+                        <button type="button" disabled={pdfBusy !== null} onClick={() => downloadPaper(p)} className={btnGhost}>
+                          {pdfBusy === p.id ? 'Making PDF...' : 'Download question paper'}
+                        </button>
+                      )}
+                    </div>
+                    {on && (
+                      <div className="mt-2 border-t border-[#ece6d9] pt-2">
+                        <p className="mb-1.5 text-xs font-semibold text-slate-600">Classes for this paper</p>
+                        <div className="flex flex-wrap gap-2">
+                          {classes.map((c) => {
+                            const picked = (form.paperClasses[p.id] ?? []).includes(c.id);
+                            return (
+                              <button
+                                key={c.id}
+                                type="button"
+                                onClick={() => setForm({ ...form, paperClasses: { ...form.paperClasses, [p.id]: toggle(form.paperClasses[p.id] ?? [], c.id) } })}
+                                className={`rounded-full border px-3 py-1 text-xs ${picked ? 'border-[#c28535] bg-[#f6efe4] font-semibold text-[#8a5a1f]' : 'border-[#ded9cf] bg-white text-slate-600'}`}
+                              >
+                                {c.name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {pickedPapers.length > 0 && (
+            <p className="mt-2 text-xs text-slate-500">
+              Subject, duration and marks come from the selected paper{pickedPapers.length === 1 ? '' : 's'}.
+              {form.mode === 'OFFLINE' ? ' The test is added right away; no student link is needed.' : ''}
+            </p>
+          )}
+        </div>
+
+        <DateInput required value={form.scheduled_date} onChange={(e) => setForm({ ...form, scheduled_date: e.target.value })} className={inputCls} />
+        <input type="time" value={form.start_time} onChange={(e) => setForm({ ...form, start_time: e.target.value })} className={inputCls} />
+
+        <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
           <button type="submit" disabled={saving} className={btnGold}>
-            {saving ? 'Saving...' : 'Create test'}
+            {saving ? 'Creating...' : form.mode === 'OFFLINE' ? 'Add test' : 'Create test'}
           </button>
           {notice && <span className="text-sm text-slate-600">{notice}</span>}
           {err && <span className="text-sm text-[#a3161b]">{err}</span>}
         </div>
       </form>
 
-      {createdId !== null && <TestLink id={createdId} title={createdTitle} />}
+      {created.map((c) => (
+        <TestLink key={c.id} id={c.id} title={c.title} />
+      ))}
 
       <div className="space-y-3">
         <h2 className="text-lg font-bold text-slate-900">Tests</h2>

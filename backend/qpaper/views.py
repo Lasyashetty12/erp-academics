@@ -36,6 +36,7 @@ from .engine.patterns import (
     new_section,
     refresh_structure,
 )
+from .access import can_edit_question
 from .engine.question import fits_section
 from .models import OwnQuestion, Paper, PdfJob
 from .serializers import (
@@ -372,6 +373,15 @@ def _own_qs(request):
     return qs
 
 
+def _may_change(request, question) -> bool:
+    return can_edit_question(request.user, question.subject)
+
+
+def _no_edit(question) -> Response:
+    return Response({"detail": f"Only the {question.subject} department can edit or delete {question.subject} questions."},
+                    status=status.HTTP_403_FORBIDDEN)
+
+
 class OwnQuestionListView(QPaperAPIView):
     @extend_schema(parameters=[OpenApiParameter(n, str, required=False) for n in ("subject", "chapter", "source", "search")],
                    responses=OwnQuestionSerializer(many=True))
@@ -386,33 +396,42 @@ class OwnQuestionListView(QPaperAPIView):
             qs = qs.filter(source=qp["source"])
         if qp.get("search"):
             qs = qs.filter(text__icontains=qp["search"])
-        return Response(OwnQuestionSerializer(qs[:500], many=True).data)
+        return Response(OwnQuestionSerializer(qs[:500], many=True, context={"request": request}).data)
 
     @extend_schema(request=OwnQuestionSerializer, responses={201: OwnQuestionSerializer})
     def post(self, request: Request) -> Response:
         s = OwnQuestionSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         o = s.save(created_by=request.user if request.user.is_authenticated else None)
-        return Response(OwnQuestionSerializer(o).data, status=status.HTTP_201_CREATED)
+        return Response(OwnQuestionSerializer(o, context={"request": request}).data, status=status.HTTP_201_CREATED)
 
 
 class OwnQuestionDetailView(QPaperAPIView):
     @extend_schema(responses=OwnQuestionSerializer)
     def get(self, request: Request, pk) -> Response:
-        return Response(OwnQuestionSerializer(get_object_or_404(_own_qs(request), pk=pk)).data)
+        return Response(OwnQuestionSerializer(get_object_or_404(_own_qs(request), pk=pk), context={"request": request}).data)
 
     @extend_schema(request=OwnQuestionSerializer, responses=OwnQuestionSerializer)
     def patch(self, request: Request, pk) -> Response:
         o = get_object_or_404(_own_qs(request), pk=pk)
-        s = OwnQuestionSerializer(o, data=request.data, partial=True)
+        if not _may_change(request, o):
+            return _no_edit(o)
+        s = OwnQuestionSerializer(o, data=request.data, partial=True, context={"request": request})
         s.is_valid(raise_exception=True)
+        # a question cannot be moved into a subject whose department the user is not in
+        new_subject = s.validated_data.get("subject")
+        if new_subject and not can_edit_question(request.user, new_subject):
+            return _no_edit(o)
         s.save()
-        return Response(OwnQuestionSerializer(o).data)
+        return Response(OwnQuestionSerializer(o, context={"request": request}).data)
 
     @extend_schema(responses={204: None})
     def delete(self, request: Request, pk) -> Response:
         # papers keep printing it: a paper uses its own copy (QuestionSnapshot) of every question
-        get_object_or_404(_own_qs(request), pk=pk).delete()
+        o = get_object_or_404(_own_qs(request), pk=pk)
+        if not _may_change(request, o):
+            return _no_edit(o)
+        o.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

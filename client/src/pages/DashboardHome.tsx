@@ -1,5 +1,6 @@
 import React from 'react';
 import { Avatar } from '../academic/uiPeople';
+import { PickupCodeBanner } from '../components/PickupCodeBanner';
 import { useAuth } from '../context/AuthContext';
 import { getRoleNavigation } from '../utils/rbac';
 import { ArrowRight } from 'lucide-react';
@@ -65,6 +66,8 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onNavigateTab }) =
           </div>
         </div>
       </div>
+
+      {user?.role === 'PARENT' && <PickupCodeBanner />}
 
       {/* Role-Assigned Workspace Tiles Grid */}
       <div className="space-y-2">

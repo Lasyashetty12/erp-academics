@@ -1,5 +1,9 @@
 from django.contrib.auth.backends import ModelBackend
 
+from apps.accounts.models import Role, User
+
+from apps.accounts.models import Role, User
+
 
 def _one(qs, field: str, typed: str):
     """The single profile whose `field` matches what was typed, ignoring case; the exact spelling breaks a tie."""
@@ -22,6 +26,14 @@ class RegisterNumberBackend(ModelBackend):
         from apps.academics.models import StaffType, StudentProfile, TeacherProfile
 
         typed = str(username).strip()
+        from apps.academics.parents import login_number
+
+        # A parent types their mobile number the way they write it: "98450 12345", "+91 98450 12345".
+        number = login_number(typed)
+        if number and number != typed:
+            parent = User.objects.filter(username=number, role=Role.PARENT).first()
+            if parent and parent.check_password(password) and self.user_can_authenticate(parent):
+                return parent
         profile = _one(StudentProfile.objects.select_related("user"), "register_number", typed) or _one(
             TeacherProfile.objects.select_related("user").filter(staff_type=StaffType.TEACHING), "employee_code", typed
         )

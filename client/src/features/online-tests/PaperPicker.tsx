@@ -3,14 +3,30 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../../services/api';
 import '../qpaper/erpConfig';
-import { api } from '../qpaper/api/client';
+import { api, apiUrl } from '../qpaper/api/client';
 import type { PaperListItem } from '../qpaper/api/types';
 
 const btnGold =
   'inline-flex items-center gap-2 rounded-xl bg-[#c28535] px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50';
 
 /** Questions of a paper in paper order: only single-answer questions with four options and an A-D answer fit a test. */
-async function importable(paperId: string) {
+/** Make the paper's question-paper PDF and save it to the computer. */
+export async function downloadPaperPdf(paperId: string, name: string) {
+  let job = await api.startPdf(paperId, 'paper');
+  for (let i = 0; i < 180 && (job.status === 'queued' || job.status === 'running'); i++) {
+    await new Promise((r) => setTimeout(r, 1000));
+    job = await api.pdfJob(job.id);
+  }
+  if (job.status !== 'done' || !job.file_url) throw new Error(job.error || 'The PDF could not be made.');
+  const a = document.createElement('a');
+  a.href = apiUrl(job.file_url);
+  a.download = `${name} - Question paper.pdf`;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  a.click();
+}
+
+export async function importable(paperId: string) {
   const paper = await api.paper(paperId);
   const fit: { text: string; options: string[]; optionImages: string[][]; answer: string; marks: number; images: string[]; subject: string; chapter: string; concept: string; solution: string; solutionImages: string[] }[] = [];
   let skipped = 0;

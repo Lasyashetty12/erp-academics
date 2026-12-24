@@ -421,3 +421,89 @@ def test_college_rooms_can_be_added_without_benches(principal):
     # editing the campus again without benches keeps the ones set on the room page
     again = c.put(f"/api/blueprint/campuses/{made.json()['campus']['id']}", college([{"id": room["id"], "name": "301", "floor": 0}]), format="json").json()["campus"]["rooms"][0]
     assert again["benches"] == 9 and again["per_bench"] == 3
+
+
+@pytest.mark.django_db
+def test_a_parent_asks_for_an_outpass_for_their_own_hostel_child_and_the_pickup_needs_photo_and_otp(settings, warden, head_warden, school_class):
+    from apps.campus.models import Notification
+
+    settings.DEBUG, settings.OTP_API_KEY = True, ""  # the stand-in code, no OTP service in tests
+
+    mine, other = resident("mine", school_class, 1), resident("other", school_class, 2)
+    parent = make_user("mum", Role.PARENT)
+    mine.parent_user = parent
+    mine.parent_phone = "9800000001"
+    mine.save()
+    p = client_for(parent)
+    ask = {"id": "", "studentId": str(mine.id), "reason": "Family function", "outAt": "2026-12-26T10:00", "returnBy": "2026-12-27T18:00"}
+    assert p.put("/api/gate-pass/outpasses", {"outpasses": [{**ask, "studentId": str(other.id)}]}, format="json").status_code == 403
+    res = p.put("/api/gate-pass/outpasses", {"outpasses": [ask]}, format="json")
+    assert res.status_code == 200, res.content
+    made = res.json()["outpasses"][0]
+    assert made["status"] == "Pending" and made["byParent"] and made["destination"] == ""
+    assert Notification.objects.filter(user=head_warden, title__startswith="Outpass request").count() == 1
+    # a parent sees only their own child's passes
+    assert len(client_for(make_user("dad", Role.PARENT)).get("/api/gate-pass/outpasses").json()["outpasses"]) == 0
+    # nothing can be picked up before the head warden approves
+    w = client_for(warden)
+    assert w.post(f"/api/gate-pass/outpasses/{made['id']}/otp").status_code == 409
+    made["status"] = "Approved"
+    client_for(head_warden).put("/api/gate-pass/outpasses", {"outpasses": [made]}, format="json")
+    assert Notification.objects.filter(user=parent, title__startswith="Outpass approved").count() == 1
+    # the warden sends the OTP from the hub; the parent says it; the photo is needed too
+    sent = w.post(f"/api/gate-pass/outpasses/{made['id']}/otp")
+    assert sent.status_code == 200, sent.content
+    code = sent.json()["devCode"]
+    assert w.post(f"/api/gate-pass/outpasses/{made['id']}/release", {"code": code, "photo": ""}, format="json").status_code == 400
+    assert w.post(f"/api/gate-pass/outpasses/{made['id']}/release", {"code": "000000", "photo": "x"}, format="json").status_code == 400
+    done = w.post(f"/api/gate-pass/outpasses/{made['id']}/release", {"code": code, "photo": "data:image/jpeg;base64,xx"}, format="json")
+    assert done.status_code == 200 and done.json()["outpass"]["released"] and done.json()["outpass"]["otpVerified"]
+    assert w.post(f"/api/gate-pass/outpasses/{made['id']}/otp").status_code == 409  # already left
+
+
+@pytest.mark.django_db
+def test_only_the_head_warden_links_a_parent_account_to_a_student(head_warden, warden, school_class):
+    sp = resident("kid", school_class, 1)
+    make_user("mum2", Role.PARENT)
+    assert client_for(warden).post(f"/api/hostel/students/{sp.id}/parent", {"username": "mum2"}, format="json").status_code == 403
+    assert client_for(head_warden).post(f"/api/hostel/students/{sp.id}/parent", {"username": "nobody"}, format="json").status_code == 400
+    assert client_for(head_warden).post(f"/api/hostel/students/{sp.id}/parent", {"username": "mum2"}, format="json").json()["parent"] == "mum2"
+
+
+@pytest.mark.django_db
+def test_sending_the_pickup_otp_makes_the_parent_login_from_the_phone_number_if_there_is_none(settings, head_warden, warden, school_class):
+    from apps.accounts.models import User
+
+    settings.DEBUG, settings.OTP_API_KEY = True, ""
+    sp = resident("kid3", school_class, 3)
+    sp.parent_phone = "98450 12345"
+    sp.save()
+    made = client_for(head_warden).put("/api/gate-pass/outpasses", {"outpasses": [outpass(sp)]}, format="json").json()["outpasses"][0]
+    made["status"] = "Approved"
+    client_for(head_warden).put("/api/gate-pass/outpasses", {"outpasses": [made]}, format="json")
+    assert client_for(warden).post(f"/api/gate-pass/outpasses/{made['id']}/otp").status_code == 200
+    sp.refresh_from_db()
+    assert sp.parent_user.username == "9845012345" and User.objects.get(username="9845012345").role == "PARENT"
+
+
+@pytest.mark.django_db
+def test_a_parent_reads_only_their_childs_attendance_and_results_and_a_cancelled_pickup_code_is_refused(settings, head_warden, warden, school_class):
+    settings.DEBUG, settings.OTP_API_KEY = True, ""
+    mine, other = resident("kid4", school_class, 4), resident("kid5", school_class, 5)
+    parent = make_user("mum4", Role.PARENT)
+    mine.parent_user = parent
+    mine.save()
+    p = client_for(parent)
+    assert p.get(f"/api/attendance/student/{mine.id}/calendar?month=2026-12").status_code == 200
+    assert p.get(f"/api/attendance/student/{other.id}/calendar?month=2026-12").status_code == 403
+    assert p.get(f"/api/online-tests/student/{mine.id}/analysis/").status_code == 200
+    assert p.get(f"/api/online-tests/student/{other.id}/analysis/").status_code == 403
+    made = client_for(head_warden).put("/api/gate-pass/outpasses", {"outpasses": [outpass(mine)]}, format="json").json()["outpasses"][0]
+    made["status"] = "Approved"
+    client_for(head_warden).put("/api/gate-pass/outpasses", {"outpasses": [made]}, format="json")
+    w = client_for(warden)
+    sent = w.post(f"/api/gate-pass/outpasses/{made['id']}/otp").json()
+    assert sent["expiresIn"] == 600
+    assert w.post(f"/api/gate-pass/outpasses/{made['id']}/otp/cancel").json()["cancelled"] is True
+    res = w.post(f"/api/gate-pass/outpasses/{made['id']}/release", {"code": sent["devCode"], "photo": "x"}, format="json")
+    assert res.status_code == 400  # the cancelled code is not accepted

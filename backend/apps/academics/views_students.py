@@ -23,6 +23,7 @@ from apps.timetable.models import TimetableEntry, TimetableVersion
 
 from apps.timetable.models import PeriodSlot
 
+from .parents import ensure_parent_account
 from .models import Batch, Room, SchoolClass, StudentProfile, Subject, TeacherProfile
 from .views_people import (
     DEFAULT_LOGIN_PASSWORD,
@@ -446,6 +447,7 @@ def create_student(data) -> Response:
             admission_type=data.get("admission_type") or "1ST_PU",
             batch=Batch.objects.filter(pk=data["batch_id"]).first() if str(data.get("batch_id") or "").isdigit() else None,
         )
+        ensure_parent_account(sp)
     return Response(
         {
             "success": True,
@@ -541,6 +543,9 @@ class StudentDetailView(APIView):
             if data.get("residence_status") in ("RESIDENT", "NON_RESIDENT"):
                 sp.residence_status = data["residence_status"]
             sp.save()
+            if data.get("parent_phone") is not None:
+                sp.parent_user = None  # a new number means a different parent account
+                ensure_parent_account(sp)
         return Response({"success": True, "message": "Student profile updated successfully."})
 
 

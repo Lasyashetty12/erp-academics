@@ -9,7 +9,7 @@ export type OcrMode = components["schemas"]["QPaperOcrModeEnum"];
 export type OcrResult = components["schemas"]["QPaperOcrResult"];
 export type OwnKind = components["schemas"]["QPaperQuestionKindEnum"];
 /** A question typed in or scanned by a teacher (stored in this app's database). */
-export type OwnQuestion = Omit<components["schemas"]["QPaperOwnQuestion"], "question"> & { question: Question };
+export type OwnQuestion = Omit<components["schemas"]["QPaperOwnQuestion"], "question"> & { question: Question; can_edit?: boolean };
 export type OwnQuestionInput = Pick<components["schemas"]["QPaperOwnQuestionRequest"],
   "subject" | "klass" | "chapter" | "topic" | "kind" | "sub_kind" | "difficulty" | "text" | "images" | "options" | "answer" | "solution" | "solution_images" | "source">;
 export type Chapter = Omit<components["schemas"]["QPaperChapter"], "topics"> & { topics: { topic: string; count: number }[] };

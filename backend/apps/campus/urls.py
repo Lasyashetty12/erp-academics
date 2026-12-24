@@ -19,6 +19,12 @@ urlpatterns = [
     path("hostel/beds/<int:pk>/vacate", views_hostel.BedVacateView.as_view(), name="hostel-bed-vacate"),
     path("hostel/placements", views_workspace.HostelPlacementsView.as_view(), name="hostel-placements"),
     path("gate-pass/outpasses", views_workspace.OutpassListView.as_view(), name="gate-pass-outpasses"),
+    path("gate-pass/outpasses/<str:number>/otp", views_workspace.OutpassOtpView.as_view(), name="gate-pass-otp"),
+    path("gate-pass/outpasses/<str:number>/otp/cancel", views_workspace.OutpassOtpCancelView.as_view(), name="gate-pass-otp-cancel"),
+    path("gate-pass/outpasses/<str:number>/release", views_workspace.OutpassReleaseView.as_view(), name="gate-pass-release"),
+    path("gate-pass/my-codes", views_workspace.MyCodesView.as_view(), name="gate-pass-my-codes"),
+    path("gate-pass/my-children", views_workspace.MyChildrenView.as_view(), name="gate-pass-my-children"),
+    path("hostel/students/<int:student_id>/parent", views_workspace.LinkParentView.as_view(), name="hostel-link-parent"),
     # Blueprint
     path("blueprint/campuses", views_blueprint.CampusListView.as_view(), name="blueprint-campuses"),
     path("blueprint/campuses/<int:pk>", views_blueprint.CampusDetailView.as_view(), name="blueprint-campus"),

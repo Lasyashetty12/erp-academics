@@ -111,6 +111,12 @@ class Outpass(TimeStampedModel):
     floor = models.CharField(max_length=64, blank=True, default="")
     room = models.CharField(max_length=64, blank=True, default="")
     warden_name = models.CharField(max_length=128, blank=True, default="")
+    # The pickup: when the parent comes, the warden sends an OTP from the OTP service and takes a photo.
+    otp_request_id = models.CharField(max_length=64, blank=True, default="")
+    released_at = models.DateTimeField(null=True, blank=True)
+    released_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
 
     class Meta:
         ordering = ["-created_at", "-id"]

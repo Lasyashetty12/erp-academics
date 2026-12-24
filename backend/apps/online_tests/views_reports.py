@@ -179,7 +179,8 @@ class StudentAnalysisView(APIView):
     def get(self, request, student_id: int):
         student = get_object_or_404(StudentProfile.objects.select_related("user", "school_class"), id=student_id)
         own = getattr(request.user, "student_profile", None)
-        if request.user.role not in (Role.ADMIN, Role.PRINCIPAL, Role.TEACHER) and not (own and own.id == student.id):
+        is_parent = request.user.role == Role.PARENT and student.parent_user_id == request.user.id
+        if request.user.role not in (Role.ADMIN, Role.PRINCIPAL, Role.TEACHER) and not (own and own.id == student.id) and not is_parent:
             return Response({"error": "You can only open your own analysis."}, status=status.HTTP_403_FORBIDDEN)
 
         now = timezone.now()
