@@ -21,6 +21,7 @@ type TestRow = {
   status: Status;
   class_id: number;
   class_name: string;
+  paper_id?: string;
   subject_id: number | null;
   subject_name: string | null;
   scheduled_date: string;
@@ -124,7 +125,21 @@ function TestDetail({
   const [results, setResults] = useState<ResultRow[]>([]);
   const [q, setQ] = useState(EMPTY_Q);
   const [busy, setBusy] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+
+  const downloadQp = async () => {
+    if (!test?.paper_id) return;
+    setPdfBusy(true);
+    setErr(null);
+    try {
+      await downloadPaperPdf(test.paper_id, test.title);
+    } catch (x) {
+      setErr(errorText(x, 'The question paper could not be made.'));
+    } finally {
+      setPdfBusy(false);
+    }
+  };
 
   const load = useCallback(async () => {
     const [d, r] = await Promise.all([
@@ -200,6 +215,11 @@ function TestDetail({
           <ArrowLeft className="h-4 w-4" /> All tests
         </button>
         <div className="flex items-center gap-2">
+          {test.mode === 'OFFLINE' && test.paper_id && (
+            <button onClick={downloadQp} disabled={pdfBusy} className={btnGold}>
+              {pdfBusy ? 'Making PDF...' : 'Download question paper'}
+            </button>
+          )}
           <button onClick={removeTest} className={btnGhost}>
             <Trash2 className="h-4 w-4" /> Delete test
           </button>
@@ -208,7 +228,7 @@ function TestDetail({
 
       <div className={cardCls}>
         <h2 className="text-lg font-bold text-slate-900">{test.title}</h2>
-        <div className="mt-3"><TestLink id={test.id} title={test.title} /></div>
+        {test.mode === 'ONLINE' && <div className="mt-3"><TestLink id={test.id} title={test.title} /></div>}
         <p className="mt-1 text-sm text-slate-500">
           {test.class_name}
           {test.subject_name ? ` • ${test.subject_name}` : ''} • {test.scheduled_date}
@@ -430,38 +450,38 @@ export function OnlineTestsPage({ onOpenPapers }: { onOpenPapers?: () => void } 
           ? fit.reduce((n, q) => n + q.marks, 0)
           : paper.structure.subjects.reduce(
               (n, sub) => n + sub.sections.reduce((m, sec) => m + (sec.marking.full || 1) * (paper.slots[sec.id] ?? []).length, 0), 0);
-        for (const cid of form.paperClasses[p.id] ?? []) {
-          const subject = names.length === 1
-            ? subjects.find((s) => s.name.trim().toLowerCase() === names[0].trim().toLowerCase() && (s.school_class == null || s.school_class === cid))
-            : undefined;
-          const title = pickedPapers.length > 1 ? `${form.title.trim()} · ${p.name}` : form.title.trim();
-          const t = await apiFetch<{ id: number }>('/online-tests/', {
+        const cids = form.paperClasses[p.id] ?? [];
+        const subject = names.length === 1
+          ? subjects.find((s) => s.name.trim().toLowerCase() === names[0].trim().toLowerCase() && (s.school_class == null || cids.includes(s.school_class)))
+          : undefined;
+        const title = pickedPapers.length > 1 ? `${form.title.trim()} · ${p.name}` : form.title.trim();
+        const t = await apiFetch<{ id: number }>('/online-tests/', {
+          method: 'POST',
+          headers: JSON_HEADERS,
+          body: JSON.stringify({
+            title,
+            mode: form.mode,
+            class_ids: cids,
+            paper_id: p.id,
+            subject_id: subject?.id ?? null,
+            scheduled_date: form.scheduled_date,
+            start_time: form.start_time || null,
+            duration_minutes: paper.duration_min || 60,
+            total_marks: marks || 100,
+          }),
+        });
+        for (const q of fit) {
+          await apiFetch(`/online-tests/${t.id}/questions/`, {
             method: 'POST',
             headers: JSON_HEADERS,
             body: JSON.stringify({
-              title,
-              mode: form.mode,
-              class_id: cid,
-              subject_id: subject?.id ?? null,
-              scheduled_date: form.scheduled_date,
-              start_time: form.start_time || null,
-              duration_minutes: paper.duration_min || 60,
-              total_marks: marks || 100,
+              question_text: q.text, option_a: q.options[0], option_b: q.options[1], option_c: q.options[2], option_d: q.options[3],
+              correct_option: q.answer, marks: q.marks, images: q.images, option_images: q.optionImages,
+              subject_name: q.subject, chapter: q.chapter, concept: q.concept, solution: q.solution, solution_images: q.solutionImages,
             }),
           });
-          for (const q of fit) {
-            await apiFetch(`/online-tests/${t.id}/questions/`, {
-              method: 'POST',
-              headers: JSON_HEADERS,
-              body: JSON.stringify({
-                question_text: q.text, option_a: q.options[0], option_b: q.options[1], option_c: q.options[2], option_d: q.options[3],
-                correct_option: q.answer, marks: q.marks, images: q.images, option_images: q.optionImages,
-                subject_name: q.subject, chapter: q.chapter, concept: q.concept, solution: q.solution, solution_images: q.solutionImages,
-              }),
-            });
-          }
-          made.push({ id: t.id, title: `${title} · ${classes.find((c) => c.id === cid)?.name ?? ''}` });
         }
+        made.push({ id: t.id, title });
       }
       if (made.length) {
         setForm(NEW_FORM);

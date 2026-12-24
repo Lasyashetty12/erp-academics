@@ -24,6 +24,8 @@ class OnlineTest(models.Model):
     title = models.CharField(max_length=255)
     mode = models.CharField(max_length=16, choices=Mode.choices)
     school_class = models.ForeignKey(SchoolClass, on_delete=models.PROTECT, related_name="online_tests")
+    # One test can be given to several classes: school_class is the first, these are the others.
+    extra_classes = models.ManyToManyField(SchoolClass, blank=True, related_name="shared_online_tests")
     subject = models.ForeignKey(
         Subject, on_delete=models.SET_NULL, null=True, blank=True, related_name="online_tests"
     )
@@ -53,6 +55,12 @@ class OnlineTest(models.Model):
 
     def __str__(self) -> str:
         return self.title
+
+    def classes(self) -> list:
+        return [self.school_class, *self.extra_classes.all()]
+
+    def class_ids(self) -> list[int]:
+        return [c.id for c in self.classes()]
 
 
 class OnlineTestQuestion(models.Model):

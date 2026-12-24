@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import date, datetime, time, timedelta
 
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Sum
+from django.db.models import Count, Q, Sum
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -116,7 +116,9 @@ def _test_row(test: OnlineTest, **extra) -> dict:
         "mode": test.mode,
         "status": effective_status(test),
         "class_id": test.school_class_id,
-        "class_name": test.school_class.name,
+        "class_name": ", ".join(c.name for c in test.classes()),
+        "class_ids": test.class_ids(),
+        "paper_id": test.paper_id,
         "subject_id": test.subject_id,
         "subject_name": test.subject.name if test.subject_id else None,
         "scheduled_date": test.scheduled_date.isoformat(),
@@ -201,21 +203,22 @@ class TestListCreateView(APIView):
         return super().get_permissions()
 
     def get(self, request):
-        qs = OnlineTest.objects.select_related("school_class", "subject").annotate(
+        qs = OnlineTest.objects.select_related("school_class", "subject").prefetch_related("extra_classes").annotate(
             question_count=Count("questions", distinct=True),
             submission_count=Count("submissions", distinct=True),
         )
         profile = _student_profile(request.user)
         if profile:
-            qs = qs.filter(school_class_id=profile.school_class_id)
+            qs = qs.filter(Q(school_class_id=profile.school_class_id) | Q(extra_classes=profile.school_class_id)).distinct()
         qp = request.query_params
         if qp.get("mode"):
             qs = qs.filter(mode=qp["mode"])
         if qp.get("class_id") and not profile:
-            qs = qs.filter(school_class_id=qp["class_id"])
+            qs = qs.filter(Q(school_class_id=qp["class_id"]) | Q(extra_classes=qp["class_id"])).distinct()
         want_status = qp.get("status")
 
-        tests = [t for t in qs if not want_status or effective_status(t) == want_status]
+        # newest first: the test made last is on top
+        tests = [t for t in qs.order_by("-created_at", "-id") if not want_status or effective_status(t) == want_status]
         mine = {}
         if profile:
             mine = {
@@ -239,7 +242,12 @@ class TestListCreateView(APIView):
         d = request.data
         title, mode = d.get("title"), d.get("mode")
         scheduled = _parse_date(d.get("scheduled_date"))
-        if not title or not mode or not d.get("class_id") or not scheduled:
+        raw_ids = d.get("class_ids") if isinstance(d.get("class_ids"), list) else [d.get("class_id")]
+        class_ids = []
+        for c in raw_ids:
+            if c and str(c).isdigit() and int(c) not in class_ids:
+                class_ids.append(int(c))
+        if not title or not mode or not class_ids or not scheduled:
             return Response(
                 {"error": "title, mode, class_id and scheduled_date (YYYY-MM-DD) are required."},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -250,7 +258,8 @@ class TestListCreateView(APIView):
         test = OnlineTest.objects.create(
             title=title,
             mode=mode,
-            school_class_id=d["class_id"],
+            school_class_id=class_ids[0],
+            paper_id=str(d.get("paper_id") or "")[:40],
             subject_id=d.get("subject_id") or None,
             scheduled_date=scheduled,
             start_time=_parse_time(d.get("start_time")),
@@ -259,10 +268,12 @@ class TestListCreateView(APIView):
             status=OnlineTest.Status.SCHEDULED,
             created_by=request.user,
         )
+        if len(class_ids) > 1:
+            test.extra_classes.set(class_ids[1:])
         label = "Online" if mode == OnlineTest.Mode.ONLINE else "Offline"
         from apps.campus.notify import notify, students_of
 
-        notify(students_of([test.school_class_id], exclude=request.user), f"{label} test scheduled: {test.title}",
+        notify(students_of(class_ids, exclude=request.user), f"{label} test scheduled: {test.title}",
                f"{scheduled:%d %b %Y}" + (f", {test.start_time:%H:%M}" if test.start_time else "") + f" · {test.duration_minutes} minutes.", "tests")
         return Response(
             {"success": True, "id": test.id, "message": f"{label} test created successfully."},
@@ -285,7 +296,7 @@ class TestDetailView(APIView):
 
         profile = _student_profile(request.user)
         questions: list[dict] = []
-        if profile and profile.school_class_id != test.school_class_id:
+        if profile and profile.school_class_id not in test.class_ids():
             return Response({"error": "This test is not for your class."}, status=status.HTTP_403_FORBIDDEN)
         if test.mode == OnlineTest.Mode.ONLINE:
             if profile:
@@ -461,7 +472,7 @@ class TestSubmitView(APIView):
         if profile:
             # A student may only submit for themselves, and only for their own class.
             target = profile
-            if profile.school_class_id != test.school_class_id:
+            if profile.school_class_id not in test.class_ids():
                 return Response({"error": "This test is not for your class."}, status=status.HTTP_403_FORBIDDEN)
             blocked = _student_block(test, submitting=True)
             if blocked:
@@ -471,7 +482,7 @@ class TestSubmitView(APIView):
             if not student_id:
                 return Response({"error": "student_id is required."}, status=status.HTTP_400_BAD_REQUEST)
             target = StudentProfile.objects.filter(id=student_id).first()
-            if not target or target.school_class_id != test.school_class_id:
+            if not target or target.school_class_id not in test.class_ids():
                 return Response({"error": "Student not found in this class."}, status=status.HTTP_404_NOT_FOUND)
 
         answers = request.data.get("answers") or {}
@@ -576,7 +587,7 @@ class TestMyAnalysisView(APIView):
             if not target:
                 return Response({"error": "student_id is required."}, status=status.HTTP_400_BAD_REQUEST)
         test = OnlineTest.objects.select_related("subject").filter(id=test_id).first()
-        if not test or test.school_class_id != target.school_class_id:
+        if not test or target.school_class_id not in test.class_ids():
             return Response({"error": "Test not found."}, status=status.HTTP_404_NOT_FOUND)
         mine = OnlineTestSubmission.objects.filter(test=test, student=target).first()
         if not mine or not mine.submitted_at:
