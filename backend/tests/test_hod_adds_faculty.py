@@ -79,3 +79,39 @@ def test_hod_uploads_photo_only_in_own_department(setup):
     assert ok.status_code == 200, ok.content
     no = hod.post(f"/api/teachers/{theirs}/photo", {"photo": SimpleUploadedFile("a.png", PNG, "image/png")}, format="multipart")
     assert no.status_code == 403
+
+
+def test_hod_edits_faculty_of_own_department(setup):
+    admin, depts = setup
+    tid = admin.post("/api/teachers", faculty(depts["PHY"], emp="P2"), format="json").json()["teacherId"]
+    res = login("HOD-PHY", "123456").put(
+        f"/api/teachers/{tid}", {"name": "Asha K Rao", "phone": "9000", "experience_years": 4}, format="json"
+    )
+    assert res.status_code == 200, res.content
+    got = admin.get(f"/api/teachers/{tid}").json()["profile"]
+    assert got["name"] == "Asha K Rao" and got["phone"] == "9000" and got["experience_years"] == 4
+
+
+def test_hod_cannot_edit_faculty_of_another_department(setup):
+    admin, depts = setup
+    tid = admin.post("/api/teachers", faculty(depts["CHEM"], emp="C2"), format="json").json()["teacherId"]
+    res = login("HOD-PHY", "123456").put(f"/api/teachers/{tid}", {"name": "Changed"}, format="json")
+    assert res.status_code == 404
+    assert admin.get(f"/api/teachers/{tid}").json()["profile"]["name"] == "Asha Rao"
+
+
+def test_hod_cannot_deactivate_or_demote_the_hod(setup):
+    admin, depts = setup
+    hod = login("HOD-PHY", "123456")
+    tid = admin.post("/api/teachers", faculty(depts["PHY"], emp="P3"), format="json").json()["teacherId"]
+    assert hod.put(f"/api/teachers/{tid}", {"is_active": False}, format="json").status_code == 403
+    me = next(t for t in hod.get("/api/teachers").json()["teachers"] if t["employee_id"] == "HOD-PHY")
+    assert hod.put(f"/api/teachers/{me['id']}", {"designation": "Faculty"}, format="json").status_code == 403
+
+
+def test_bad_experience_changes_nothing(setup):
+    admin, depts = setup
+    tid = admin.post("/api/teachers", faculty(depts["PHY"], emp="P4"), format="json").json()["teacherId"]
+    res = admin.put(f"/api/teachers/{tid}", {"name": "Should Not Save", "experience_years": "lots"}, format="json")
+    assert res.status_code == 400
+    assert admin.get(f"/api/teachers/{tid}").json()["profile"]["name"] == "Asha Rao"
