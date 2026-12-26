@@ -63,11 +63,13 @@ export const LeaderboardAcademic: React.FC<{ onExit: () => void; only?: string[]
     if (std !== 'All') p.set('standard', std);
     if (tab === 'Class') p.set('stream', stream);
     if (tab === 'Sections' && activeSec) p.set('school_class', String(activeSec.id));
+    // NEET / JEE / KCET: only the exams and tests of that name, so only students who sat them are ranked
+    if (BATCH_TABS.includes(tab)) p.set('exam', tab);
     return p.toString();
   }, [std, stream, tab, activeSec]);
 
   useEffect(() => {
-    if (BATCH_TABS.includes(tab) || (tab === 'Sections' && !activeSec)) { setRows([]); return; }
+    if (tab === 'Sections' && !activeSec) { setRows([]); return; }
     let live = true;
     setRows(null);
     apiFetch<{ students: BoardRow[] }>(`/exams/leaderboard?${query}`)
@@ -96,7 +98,7 @@ export const LeaderboardAcademic: React.FC<{ onExit: () => void; only?: string[]
           {sectionList.length === 0 && <p className="text-xs text-slate-500">No sections in this class.</p>}
         </div>
       )}
-      {BATCH_TABS.includes(tab) && <p className="text-xs text-slate-500">{tab} batches are not recorded in the database yet.</p>}
+      {BATCH_TABS.includes(tab) && <p className="text-xs text-slate-500">Ranked by marks in the {tab} exams and tests only. Students who did not sit them are not listed.</p>}
       {error && <Empty text={`Could not load the leaderboard: ${error}`} />}
       <div className="flex justify-end">
         <button onClick={() => download(`leaderboard-${tab.toLowerCase()}-${std}.csv`, rows ?? [])} disabled={!rows || rows.length === 0}
@@ -126,7 +128,7 @@ export const LeaderboardAcademic: React.FC<{ onExit: () => void; only?: string[]
                   <td className="px-3"><button onClick={() => download(`leaderboard-${r.name.replace(/[^A-Za-z0-9]+/g, '-')}.csv`, [r])} title={`Download ${r.name}`} className="p-1.5 rounded-lg border border-[#ded9cf] text-slate-600 hover:text-[#a3161b] hover:border-[#d9a85a]"><Download className="w-3.5 h-3.5" /></button></td>
                 </tr>
               ))}
-              {rows !== null && rows.length === 0 && <tr><td colSpan={10} className="py-10 text-slate-500">No marks entered for this selection yet.</td></tr>}
+              {rows !== null && rows.length === 0 && <tr><td colSpan={10} className="py-10 text-slate-500">{BATCH_TABS.includes(tab) ? `No ${tab} test results yet. A test counts here when ${tab} is in its name.` : 'No marks entered for this selection yet.'}</td></tr>}
             </tbody>
           </table>
         </div>

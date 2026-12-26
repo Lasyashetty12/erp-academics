@@ -20,13 +20,19 @@ VIEWERS = roles(Role.ADMIN, Role.PRINCIPAL, Role.TEACHER)
 
 
 class ExamLeaderboardView(APIView):
-    """GET ?standard=11&stream=PCMB&school_class=ID (all optional)."""
+    """GET ?standard=11&stream=PCMB&school_class=ID&exam=NEET (all optional).
+
+    exam=NEET / JEE / KCET keeps only the exams and tests with that name in their title, so those boards rank the
+    students who sat them by their marks in those tests alone."""
 
     permission_classes = [VIEWERS]
 
     def get(self, request):
         params = request.query_params
         marks = StudentMark.objects.filter(marks__isnull=False, is_absent=False)
+        exam = (params.get("exam") or "").strip()
+        if exam:
+            marks = marks.filter(exam_subject__exam__name__icontains=exam)
         if params.get("standard"):
             marks = marks.filter(student__school_class__standard=params["standard"])
         if params.get("stream"):
@@ -55,6 +61,8 @@ class ExamLeaderboardView(APIView):
 
         subs = OnlineTestSubmission.objects.filter(marks_obtained__isnull=False).select_related("test")
         subs = subs.filter(Q(submitted_at__isnull=False) | Q(test__mode=OnlineTest.Mode.OFFLINE))
+        if exam:
+            subs = subs.filter(test__title__icontains=exam)
         if params.get("standard"):
             subs = subs.filter(student__school_class__standard=params["standard"])
         if params.get("stream"):

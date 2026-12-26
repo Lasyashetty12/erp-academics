@@ -44,3 +44,20 @@ def test_leaderboard_counts_real_test_marks_with_accuracy(db, school_class, stud
     rows = c.get("/api/exams/leaderboard").json()["students"]
     assert len(rows) == 1 and rows[0]["marks"] == 4 and rows[0]["max_marks"] == 8 and rows[0]["percent"] == 50.0
     assert rows[0]["tests"] == 1 and rows[0]["accuracy"] == 50.0 and rows[0]["speed"] == 120
+
+
+def test_exam_boards_rank_only_tests_named_for_that_exam(db, school_class, students):
+    from apps.online_tests.models import OnlineTestSubmission
+    from django.utils import timezone
+
+    make_user("tch3", Role.ADMIN)
+    c = login("tch3")
+    neet = OnlineTest.objects.create(title="NEET Mock 1", mode="ONLINE", school_class=school_class, scheduled_date=date.today(), total_marks=100)
+    other = OnlineTest.objects.create(title="Weekly Test", mode="ONLINE", school_class=school_class, scheduled_date=date.today(), total_marks=100)
+    OnlineTestSubmission.objects.create(test=neet, student=students[0], submitted_at=timezone.now(), marks_obtained=60)
+    OnlineTestSubmission.objects.create(test=other, student=students[0], submitted_at=timezone.now(), marks_obtained=10)
+    OnlineTestSubmission.objects.create(test=other, student=students[1], submitted_at=timezone.now(), marks_obtained=90)
+    rows = c.get("/api/exams/leaderboard?exam=NEET").json()["students"]
+    assert [(r["id"], r["marks"], r["max_marks"]) for r in rows] == [(students[0].id, 60.0, 100.0)]
+    assert c.get("/api/exams/leaderboard?exam=JEE").json()["students"] == []
+    assert len(c.get("/api/exams/leaderboard").json()["students"]) == 2
