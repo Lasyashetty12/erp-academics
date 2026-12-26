@@ -3,7 +3,8 @@
 The response shapes match what client/src/academic/StaffsAcademic.tsx reads. Ids are sent as strings.
 Teaching and non-teaching staff are both TeacherProfile rows (staff_type tells them apart), so both share
 the daily staff attendance. Reading is open to admin, principal, HOD and teachers; changes are admin and
-principal only. An HOD only sees their own department.
+principal only, except that an HOD may add faculty (and their photos) to their own department.
+An HOD only sees their own department.
 """
 
 import secrets
@@ -23,7 +24,7 @@ from apps.attendance.models import DailyStaffAttendance, DailyStatus
 from apps.common.permissions import roles
 from apps.timetable.models import PeriodSlot, TimetableEntry
 
-from .models import Department, StaffType, TeacherProfile
+from .models import Department, StaffType, StudentProfile, TeacherProfile
 
 STAFF_CATEGORIES = ["Floor In Charge", "Cleaning", "Bus", "Warden", "Mess"]
 HOD_DESIGNATION = "Professor & HOD"
@@ -46,6 +47,8 @@ STATUS_WORDS = {DailyStatus.PRESENT: "PRESENT", DailyStatus.ABSENT: "ABSENT", Da
 
 CanRead = roles(Role.ADMIN, Role.PRINCIPAL, Role.HOD, Role.TEACHER)
 CanManage = roles(Role.ADMIN, Role.PRINCIPAL)
+# An HOD may add faculty and their photos too, but only in their own department (checked in the view).
+CanAddFaculty = roles(Role.ADMIN, Role.PRINCIPAL, Role.HOD)
 CanResetPassword = roles(Role.ADMIN)
 
 # New students and faculty sign in with their register number / employee ID and this password
@@ -213,7 +216,7 @@ def _hod_needed():
 
 class TeacherListCreateView(APIView):
     def get_permissions(self):
-        return [CanManage() if self.request.method == "POST" else CanRead()]
+        return [CanAddFaculty() if self.request.method == "POST" else CanRead()]
 
     def get(self, request):
         qs = TeacherProfile.objects.select_related("user").filter(staff_type=StaffType.TEACHING)
@@ -250,6 +253,9 @@ class TeacherListCreateView(APIView):
             return _error(f"Invalid designation. Allowed: {', '.join(TEACHER_DESIGNATIONS)}")
         if designation == HOD_DESIGNATION and not as_hod:
             return _error("Use 'Add HOD' to add the head of a department.")
+        own = _hod_department_name(request.user)
+        if own is not None and as_hod:
+            return _error("Only the administrator or principal can add an HOD.", status.HTTP_403_FORBIDDEN)
         if TeacherProfile.objects.filter(employee_code=employee_id).exists():
             return _error(f"Employee ID {employee_id} is already used.", status.HTTP_409_CONFLICT)
         try:
@@ -265,6 +271,8 @@ class TeacherListCreateView(APIView):
             dept, refused = _department_for_new_staff(department_id)
             if refused:
                 return refused
+            if own is not None and (not own or dept.name != own):
+                return _error("You can add faculty only to your own department.", status.HTTP_403_FORBIDDEN)
             has_hod = dept.hod_id is not None
             if as_hod and has_hod:
                 return _error("This department already has an HOD.", status.HTTP_409_CONFLICT)
@@ -567,7 +575,7 @@ def save_posted_photo(request):
 class PersonPhotoView(APIView):
     """Save a real photo for a teacher or non-teaching staff member (kind comes from the URL)."""
 
-    permission_classes = [CanManage]
+    permission_classes = [CanAddFaculty]
     parser_classes = (MultiPartParser, FormParser)
     kind = "teacher"
 
@@ -576,12 +584,78 @@ class PersonPhotoView(APIView):
         tp = TeacherProfile.objects.filter(pk=pk, staff_type=staff_type).first()
         if not tp:
             return _error("Person not found.", status.HTTP_404_NOT_FOUND)
+        own = _hod_department_name(request.user)
+        if own is not None and (staff_type != StaffType.TEACHING or not own or tp.department != own):
+            return _error("You can change photos only of faculty in your own department.", status.HTTP_403_FORBIDDEN)
         url, refused = save_posted_photo(request)
         if refused:
             return refused
         tp.photo_url = url
         tp.save(update_fields=["photo_url"])
         return Response({"success": True, "photoUrl": url})
+
+
+class MyProfileView(APIView):
+    """Any signed-in user reads their own profile for the My Profile page: what they sign in with,
+    contact details, and the facts their role has (class and parent for a student, department for faculty,
+    children for a parent)."""
+
+    def get(self, request):
+        u = request.user
+        out = {
+            "name": u.full_name,
+            "role": u.role,
+            "username": u.username,
+            "login_id": u.username,
+            "email": u.email or None,
+            "phone": u.phone or None,
+            "details": [],
+            "children": [],
+        }
+
+        def add(label, value):
+            if value not in (None, ""):
+                out["details"].append({"label": label, "value": str(value)})
+
+        tp = TeacherProfile.objects.filter(user=u).first()
+        sp = StudentProfile.objects.select_related("school_class", "batch").filter(user=u).first()
+        if sp:
+            sc = sp.school_class
+            if sp.register_number:
+                out["login_id"] = sp.register_number
+            add("Register / Roll number", sp.register_number)
+            add("Class", sc.name)
+            add("Section", sc.section)
+            add("Batch", sp.batch.name if sp.batch else "")
+            add("Roll no. in class", sp.roll_number)
+            add("Date of birth", sp.date_of_birth.strftime("%d-%m-%Y") if sp.date_of_birth else "")
+            add("Gender", sp.gender)
+            add("Residence", "Hostel resident" if sp.residence_status == "RESIDENT" else "Day scholar")
+            add("Parent", sp.parent_name)
+            add("Parent mobile", sp.parent_phone)
+            add("Address", sp.address)
+        elif tp:
+            if tp.staff_type == StaffType.TEACHING:
+                out["login_id"] = tp.employee_code
+            add("Employee ID", tp.employee_code)
+            add("Department", tp.department)
+            add("Designation", tp.designation)
+            add("Category", tp.staff_category)
+            add("Qualification", tp.qualification)
+            add("Specialization", tp.specialization)
+            if tp.staff_type == StaffType.TEACHING:
+                add("Experience", f"{tp.experience_years} years")
+            add("Joined", tp.joining_date.strftime("%d-%m-%Y") if tp.joining_date else "")
+        if u.role == Role.PARENT:
+            for child in StudentProfile.objects.select_related("user", "school_class").filter(parent_user=u):
+                out["children"].append(
+                    {
+                        "name": child.user.full_name,
+                        "register_number": child.register_number,
+                        "class_name": child.school_class.name,
+                    }
+                )
+        return Response(out)
 
 
 class MyPhotoView(APIView):
