@@ -3,7 +3,7 @@
 The response shapes match what client/src/academic/StaffsAcademic.tsx reads. Ids are sent as strings.
 Teaching and non-teaching staff are both TeacherProfile rows (staff_type tells them apart), so both share
 the daily staff attendance. Reading is open to admin, principal, HOD and teachers; changes are admin and
-principal only, except that an HOD may add faculty (and their photos) to their own department.
+principal only, except that an HOD may add and edit faculty (and their photos) of their own department.
 An HOD only sees their own department.
 """
 
@@ -315,8 +315,9 @@ class TeacherListCreateView(APIView):
 
 
 class TeacherDetailView(APIView):
+    # An HOD edits faculty of their own department only: _profile hides everyone else from them.
     def get_permissions(self):
-        return [CanManage() if self.request.method == "PUT" else CanRead()]
+        return [CanAddFaculty() if self.request.method == "PUT" else CanRead()]
 
     def _profile(self, request, pk):
         tp = TeacherProfile.objects.select_related("user").filter(pk=pk, staff_type=StaffType.TEACHING).first()
@@ -371,6 +372,17 @@ class TeacherDetailView(APIView):
         is_hod = Department.objects.filter(hod=tp).exists()
         if designation == HOD_DESIGNATION and designation != tp.designation and not is_hod:
             return _error("Use 'Add HOD' to add the head of a department.")
+        if request.user.role == Role.HOD:
+            if "is_active" in data:
+                return _error("Only the administrator or principal can deactivate an account.", status.HTTP_403_FORBIDDEN)
+            if is_hod and designation and designation != tp.designation:
+                return _error("Only the administrator or principal can change the HOD's designation.", status.HTTP_403_FORBIDDEN)
+        experience = None
+        if data.get("experience_years") is not None:
+            try:
+                experience = max(0, int(data["experience_years"]))
+            except (TypeError, ValueError):
+                return _error("Experience must be a whole number of years.")
         with transaction.atomic():
             u = tp.user
             if data.get("name") is not None:
@@ -383,11 +395,8 @@ class TeacherDetailView(APIView):
             for field in ("designation", "qualification", "specialization"):
                 if data.get(field) is not None:
                     setattr(tp, field, str(data[field]).strip())
-            if data.get("experience_years") is not None:
-                try:
-                    tp.experience_years = max(0, int(data["experience_years"]))
-                except (TypeError, ValueError):
-                    return _error("Experience must be a whole number of years.")
+            if experience is not None:
+                tp.experience_years = experience
             tp.save()
         return Response({"success": True, "message": "Teacher profile updated successfully."})
 
