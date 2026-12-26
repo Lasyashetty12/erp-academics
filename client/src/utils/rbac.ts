@@ -45,12 +45,13 @@ export interface NavItemConfig {
 // Tabs whose screens are connected to the Django API. Add a tab here when its screen is wired up.
 export const LIVE_TABS = new Set<string>(['dashboard-home', 'staffs', 'students', 'classes', 'batches', 'admission', 'attendance', 'timetable', 'timetable-generator', 'leaderboard', 'report-card', 'board-marks', 'questions', 'qpaper', 'tests', 'reports',
   // Chandrakala's exam and campus modules
-  'exam-management', 'my-exam-duty', 'invigilator-requests', 'invigilation-scan', 'exam-seating', 'hostel', 'gate-pass', 'blueprint', 'sms', 'noticeboard', 'fee', 'college-calendar', 'floor-issues', 'test-results']);
+  'exam-management', 'my-exam-duty', 'invigilator-requests', 'invigilation-scan', 'exam-seating', 'hostel', 'gate-pass', 'blueprint', 'sms', 'noticeboard', 'fee', 'college-calendar', 'floor-issues', 'test-results', 'my-profile']);
 
 // Modules shown in the workspace, sidebar and Ctrl K search. The Dashboard entry stays so the
 // sidebar can always return home.
 export const SHOWN_TABS = new Set<string>([
   'dashboard-home',
+  'my-profile',
   'staffs',
   'students',
   'classes',
@@ -111,6 +112,7 @@ function allRoleNavigation(role: UserRole | string | undefined): {
         roleSubtitle: 'Manage your assigned classes, daily lectures, timetable, attendance and student marks.',
         menuItems: [
           { id: 'dashboard', label: 'My Dashboard', icon: IconDashboard, targetTab: 'dashboard-home', description: 'Faculty daily overview & tasks' },
+          { id: 'my-profile', label: 'My Profile', icon: IconProfile, targetTab: 'my-profile', description: 'Your details, sign-in ID and photo' },
           { id: 'timetable', label: 'My Timetable & Schedule', icon: IconTimetable, targetTab: 'timetable', description: 'Weekly lecture timetable & proxy duties' },
           { id: 'students', label: 'My Class Students', icon: IconStudents, targetTab: 'students', description: 'Roster of enrolled students in your batches' },
           { id: 'tests', label: 'Tests & Assessments', icon: IconTests, targetTab: 'tests', description: 'Unit tests & internal assessments' },
@@ -134,6 +136,7 @@ function allRoleNavigation(role: UserRole | string | undefined): {
         roleSubtitle: 'Department academic governance, faculty timetable matrix, substitute allocations and performance.',
         menuItems: [
           { id: 'dashboard', label: 'HOD Dashboard', icon: IconDashboard, targetTab: 'dashboard-home', description: 'Department academic KPIs' },
+          { id: 'my-profile', label: 'My Profile', icon: IconProfile, targetTab: 'my-profile', description: 'Your details, sign-in ID and photo' },
           { id: 'staffs', label: 'Department Staff', icon: IconStaffs, targetTab: 'staffs', description: 'Faculty and staff of your department only' },
           { id: 'timetable', label: 'Department Timetable', icon: IconTimetable, targetTab: 'timetable', description: 'Substitution center & lecture matrix' },
           { id: 'students', label: 'Department Students', icon: IconStudents, targetTab: 'students', description: 'All PUC students in department' },
@@ -156,6 +159,7 @@ function allRoleNavigation(role: UserRole | string | undefined): {
         roleSubtitle: 'Access your daily class timetable, attendance records, test marks, report cards and outpass status.',
         menuItems: [
           { id: 'dashboard', label: 'My Overview', icon: IconDashboard, targetTab: 'dashboard-home', description: 'Attendance %, timetable & test alerts' },
+          { id: 'my-profile', label: 'My Profile', icon: IconProfile, targetTab: 'my-profile', description: 'Your details, sign-in ID and photo' },
           { id: 'timetable', label: 'Class Timetable', icon: IconTimetable, targetTab: 'timetable', description: 'Daily lectures, periods & classrooms' },
           { id: 'attendance', label: 'My Attendance', icon: IconAttendance, targetTab: 'attendance', description: 'Lecture-wise presence & percentage' },
           { id: 'live-class', label: 'Missed Class Videos', icon: IconLiveClass, targetTab: 'live-class', description: 'Catch up on recorded lectures' },
@@ -177,6 +181,7 @@ function allRoleNavigation(role: UserRole | string | undefined): {
         roleSubtitle: 'Monitor your ward\'s academic progress, daily lecture attendance, report cards and approve outpass requests.',
         menuItems: [
           { id: 'dashboard', label: 'Ward Overview', icon: IconDashboard, targetTab: 'dashboard-home', description: 'Academic score, attendance & notices' },
+          { id: 'my-profile', label: 'My Profile', icon: IconProfile, targetTab: 'my-profile', description: 'Your details, sign-in ID and photo' },
           { id: 'attendance', label: 'Daily Attendance', icon: IconAttendance, targetTab: 'attendance', description: 'Subject-wise class attendance log' },
           { id: 'test-results', label: 'Test Results', icon: IconTests, targetTab: 'test-results', description: "Your child's marks and rank in each test" },
           { id: 'gate-pass', label: 'Outpass', icon: IconGatePass, targetTab: 'gate-pass', description: 'Ask for your child\'s outpass and follow it' },
@@ -195,7 +200,7 @@ function allRoleNavigation(role: UserRole | string | undefined): {
         roleSubtitle: 'Manage 1-Page Consolidated Classroom Lecture records, faculty time-in, photo verification & topics taught.',
         menuItems: [
           { id: 'dashboard', label: 'Floor Dashboard', icon: IconDashboard, targetTab: 'dashboard-home', description: 'Ongoing classes & floor room status' },
-          { id: 'my-profile', label: 'My Profile', icon: IconProfile, targetTab: 'my-profile', description: 'Your staff profile & contact details' },
+          { id: 'my-profile', label: 'My Profile', icon: IconProfile, targetTab: 'my-profile', description: 'Your details, sign-in ID and photo' },
           { id: 'attendance', label: 'Attendance', icon: IconAttendance, targetTab: 'attendance', description: 'Daily roll for students and teachers. Consolidated classroom log sheet (includes syllabus/topic taught)' },
           { id: 'invigilation-scan', label: 'Exam Invigilation Attendance', icon: IconExamManagement, targetTab: 'invigilation-scan', description: "Scan an invigilator's duty QR to verify attendance" },
           { id: 'timetable', label: 'Floor Timetable', icon: IconTimetable, targetTab: 'timetable', description: 'Room 201-204 scheduled lectures' },
@@ -212,6 +217,7 @@ function allRoleNavigation(role: UserRole | string | undefined): {
         roleSubtitle: '6-factor verified student outpass control, pickup person photo verification, exit and return timestamps.',
         menuItems: [
           { id: 'dashboard', label: 'Security Dashboard', icon: IconDashboard, targetTab: 'dashboard-home', description: 'Active gate passes & campus alerts' },
+          { id: 'my-profile', label: 'My Profile', icon: IconProfile, targetTab: 'my-profile', description: 'Your details, sign-in ID and photo' },
           { id: 'gate-pass', label: 'Gate Pass & Outpass', icon: IconGatePass, targetTab: 'gate-pass', description: 'Scan 4-digit code & record exit/entry' },
           { id: 'students', label: 'Student Identification', icon: IconStudents, targetTab: 'students', description: 'Quick search student ID & photos' },
           { id: 'noticeboard', label: 'Security Circulars', icon: IconNoticeboard, targetTab: 'noticeboard', description: 'Gate protocols & instructions' }
@@ -226,6 +232,7 @@ function allRoleNavigation(role: UserRole | string | undefined): {
         roleSubtitle: 'Hostel blocks, night roll-call attendance, evening study monitoring and residential student outpass control.',
         menuItems: [
           { id: 'dashboard', label: 'Hostel Dashboard', icon: IconDashboard, targetTab: 'dashboard-home', description: 'Hostel occupancy & outpass count' },
+          { id: 'my-profile', label: 'My Profile', icon: IconProfile, targetTab: 'my-profile', description: 'Your details, sign-in ID and photo' },
           { id: 'hostel', label: 'Hostel Management', icon: IconHostel, targetTab: 'hostel', description: 'Blocks, floors, rooms & beds' },
           { id: 'blueprint', label: 'Blueprint', icon: IconBlueprint, targetTab: 'blueprint', description: 'Hostel & classroom blueprint' },
           { id: 'attendance', label: 'Night Roll-Call & Study', icon: IconAttendance, targetTab: 'attendance', description: 'Night attendance & study tracking' },
@@ -249,6 +256,7 @@ function allRoleNavigation(role: UserRole | string | undefined): {
         roleSubtitle: 'Campus operational records, office administration, staff directory and logistics.',
         menuItems: [
           { id: 'dashboard', label: 'Staff Dashboard', icon: IconDashboard, targetTab: 'dashboard-home', description: 'Daily operations & tasks' },
+          { id: 'my-profile', label: 'My Profile', icon: IconProfile, targetTab: 'my-profile', description: 'Your details, sign-in ID and photo' },
           { id: 'staffs', label: 'Staff Directory', icon: IconStaffs, targetTab: 'staffs', description: 'Non-teaching personnel directory' },
           { id: 'students', label: 'Student Admissions', icon: IconStudents, targetTab: 'students', description: 'Student registry & records' },
           { id: 'fee', label: 'Accounts & Fee Desk', icon: IconFee, targetTab: 'fee', description: 'Fee records & receipts' },
@@ -265,6 +273,7 @@ function allRoleNavigation(role: UserRole | string | undefined): {
         roleSubtitle: 'PU-level examination scheduling, seating and invigilation for Manchester PU College.',
         menuItems: [
           { id: 'dashboard', label: 'Dashboard', icon: IconDashboard, targetTab: 'dashboard-home' },
+          { id: 'my-profile', label: 'My Profile', icon: IconProfile, targetTab: 'my-profile', description: 'Your details, sign-in ID and photo' },
           { id: 'exam-management', label: 'Exam Management', icon: IconExamManagement, targetTab: 'exam-management', description: 'Exams, rooms, seating & invigilation' },
           { id: 'invigilation-scan', label: 'Invigilation Scanner', icon: IconExamManagement, targetTab: 'invigilation-scan', description: "Scan an invigilator's QR to mark them present" },
           { id: 'college-calendar', label: 'College Calendar', icon: IconCalendar, targetTab: 'college-calendar', description: 'Exams appear here when they are set up' },
@@ -283,6 +292,7 @@ function allRoleNavigation(role: UserRole | string | undefined): {
         roleSubtitle: 'Complete executive administration of Manchester PU College - Manchester Campus.',
         menuItems: [
           { id: 'dashboard', label: 'Dashboard', icon: IconDashboard, targetTab: 'dashboard-home' },
+          { id: 'my-profile', label: 'My Profile', icon: IconProfile, targetTab: 'my-profile', description: 'Your details, sign-in ID and photo' },
           { id: 'staffs', label: 'Staffs', icon: IconStaffs, targetTab: 'staffs' },
           { id: 'students', label: 'Students', icon: IconStudents, targetTab: 'students' },
           { id: 'classes', label: 'Classes', icon: IconClasses, targetTab: 'classes' },

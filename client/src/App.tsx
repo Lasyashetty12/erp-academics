@@ -804,7 +804,7 @@ export function App() {
                 </button>
                 <div>
                   <h1 className="text-lg font-bold text-slate-900 font-heading">My Profile</h1>
-                  <p className="text-xs text-slate-500">{brand.collegeName} • Staff Profile</p>
+                  <p className="text-xs text-slate-500">{brand.collegeName}</p>
                 </div>
               </div>
               <MyProfilePage />
