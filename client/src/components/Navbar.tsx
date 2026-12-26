@@ -91,11 +91,14 @@ export const Navbar: React.FC<NavbarProps> = ({ onMenuClick, onNavigate }) => {
     if (!user) return;
     seenIds.current = null;
     if (!notificationsOff.current) loadNotifications();
-    // Light polling so the badge updates without a full page refresh; paused while the tab is hidden.
+    // Light polling so the badge updates without a full page refresh. Every 45 s, paused while the tab is hidden,
+    // and refreshed at once when the person comes back to the tab.
     const interval = setInterval(() => {
       if (!document.hidden && !notificationsOff.current) loadNotifications();
-    }, 20000);
-    return () => clearInterval(interval);
+    }, 45000);
+    const onShow = () => { if (!document.hidden && !notificationsOff.current) loadNotifications(); };
+    document.addEventListener('visibilitychange', onShow);
+    return () => { clearInterval(interval); document.removeEventListener('visibilitychange', onShow); };
   }, [user?.id]);
 
   const handleNotificationClick = async (n: Notification) => {

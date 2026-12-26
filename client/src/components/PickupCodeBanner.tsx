@@ -9,9 +9,9 @@ export const PickupCodeBanner: React.FC = () => {
   const [left, setLeft] = useState(0);
   useEffect(() => {
     let live = true;
-    const poll = () => apiFetch<{ codes: Code[] }>('/gate-pass/my-codes').then((r) => { if (live) { setCodes(r.codes); setLeft(r.codes[0]?.expiresIn ?? 0); } }).catch(() => { /* try again next time */ });
+    const poll = () => document.hidden ? undefined : apiFetch<{ codes: Code[] }>('/gate-pass/my-codes').then((r) => { if (live) { setCodes(r.codes); setLeft(r.codes[0]?.expiresIn ?? 0); } }).catch(() => { /* try again next time */ });
     poll();
-    const t = setInterval(poll, 8000);
+    const t = setInterval(poll, 10000);
     return () => { live = false; clearInterval(t); };
   }, []);
   useEffect(() => {

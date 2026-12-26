@@ -58,6 +58,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "apps.common.middleware.HealthCheckMiddleware",  # first: Render's health check uses a private host name
     "django.middleware.security.SecurityMiddleware",
+    "django.middleware.gzip.GZipMiddleware",  # JSON lists shrink about 5x: less bandwidth and faster on slow phones
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -92,6 +93,13 @@ AUTH_USER_MODEL = "accounts.User"
 AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
     "apps.accounts.backends.RegisterNumberBackend",  # students: register / roll number; faculty: employee ID
+]
+
+# Argon2 first (fast to check on the free tier), the old PBKDF2 hashes still work and upgrade on the next login.
+PASSWORD_HASHERS = [
+    "apps.common.hashers.FastArgon2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher",
 ]
 
 AUTH_PASSWORD_VALIDATORS = [

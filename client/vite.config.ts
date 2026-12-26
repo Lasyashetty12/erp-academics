@@ -70,7 +70,9 @@ export default defineConfig(({ mode }) => ({
         ]
       },
       injectManifest: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
+        // Only the app shell is downloaded up front. The other screens (3D, PDF, scanner...) are cached by the
+        // service worker the first time they are opened, so a new visitor does not pull ~5 MB before using the site.
+        globPatterns: ['*.html', 'assets/*.css', 'assets/index-*.js', 'assets/react-*.js', 'assets/lucide-*.js', 'icons/*.png'],
         globIgnores: ['paper-studio/**'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024
       }

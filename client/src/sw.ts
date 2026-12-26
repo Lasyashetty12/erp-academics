@@ -15,6 +15,19 @@ clientsClaim();
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
 
+// Every other built file has a hashed name that never changes, so once fetched it is kept for good.
+self.addEventListener('fetch', (event: FetchEvent) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin || !url.pathname.startsWith('/assets/')) return;
+  event.respondWith(
+    caches.open('demo-assets-v1').then((c) =>
+      c.match(req).then((hit) => hit || fetch(req).then((res) => { if (res.ok) c.put(req, res.clone()); return res; }))
+    )
+  );
+});
+
 // The logo is cached the first time they are seen (never blocks install),
 // so they show instantly on every later visit without slowing the first load.
 self.addEventListener('fetch', (event: FetchEvent) => {
