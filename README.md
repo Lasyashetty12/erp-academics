@@ -173,4 +173,3 @@ cd E:\erp-academics\backend
 # python -m venv .venv
 # pip install -r requirements.txt -r requirements-dev.txt
 
-superadmin / EoF0qeUULBxTkp
