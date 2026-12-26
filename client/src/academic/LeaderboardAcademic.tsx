@@ -15,6 +15,7 @@ interface ClassRow { id: number; name: string; code: string; standard: string; s
 interface BoardRow {
   rank: number; id: number; name: string; class_code: string; section: string; stream: string;
   roll_number: number; marks: number; max_marks: number; tests: number; percent: number; percentile: number;
+  accuracy?: number | null; speed?: number | null;
 }
 
 // Saves rows as a CSV file. Quotes are doubled so names with commas stay in one cell.
@@ -34,7 +35,7 @@ const saveCsv = (name: string, rows: (string | number)[][]) => {
 const HEAD = ['Rank', 'Student', 'Section', 'Roll', 'Marks', 'Max marks', 'Tests', 'Percentage', 'Percentile', 'Accuracy', 'Speed (Q/H)'];
 const cells = (r: BoardRow) => [
   r.rank, r.name, `${r.class_code}`, r.roll_number, r.marks, r.max_marks, r.tests,
-  `${r.percent.toFixed(2)}%`, `${r.percentile.toFixed(1)}%`, '', '',
+  `${r.percent.toFixed(2)}%`, `${r.percentile.toFixed(1)}%`, r.accuracy == null ? '' : `${r.accuracy}%`, r.speed == null ? '' : r.speed,
 ];
 
 export const LeaderboardAcademic: React.FC<{ onExit: () => void; only?: string[] }> = ({ onExit }) => {
@@ -119,9 +120,9 @@ export const LeaderboardAcademic: React.FC<{ onExit: () => void; only?: string[]
                   <td className="px-3">{r.marks} / {r.max_marks}</td>
                   <td className="px-3">{r.tests}</td>
                   <td className="px-3 font-semibold">{r.percent.toFixed(2)}%</td>
-                  <td className="px-3 text-slate-400">{DASH}</td>
+                  <td className={`px-3 ${r.accuracy == null ? 'text-slate-400' : ''}`}>{r.accuracy == null ? DASH : `${r.accuracy}%`}</td>
                   <td className="px-3">{r.percentile.toFixed(1)}%</td>
-                  <td className="px-3 text-slate-400">{DASH}</td>
+                  <td className={`px-3 ${r.speed == null ? 'text-slate-400' : ''}`}>{r.speed == null ? DASH : r.speed}</td>
                   <td className="px-3"><button onClick={() => download(`leaderboard-${r.name.replace(/[^A-Za-z0-9]+/g, '-')}.csv`, [r])} title={`Download ${r.name}`} className="p-1.5 rounded-lg border border-[#ded9cf] text-slate-600 hover:text-[#a3161b] hover:border-[#d9a85a]"><Download className="w-3.5 h-3.5" /></button></td>
                 </tr>
               ))}

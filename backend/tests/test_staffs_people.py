@@ -104,7 +104,7 @@ def test_non_teaching_staff_attendance_and_edit(admin_client):
     bad = admin_client.post("/api/staff", {"name": "Z", "staff_category": "Pilot"}, format="json")
     assert bad.status_code == 400
     row = admin_client.get("/api/staff").json()["staffMembers"][0]
-    assert row["attendance_status"] == "PRESENT" and row["staff_category"] == "Warden" and row["role"] == "STAFF"
+    assert row["attendance_status"] == "NOT_MARKED" and row["staff_category"] == "Warden" and row["role"] == "STAFF"
     assert admin_client.post(f"/api/staff/{sid}/attendance", {"status": "ABSENT"}, format="json").status_code == 200
     assert admin_client.get("/api/staff").json()["staffMembers"][0]["attendance_status"] == "ABSENT"
     assert DailyStaffAttendance.objects.filter(teacher_id=sid, status="A").count() == 1
@@ -173,3 +173,13 @@ def test_own_photo_upload_shows_in_me(admin_client):
     assert admin_client.get("/api/auth/me").json()["avatar_url"] == res.json()["photoUrl"]
     bad = SimpleUploadedFile("x.png", b"not an image at all", content_type="image/png")
     assert admin_client.post("/api/people/me/photo", {"photo": bad}, format="multipart").status_code == 400
+
+
+def test_teacher_attendance_is_not_marked_until_someone_marks_it(admin_client):
+    from apps.academics.models import TeacherProfile
+    from apps.accounts.models import Role
+    from .conftest import make_user
+
+    tp = TeacherProfile.objects.create(user=make_user("tnm", Role.TEACHER, first_name="Meera"), employee_code="TNM1")
+    row = next(t for t in admin_client.get("/api/teachers").json()["teachers"] if t["id"] == str(tp.id))
+    assert row["attendance_status"] == "NOT_MARKED" and row["is_absent_today"] is False

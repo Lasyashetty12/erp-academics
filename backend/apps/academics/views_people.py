@@ -106,7 +106,7 @@ def _status_today(profile_ids) -> dict:
     return {r.teacher_id: r.status for r in rows}
 
 
-def _serialize_teacher(tp: TeacherProfile, dept_by_name: dict, absent_ids: set) -> dict:
+def _serialize_teacher(tp: TeacherProfile, dept_by_name: dict, today_status: dict) -> dict:
     u = tp.user
     dept = dept_by_name.get(tp.department)
     is_hod = bool(dept and dept.hod_id == tp.id)
@@ -130,7 +130,9 @@ def _serialize_teacher(tp: TeacherProfile, dept_by_name: dict, absent_ids: set) 
         "name": u.full_name,
         "username": u.username,
         "is_active": 1 if u.is_active else 0,
-        "is_absent_today": tp.id in absent_ids,
+        "is_absent_today": today_status.get(tp.id) == DailyStatus.ABSENT,
+        # PRESENT / ABSENT / LEAVE only when the attendance was marked today; otherwise NOT_MARKED
+        "attendance_status": STATUS_WORDS.get(today_status.get(tp.id), "NOT_MARKED"),
     }
 
 
@@ -148,7 +150,7 @@ def _serialize_staff(tp: TeacherProfile, dept_by_name: dict, today_status: dict)
         "phone": u.phone or None,
         "avatar_url": tp.photo_url or None,
         "is_active": 1 if u.is_active else 0,
-        "attendance_status": STATUS_WORDS.get(code, "PRESENT"),
+        "attendance_status": STATUS_WORDS.get(code, "NOT_MARKED"),
         "department_id": str(dept.id) if dept else None,
         "department_name": dept.name if dept else None,
     }
@@ -232,12 +234,8 @@ class TeacherListCreateView(APIView):
             qs = qs.filter(department=dept.name) if dept else qs.none()
         profiles = list(qs.order_by("user__first_name", "user__last_name"))
         by_name = _departments_by_name()
-        absent = set(
-            DailyStaffAttendance.objects.filter(date=_today(), status=DailyStatus.ABSENT).values_list(
-                "teacher_id", flat=True
-            )
-        )
-        return Response({"teachers": [_serialize_teacher(tp, by_name, absent) for tp in profiles]})
+        today = _status_today([p.id for p in profiles])
+        return Response({"teachers": [_serialize_teacher(tp, by_name, today) for tp in profiles]})
 
     def post(self, request):
         data = request.data or {}
@@ -345,9 +343,7 @@ class TeacherDetailView(APIView):
                     "room_number": e.room.name,
                 }
             )
-        absent = {tp.id} if DailyStaffAttendance.objects.filter(
-            teacher=tp, date=_today(), status=DailyStatus.ABSENT
-        ).exists() else set()
+        absent = _status_today([tp.id])
         return Response(
             {
                 "profile": _serialize_teacher(tp, _departments_by_name(), absent),

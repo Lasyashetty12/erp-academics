@@ -28,3 +28,19 @@ def test_one_test_for_several_classes(db, school_class, other_class, students):
         sc = APIClient()
         assert sc.post("/api/auth/login", {"username": stu.user.username, "password": PASSWORD}, format="json").status_code == 200
         assert len(sc.get("/api/online-tests/").json()["tests"]) == 1
+
+
+def test_leaderboard_counts_real_test_marks_with_accuracy(db, school_class, students):
+    from apps.online_tests.models import OnlineTestQuestion, OnlineTestSubmission
+    from django.utils import timezone
+
+    make_user("tch2", Role.ADMIN)
+    c = login("tch2")
+    t = OnlineTest.objects.create(title="Unit 1", mode="ONLINE", school_class=school_class, scheduled_date=date.today(), total_marks=8)
+    q1 = OnlineTestQuestion.objects.create(test=t, question_text="a", option_a="1", option_b="2", option_c="3", option_d="4", correct_option="A", marks=4)
+    q2 = OnlineTestQuestion.objects.create(test=t, question_text="b", option_a="1", option_b="2", option_c="3", option_d="4", correct_option="B", marks=4)
+    OnlineTestSubmission.objects.create(test=t, student=students[0], submitted_at=timezone.now(), marks_obtained=4,
+                                        answers={str(q1.id): "A", str(q2.id): "C"}, stats={str(q1.id): {"secs": 30}, str(q2.id): {"secs": 30}})
+    rows = c.get("/api/exams/leaderboard").json()["students"]
+    assert len(rows) == 1 and rows[0]["marks"] == 4 and rows[0]["max_marks"] == 8 and rows[0]["percent"] == 50.0
+    assert rows[0]["tests"] == 1 and rows[0]["accuracy"] == 50.0 and rows[0]["speed"] == 120

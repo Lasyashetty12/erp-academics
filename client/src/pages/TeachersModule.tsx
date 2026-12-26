@@ -607,9 +607,9 @@ export const TeachersModule: React.FC = () => {
                             <Avatar name={t.name} pid={t.id} size={48} square />
                           )}
                           <span
-                            title={t.is_absent_today ? 'Absent today' : 'Present today'}
+                            title={t.attendance_status === 'ABSENT' ? 'Absent today' : t.attendance_status === 'PRESENT' ? 'Present today' : 'Not marked today'}
                             className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${
-                              t.is_absent_today ? 'bg-rose-500' : 'bg-emerald-500'
+                              t.attendance_status === 'ABSENT' ? 'bg-rose-500' : t.attendance_status === 'PRESENT' ? 'bg-emerald-500' : 'bg-slate-300'
                             }`}
                           />
                         </div>
@@ -620,8 +620,8 @@ export const TeachersModule: React.FC = () => {
                           <span className="text-[11px] font-semibold text-slate-500">
                             {t.designation || 'Faculty'} • {t.department_name || 'Physics'}
                           </span>
-                          <span className={`ml-2 text-[10px] font-bold ${t.is_absent_today ? 'text-rose-600' : 'text-emerald-600'}`}>
-                            {t.is_absent_today ? 'Absent' : 'Present'}
+                          <span className={`ml-2 text-[10px] font-bold ${t.attendance_status === 'ABSENT' ? 'text-rose-600' : t.attendance_status === 'PRESENT' ? 'text-emerald-600' : 'text-slate-400'}`}>
+                            {t.attendance_status === 'ABSENT' ? 'Absent' : t.attendance_status === 'PRESENT' ? 'Present' : 'Not marked'}
                           </span>
                         </div>
                       </div>

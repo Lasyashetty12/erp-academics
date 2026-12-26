@@ -24,7 +24,8 @@ from apps.timetable.models import TimetableEntry, TimetableVersion
 from apps.timetable.models import PeriodSlot
 
 from .parents import ensure_parent_account
-from .models import Batch, Room, SchoolClass, StudentProfile, Subject, TeacherProfile
+from .models import Batch, Room, SchoolClass, StaffType, StudentProfile, Subject, TeacherProfile
+
 from .views_people import (
     DEFAULT_LOGIN_PASSWORD,
     CanResetPassword,
@@ -343,7 +344,7 @@ class ClassTeacherOptionsView(APIView):
         if keep and keep.isdigit():
             taken = taken.exclude(pk=keep)
         profiles = (
-            TeacherProfile.objects.select_related("user").filter(user__is_active=True)
+            TeacherProfile.objects.select_related("user").filter(user__is_active=True, staff_type=StaffType.TEACHING)
             .exclude(pk__in=taken.values_list("class_teacher_id", flat=True)).order_by("user__first_name", "user__last_name")
         )
         return Response({"teachers": [{"id": str(p.id), "name": p.user.full_name, "department": p.department} for p in profiles]})

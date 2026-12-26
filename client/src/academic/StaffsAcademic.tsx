@@ -14,6 +14,14 @@ import {
   PageHead, PeopleModal, PersonRow, PhotoBox, Pill, ResetPasswordButton, StatCard, SubjectIcon, TabBar,
 } from './uiPeople';
 
+/** Today's attendance of one person: P / A / L when it was marked, N when nobody has marked it yet. */
+const dayCode = (word?: string): 'P' | 'A' | 'L' | 'N' => (word === 'PRESENT' ? 'P' : word === 'ABSENT' ? 'A' : word === 'LEAVE' ? 'L' : 'N');
+const TodayPill: React.FC<{ status: 'P' | 'A' | 'L' | 'N' }> = ({ status }) => (
+  <Pill tone={status === 'P' ? 'green' : status === 'A' ? 'red' : status === 'L' ? 'amber' : 'grey'}>
+    {status === 'P' ? 'Present' : status === 'A' ? 'Absent' : status === 'L' ? 'On leave' : 'Not marked'}
+  </Pill>
+);
+
 interface ApiDepartment {
   id: string;
   branch_id: string | null;
@@ -39,6 +47,7 @@ interface ApiTeacher {
   is_hod: number;
   is_active: number;
   is_absent_today?: boolean;
+  attendance_status?: string;
   avatar_url?: string | null;
   photo_url?: string | null;
   joining_date?: string | null;
@@ -72,8 +81,8 @@ interface ApiTimetableSlot {
 }
 
 type StaffRecord =
-  | { kind: 'teaching'; id: string; deptId: string; deptName: string; name: string; designation: string; isHod: boolean; status: 'P' | 'A'; raw: ApiTeacher }
-  | { kind: 'non-teaching'; id: string; deptId: string; deptName: string; name: string; designation: string; isHod: boolean; status: 'P' | 'A'; raw: ApiNonTeaching };
+  | { kind: 'teaching'; id: string; deptId: string; deptName: string; name: string; designation: string; isHod: boolean; status: 'P' | 'A' | 'L' | 'N'; raw: ApiTeacher }
+  | { kind: 'non-teaching'; id: string; deptId: string; deptName: string; name: string; designation: string; isHod: boolean; status: 'P' | 'A' | 'L' | 'N'; raw: ApiNonTeaching };
 
 type Nav =
   | { v: 'home' }
@@ -181,7 +190,7 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
       name: t.name,
       designation: t.designation || 'Faculty',
       isHod: !!t.is_hod,
-      status: t.is_absent_today ? 'A' : 'P',
+      status: dayCode(t.attendance_status),
       raw: t,
     }));
     const nList: StaffRecord[] = nonTeaching.map((s) => ({
@@ -192,7 +201,7 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
       name: s.name,
       designation: s.staff_category || s.role.replace(/_/g, ' '),
       isHod: false,
-      status: s.attendance_status === 'ABSENT' ? 'A' : 'P',
+      status: dayCode(s.attendance_status),
       raw: s,
     }));
     return [...tList, ...nList];
@@ -220,6 +229,7 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
         nonTeaching: list.filter((r): boolean => r.kind === 'non-teaching'),
         list,
         presentPct: pct(present, list.length),
+        marked: list.filter((r) => r.status !== 'N').length,
       };
     });
     const ntList = allRecords.filter((r) => r.deptId === NON_TEACHING_DEPT_ID);
@@ -235,6 +245,7 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
         nonTeaching: ntList,
         list: ntList,
         presentPct: pct(present, ntList.length),
+        marked: ntList.filter((r) => r.status !== 'N').length,
       });
     }
     return groups;
@@ -245,7 +256,7 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
       id: r.id,
       name: r.name,
       sub: `${r.deptName} · ${r.designation}`,
-      status: r.status,
+      status: r.status === 'N' ? undefined : r.status,
       photo: photoOf(r),
     }));
 
@@ -337,9 +348,9 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
                 <div className="w-full">
                   <div className="flex justify-between text-[10px] text-slate-500 mb-1">
                     <span>Today</span>
-                    <b className="text-slate-800">{d.presentPct}%</b>
+                    <b className="text-slate-800">{d.marked === 0 ? 'Not marked' : `${d.presentPct}%`}</b>
                   </div>
-                  <Bar value={d.presentPct} color={GREEN} h="h-1.5" />
+                  <Bar value={d.marked === 0 ? 0 : d.presentPct} color={GREEN} h="h-1.5" />
                 </div>
               </button>
             ))}
@@ -520,7 +531,7 @@ const StaffGrid: React.FC<{ list: StaffRecord[]; empty: string; onOpen: (r: Staf
             <b className="block text-sm text-slate-900 truncate">{s.name}</b>
             <span className="block text-[11px] text-slate-500 truncate">{s.designation}</span>
           </span>
-          <Pill tone={s.status === 'P' ? 'green' : 'red'}>{s.status === 'P' ? 'Present' : 'Absent'}</Pill>
+          <TodayPill status={s.status} />
         </button>
       ))}
     </div>
@@ -566,7 +577,7 @@ const RealDeptAttendance: React.FC<{
                     </span>
                   </td>
                   <td className="pr-3">
-                    <Pill tone={s.status === 'P' ? 'green' : 'red'}>{s.status === 'P' ? 'Present' : 'Absent'}</Pill>
+                    <TodayPill status={s.status} />
                   </td>
                   {canMark && (
                     <td className="pr-3">
@@ -703,8 +714,8 @@ const RealStaffDetail: React.FC<{
       {tab === 'Attendance' && (
         <Card title="Today's attendance">
           <div className="flex items-center gap-4">
-            <Pill tone={record.status === 'P' ? 'green' : 'red'}>{record.status === 'P' ? 'Present' : 'Absent'}</Pill>
-            <span className="text-sm text-slate-600">Recorded for today</span>
+            <TodayPill status={record.status} />
+            <span className="text-sm text-slate-600">{record.status === 'N' ? 'Not marked yet today' : 'Recorded for today'}</span>
           </div>
         </Card>
       )}

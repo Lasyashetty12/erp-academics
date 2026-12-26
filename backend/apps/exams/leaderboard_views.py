@@ -1,16 +1,18 @@
-"""Cumulative leaderboard: every student's marks across all exams, ranked by percentage.
+"""Cumulative leaderboard: every student's marks across all exams and tests, ranked by percentage.
 
-Only entered marks count. A student with no marks yet is not ranked."""
+Only entered or submitted marks count. A student with no marks yet is not ranked."""
 
 from decimal import Decimal
 
-from django.db.models import Count, Sum
+from django.db.models import Q, Sum
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.academics.models import StudentProfile
 from apps.accounts.models import Role
 from apps.common.permissions import roles
+
+from apps.online_tests.models import OnlineTest, OnlineTestQuestion, OnlineTestSubmission
 
 from .models import StudentMark
 
@@ -32,15 +34,52 @@ class ExamLeaderboardView(APIView):
         if params.get("school_class"):
             marks = marks.filter(student__school_class_id=params["school_class"])
 
-        totals = (
+        # Everything the student actually scored: marks entered for exams, plus every submitted online test and every
+        # offline test with marks entered. Each is counted once, with its own full marks.
+        per: dict[int, dict] = {}
+
+        def entry(student_id):
+            return per.setdefault(student_id, {"total": Decimal(0), "max": Decimal(0), "tests": set(), "right": 0, "tried": 0, "secs": 0})
+
+        for t in (
             marks.values("student_id")
-            .annotate(
-                total=Sum("marks"),
-                max_total=Sum("exam_subject__max_marks"),
-                tests=Count("exam_subject__exam", distinct=True),
-            )
-        )
-        totals = [t for t in totals if t["max_total"]]
+            .annotate(total=Sum("marks"), max_total=Sum("exam_subject__max_marks"))
+            .filter(max_total__gt=0)
+        ):
+            e = entry(t["student_id"])
+            e["total"] += Decimal(t["total"] or 0)
+            e["max"] += Decimal(t["max_total"])
+        for sid, exam_id in marks.values_list("student_id", "exam_subject__exam_id").distinct():
+            if sid in per:
+                per[sid]["tests"].add(("exam", exam_id))
+
+        subs = OnlineTestSubmission.objects.filter(marks_obtained__isnull=False).select_related("test")
+        subs = subs.filter(Q(submitted_at__isnull=False) | Q(test__mode=OnlineTest.Mode.OFFLINE))
+        if params.get("standard"):
+            subs = subs.filter(student__school_class__standard=params["standard"])
+        if params.get("stream"):
+            subs = subs.filter(student__school_class__stream=params["stream"])
+        if params.get("school_class"):
+            subs = subs.filter(student__school_class_id=params["school_class"])
+        subs = list(subs)
+        keys = {}
+        for q in OnlineTestQuestion.objects.filter(test_id__in={x.test_id for x in subs}).values("id", "test_id", "correct_option"):
+            keys.setdefault(q["test_id"], {})[str(q["id"])] = q["correct_option"]
+        for sub in subs:
+            if not sub.test.total_marks:
+                continue
+            e = entry(sub.student_id)
+            e["total"] += Decimal(str(sub.marks_obtained))
+            e["max"] += Decimal(str(sub.test.total_marks))
+            e["tests"].add(("test", sub.test_id))
+            answers = sub.answers or {}
+            for qid, given in answers.items():
+                if given:
+                    e["tried"] += 1
+                    e["right"] += 1 if keys.get(sub.test_id, {}).get(str(qid)) == given else 0
+            e["secs"] += sum(int((v or {}).get("secs") or 0) for v in (sub.stats or {}).values())
+
+        totals = [{"student_id": sid, **v} for sid, v in per.items() if v["max"]]
         profiles = {
             p.id: p
             for p in StudentProfile.objects.select_related("user", "school_class").filter(
@@ -53,8 +92,7 @@ class ExamLeaderboardView(APIView):
             p = profiles.get(t["student_id"])
             if p is None:
                 continue
-            total = Decimal(t["total"] or 0)
-            max_total = Decimal(t["max_total"])
+            total, max_total = t["total"], t["max"]
             rows.append({
                 "id": p.id,
                 "name": p.user.full_name,
@@ -64,8 +102,11 @@ class ExamLeaderboardView(APIView):
                 "roll_number": p.roll_number,
                 "marks": float(total),
                 "max_marks": float(max_total),
-                "tests": t["tests"],
+                "tests": len(t["tests"]),
                 "percent": round(float(100 * total / max_total), 2),
+                # from the questions answered in online tests; empty when the marks were only entered by hand
+                "accuracy": round(100 * t["right"] / t["tried"], 1) if t["tried"] else None,
+                "speed": round(t["tried"] / (t["secs"] / 3600)) if t["tried"] and t["secs"] else None,
             })
 
         rows.sort(key=lambda r: (-r["percent"], -r["marks"], r["name"]))

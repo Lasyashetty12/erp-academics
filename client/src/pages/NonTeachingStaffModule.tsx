@@ -250,9 +250,9 @@ export const NonTeachingStaffModule: React.FC = () => {
                           .join('')}
                       </div>
                       <span
-                        title={s.attendance_status === 'ABSENT' ? 'Absent today' : 'Present today'}
+                        title={s.attendance_status === 'ABSENT' ? 'Absent today' : s.attendance_status === 'PRESENT' ? 'Present today' : 'Not marked today'}
                         className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${
-                          s.attendance_status === 'ABSENT' ? 'bg-rose-500' : 'bg-emerald-500'
+                          s.attendance_status === 'ABSENT' ? 'bg-rose-500' : s.attendance_status === 'PRESENT' ? 'bg-emerald-500' : 'bg-slate-300'
                         }`}
                       />
                     </div>
@@ -262,10 +262,10 @@ export const NonTeachingStaffModule: React.FC = () => {
                         {getRoleBadge(s.staff_category, s.role)}
                         <span
                           className={`text-[10px] font-bold ${
-                            s.attendance_status === 'ABSENT' ? 'text-rose-600' : 'text-emerald-700'
+                            s.attendance_status === 'ABSENT' ? 'text-rose-600' : s.attendance_status === 'PRESENT' ? 'text-emerald-700' : 'text-slate-400'
                           }`}
                         >
-                          {s.attendance_status === 'ABSENT' ? 'Absent' : 'Present'}
+                          {s.attendance_status === 'ABSENT' ? 'Absent' : s.attendance_status === 'PRESENT' ? 'Present' : 'Not marked'}
                         </span>
                       </div>
                     </div>
@@ -304,9 +304,9 @@ export const NonTeachingStaffModule: React.FC = () => {
                 <div className="mt-3 pt-3 border-t border-[#f2eee6] flex items-center gap-2">
                   <button
                     onClick={() => handleMarkAttendance(s.id, 'PRESENT')}
-                    disabled={s.attendance_status !== 'ABSENT'}
+                    disabled={s.attendance_status === 'PRESENT'}
                     className={`flex-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${
-                      s.attendance_status !== 'ABSENT'
+                      s.attendance_status === 'PRESENT'
                         ? 'bg-emerald-100 text-emerald-800 cursor-default'
                         : 'bg-slate-100 text-slate-600 hover:bg-emerald-100 hover:text-emerald-800'
                     }`}
