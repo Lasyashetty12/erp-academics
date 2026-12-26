@@ -86,7 +86,7 @@ class ClassListView(APIView):
         return ClassCreateView().post(request)
 
     def get(self, request):
-        sections = SchoolClass.objects.select_related("room", "default_batch").annotate(n=Count("students")).order_by("standard", "code")
+        sections = SchoolClass.objects.select_related("room", "default_batch", "class_teacher__user").annotate(n=Count("students")).order_by("standard", "code")
         if request.user.role == Role.TEACHER:
             sections = sections.filter(id__in=teacher_section_ids(request.user))
         grouped: dict[str, list] = {}
@@ -111,6 +111,8 @@ class ClassListView(APIView):
                             "room_number": r.room.name if r.room else None,
                             "room_floor": r.room.floor if r.room else None,
                             "studentCount": r.n,
+                            "class_teacher_id": str(r.class_teacher_id) if r.class_teacher_id else None,
+                            "class_teacher_name": r.class_teacher.user.full_name if r.class_teacher_id else None,
                         }
                         for r in rows
                     ],
@@ -284,14 +286,15 @@ def _academic_year() -> str:
     return f"{y}-{str(y + 1)[2:]}"
 
 
-def _make_section(standard: str, label: str, room: Room | None, year: str, stream: str = "") -> SchoolClass | None:
+def _make_section(standard: str, label: str, room: Room | None, year: str, stream: str = "", class_teacher=None) -> SchoolClass | None:
     code = f"{standard}-{label}".upper().replace(" ", "")
     if SchoolClass.objects.filter(code=code).exists():
         return None
     try:
         with transaction.atomic():
             return SchoolClass.objects.create(
-                name=f"{standard} {label}", code=code, academic_year=year, standard=standard, section=label, stream=stream, room=room
+                name=f"{standard} {label}", code=code, academic_year=year, standard=standard, section=label, stream=stream, room=room,
+                class_teacher=class_teacher,
             )
     except IntegrityError:
         return None
@@ -317,6 +320,55 @@ class ClassCreateView(APIView):
         return Response({"success": True, "id": standard, "message": "Class created successfully."}, status=status.HTTP_201_CREATED)
 
 
+def _free_class_teacher(teacher_id, section_id=None):
+    """The teacher to make class teacher, or an error response when they are not found or already have another section."""
+    profile = TeacherProfile.objects.select_related("user").filter(pk=teacher_id).first() if str(teacher_id).isdigit() else None
+    if not profile:
+        return None, _error("Teacher not found.")
+    other = SchoolClass.objects.filter(class_teacher=profile).exclude(pk=section_id).first()
+    if other:
+        return None, _error(f"{profile.user.full_name} is already the class teacher of {other.name}.", status.HTTP_409_CONFLICT)
+    return profile, None
+
+
+class ClassTeacherOptionsView(APIView):
+    """Faculty who can still be made a class teacher: everyone except those already class teacher of a section.
+    ?section_id= keeps that section's own class teacher in the list."""
+
+    permission_classes = [CanRead]
+
+    def get(self, request):
+        keep = request.query_params.get("section_id")
+        taken = SchoolClass.objects.filter(class_teacher__isnull=False)
+        if keep and keep.isdigit():
+            taken = taken.exclude(pk=keep)
+        profiles = (
+            TeacherProfile.objects.select_related("user").filter(user__is_active=True)
+            .exclude(pk__in=taken.values_list("class_teacher_id", flat=True)).order_by("user__first_name", "user__last_name")
+        )
+        return Response({"teachers": [{"id": str(p.id), "name": p.user.full_name, "department": p.department} for p in profiles]})
+
+
+class SectionClassTeacherView(APIView):
+    """PUT {"teacher_id": 5 | null}: set or clear a section's class teacher."""
+
+    permission_classes = [CanManageClasses]
+
+    def put(self, request, pk):
+        section = SchoolClass.objects.filter(pk=pk).first()
+        if not section:
+            return _error("Section not found.", status.HTTP_404_NOT_FOUND)
+        teacher_id = (request.data or {}).get("teacher_id")
+        teacher = None
+        if teacher_id:
+            teacher, problem = _free_class_teacher(teacher_id, section.id)
+            if problem:
+                return problem
+        section.class_teacher = teacher
+        section.save(update_fields=["class_teacher", "updated_at"])
+        return Response({"success": True, "class_teacher_name": teacher.user.full_name if teacher else None})
+
+
 class SectionCreateView(APIView):
     permission_classes = [CanManageClasses]
 
@@ -335,8 +387,13 @@ class SectionCreateView(APIView):
             room = Room.objects.filter(pk=data["room_id"]).first() if str(data["room_id"]).isdigit() else None
             if not room:
                 return _error("Room not found.")
+        teacher = None
+        if data.get("class_teacher_id"):
+            teacher, problem = _free_class_teacher(data["class_teacher_id"])
+            if problem:
+                return problem
         year = siblings.order_by("-id").values_list("academic_year", flat=True).first()
-        section = _make_section(standard, label, room, year)
+        section = _make_section(standard, label, room, year, class_teacher=teacher)
         if not section:
             return _error("This section already exists.", status.HTTP_409_CONFLICT)
         return Response({"success": True, "id": str(section.id), "message": "Section added successfully."}, status=status.HTTP_201_CREATED)

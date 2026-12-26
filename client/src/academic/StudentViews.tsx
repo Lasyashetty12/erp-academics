@@ -245,17 +245,29 @@ const Overview: React.FC<{ student: Student; group: string; setGroup: (g: string
         </Card>
       </div>
 
-      <Card title="Chapters report">
-        <div className="grid sm:grid-cols-2 gap-x-8 gap-y-3">
-          {subs.flatMap((sub) => chapterReport(student, sub, group).map((c) => ({ ...c, sub }))).sort((a, b) => a.accuracy - b.accuracy).slice(0, 12).map((c) => (
-            <button key={c.sub + c.chapter} onClick={() => onChapter(c.sub, c.chapter)} className="text-left group">
-              <div className="flex justify-between items-center text-xs mb-1"><span className="inline-flex items-center gap-2 text-slate-700 group-hover:text-[#a3161b]"><ChapterIcon chapter={c.chapter} className="w-5 h-5" />{c.chapter} <span className="text-slate-500">· {c.sub}</span></span><b className="text-slate-900">{c.accuracy}%</b></div>
-              <Bar value={c.accuracy} color={c.accuracy >= 70 ? GREEN : c.accuracy >= 45 ? AMBER : RED} />
-            </button>
-          ))}
-        </div>
-        <p className="text-[11px] text-slate-500 mt-3">Showing the weakest chapters first.</p>
-      </Card>
+      {(() => {
+        // Only chapters the student actually answered in a real test: a chapter with nothing attempted has no result to show.
+        const rows = subs.flatMap((sub) => chapterReport(student, sub, group).map((c) => ({ ...c, sub })))
+          .filter((c) => isReal(student) && c.correct + c.wrong > 0).sort((a, b) => a.accuracy - b.accuracy).slice(0, 12);
+        return (
+          <Card title="Chapters report" right={<span className="text-[11px] text-slate-500">from the tests taken</span>}>
+            {rows.length === 0 ? (
+              <p className="text-sm text-slate-500 py-4">No chapter results yet. They appear here after the student answers questions in a test.</p>
+            ) : (
+              <div className="grid sm:grid-cols-2 gap-x-8 gap-y-3">
+                {rows.map((c) => (
+                  <button key={c.sub + c.chapter} onClick={() => onChapter(c.sub, c.chapter)} className="text-left group">
+                    <div className="flex justify-between items-center text-xs mb-1"><span className="inline-flex items-center gap-2 text-slate-700 group-hover:text-[#a3161b]"><ChapterIcon chapter={c.chapter} className="w-5 h-5" />{c.chapter} <span className="text-slate-500">· {c.sub}</span></span><b className="text-slate-900">{c.accuracy}%</b></div>
+                    <Bar value={c.accuracy} color={c.accuracy >= 70 ? GREEN : c.accuracy >= 45 ? AMBER : RED} />
+                    <p className="text-[10px] text-slate-400 mt-0.5">{c.correct} right · {c.wrong} wrong · {c.skipped} left blank · {c.tests} test{c.tests === 1 ? '' : 's'}</p>
+                  </button>
+                ))}
+              </div>
+            )}
+            {rows.length > 0 && <p className="text-[11px] text-slate-500 mt-3">Showing the weakest chapters first.</p>}
+          </Card>
+        );
+      })()}
 
       <Card title="Tests report" right={<span className="text-[11px] text-slate-500">{tests.length} tests · tap a row for the full test report</span>}>
         <div className="overflow-x-auto">

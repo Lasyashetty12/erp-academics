@@ -13,7 +13,7 @@ class Paper(models.Model):
     exam_label = models.CharField(max_length=200, blank=True)
     date = models.DateField(null=True, blank=True)
     duration_min = models.PositiveIntegerField(default=180)
-    klass = models.CharField("class", max_length=100, blank=True)
+    klass = models.CharField("class", max_length=255, blank=True)
     institute = models.CharField(max_length=200, blank=True)
     # {"exam", "patternId", "verified", "unverifiedNote", "durationMin", "subjects": [{"name", "sections": [...]}]}
     structure = models.JSONField()

@@ -20,6 +20,8 @@ interface ApiSection {
   room_number: string | null;
   room_floor: number | null;
   studentCount: number;
+  class_teacher_id?: string | null;
+  class_teacher_name?: string | null;
 }
 
 interface ApiClass {
@@ -249,6 +251,7 @@ export const ClassesAcademic: React.FC<{ onExit: () => void; onManage?: () => vo
                 <GroupIcon kind="section" className="w-12 h-12" />
                 <p className="mt-2 text-sm font-bold text-slate-900">Section {s.name}</p>
                 <p className="text-[11px] text-slate-500">{s.studentCount} students</p>
+                <p className="text-[11px] text-slate-700 mt-1 font-medium truncate">Class teacher: {s.class_teacher_name || <span className="text-slate-400 font-normal">not assigned</span>}</p>
                 <p className="text-[11px] text-slate-500 mt-1">
                   {s.default_batch_name || 'No default batch'}
                   {s.room_number ? ` · Room ${s.room_number}` : ''}
@@ -280,6 +283,7 @@ export const ClassesAcademic: React.FC<{ onExit: () => void; onManage?: () => vo
       setTab={(t) => setNav({ v: 'sec', secId: sec.id, tab: t })}
       onBack={() => setNav({ v: 'cls', clsId: sec.class_id })}
       onHome={() => setNav({ v: 'home' })}
+      onReload={loadData}
     />
   );
 };
@@ -292,7 +296,26 @@ const SectionDetailPage: React.FC<{
   setTab: (t: string) => void;
   onBack: () => void;
   onHome: () => void;
-}> = ({ branchId, sec, isAdminOrPrincipal, tab, setTab, onBack, onHome }) => {
+  onReload?: () => void;
+}> = ({ branchId, sec, isAdminOrPrincipal, tab, setTab, onBack, onHome, onReload }) => {
+  const [teacherId, setTeacherId] = useState(sec.class_teacher_id || '');
+  const [teacherName, setTeacherName] = useState(sec.class_teacher_name || '');
+  const [teacherOptions, setTeacherOptions] = useState<{ id: string; name: string; department: string }[]>([]);
+  useEffect(() => {
+    if (!isAdminOrPrincipal) return;
+    apiFetch<{ teachers: { id: string; name: string; department: string }[] }>(`/classes/class-teacher-options?section_id=${sec.id}`).then((r) => setTeacherOptions(r.teachers || [])).catch(() => setTeacherOptions([]));
+  }, [sec.id, isAdminOrPrincipal]);
+  const changeTeacher = async (id: string) => {
+    try {
+      const r = await apiFetch<{ class_teacher_name: string | null }>(`/classes/sections/${sec.id}/class-teacher`, { method: 'PUT', body: JSON.stringify({ teacher_id: id || null }) });
+      setTeacherId(id);
+      setTeacherName(r.class_teacher_name || '');
+      showToast(id ? 'Class teacher saved.' : 'Class teacher removed.', 'success');
+      onReload?.();
+    } catch (e: any) {
+      showToast(e?.message || 'Could not save the class teacher.', 'error');
+    }
+  };
   const [students, setStudents] = useState<ApiStudent[]>([]);
   const [ttEntries, setTtEntries] = useState<ApiTimetableEntry[]>([]);
   const [ttBreaks, setTtBreaks] = useState<ApiBreak[]>([]);
@@ -351,7 +374,7 @@ const SectionDetailPage: React.FC<{
     <div className="space-y-5 max-w-7xl mx-auto">
       <PageHead
         title={`${sec.class_name} - ${sec.name}`}
-        sub={`${sec.default_batch_name || 'Standard'} · ${students.length} students${sec.room_number ? ` · Room ${sec.room_number}` : ''}`}
+        sub={`${sec.default_batch_name || 'Standard'} · ${students.length} students${sec.room_number ? ` · Room ${sec.room_number}` : ''} · Class teacher: ${teacherName || 'not assigned'}`}
         onBack={onBack}
         crumbs={[
           { label: 'Classes', onClick: onHome },
@@ -359,6 +382,16 @@ const SectionDetailPage: React.FC<{
           { label: `Section ${sec.name}` },
         ]}
       />
+      {isAdminOrPrincipal && (
+        <label className="flex flex-wrap items-center gap-3 rounded-2xl bg-white border border-[#f0e8de] px-4 py-3">
+          <span className="text-xs font-semibold text-slate-600">Class teacher</span>
+          <select className="min-w-56 px-3 py-2 rounded-xl border border-[#ded9cf] bg-white text-sm" value={teacherId} onChange={(e) => changeTeacher(e.target.value)}>
+            <option value="">Not assigned</option>
+            {teacherOptions.map((t) => <option key={t.id} value={t.id}>{t.name}{t.department ? ` · ${t.department}` : ''}</option>)}
+          </select>
+          <span className="text-[10px] text-slate-400">Only faculty who are not class teacher of another section are listed.</span>
+        </label>
+      )}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <StatCard label="Students" value={students.length} tone="slate" />
         <StatCard label="Active" value={students.filter((s) => s.is_active === 1).length} tone="green" />
@@ -450,10 +483,18 @@ const AddClassOrSectionModal: React.FC<{
   const [name, setName] = useState('');
   const [classId, setClassId] = useState(defaultClassId || classes[0]?.id || '');
   const [roomId, setRoomId] = useState('');
+  const [teacherId, setTeacherId] = useState('');
+  const [teachers, setTeachers] = useState<{ id: string; name: string; department: string }[]>([]);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
   const inp = 'w-full px-3 py-2 rounded-xl border border-[#ded9cf] bg-white text-sm text-slate-900 outline-none focus:border-[#a3161b]';
+
+  // Faculty who are not already the class teacher of another section.
+  useEffect(() => {
+    if (mode !== 'section') return;
+    apiFetch<{ teachers: { id: string; name: string; department: string }[] }>('/classes/class-teacher-options').then((r) => setTeachers(r.teachers || [])).catch(() => setTeachers([]));
+  }, [mode]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -467,7 +508,7 @@ const AddClassOrSectionModal: React.FC<{
       } else {
         await apiFetch(`/classes/${classId}/sections`, {
           method: 'POST',
-          body: JSON.stringify({ name: name.trim(), room_id: roomId || null }),
+          body: JSON.stringify({ name: name.trim(), room_id: roomId || null, class_teacher_id: teacherId || null }),
         });
         showToast('Section added successfully.', 'success');
       }
@@ -499,6 +540,16 @@ const AddClassOrSectionModal: React.FC<{
             <span className="block text-xs font-semibold text-slate-600 mb-1">{mode === 'class' ? 'Class name *' : 'Section name *'}</span>
             <input className={inp} value={name} onChange={(e) => setName(e.target.value)} autoFocus placeholder={mode === 'class' ? 'e.g. 1 PUC' : 'e.g. A'} />
           </label>
+          {mode === 'section' && (
+            <label className="block">
+              <span className="block text-xs font-semibold text-slate-600 mb-1">Class teacher (optional)</span>
+              <select className={inp} value={teacherId} onChange={(e) => setTeacherId(e.target.value)}>
+                <option value="">Not assigned</option>
+                {teachers.map((t) => <option key={t.id} value={t.id}>{t.name}{t.department ? ` · ${t.department}` : ''}</option>)}
+              </select>
+              <span className="block text-[10px] text-slate-400 mt-1">Faculty who already are class teacher of another section are not listed.</span>
+            </label>
+          )}
           {mode === 'section' && rooms.length > 0 && (
             <label className="block">
               <span className="block text-xs font-semibold text-slate-600 mb-1">Room (optional)</span>

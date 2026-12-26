@@ -44,7 +44,7 @@ class PaperCreateSerializer(serializers.Serializer):
     exam_label = serializers.CharField(max_length=200, required=False, allow_blank=True)
     date = serializers.DateField(required=False, allow_null=True)
     duration_min = serializers.IntegerField(min_value=5, max_value=600, required=False)
-    klass = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    klass = serializers.CharField(max_length=255, required=False, allow_blank=True)
     institute = serializers.CharField(max_length=200, required=False, allow_blank=True)
     structure = serializers.JSONField()
 

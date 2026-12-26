@@ -30,6 +30,8 @@ class SchoolClass(TimeStampedModel):
     room = models.ForeignKey("Room", on_delete=models.SET_NULL, null=True, blank=True, related_name="home_sections")
     # The batch students of this section are in unless they have one of their own.
     default_batch = models.ForeignKey(Batch, on_delete=models.SET_NULL, null=True, blank=True, related_name="default_sections")
+    # The section's class teacher. One teacher is class teacher of at most one section.
+    class_teacher = models.OneToOneField("TeacherProfile", on_delete=models.SET_NULL, null=True, blank=True, related_name="class_teacher_of")
 
     class Meta:
         ordering = ["code"]

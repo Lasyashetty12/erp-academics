@@ -9,6 +9,35 @@ import { Loading } from "../components/ui";
 import { paths } from "../lib/paths";
 import { sectionMarks, TYPE_LABEL } from "../lib/rich";
 import { DateInput } from '../../../components/DateInput';
+import { apiFetch } from '../../../services/api';
+
+/** The classes of the college as a tick list: one or more can be picked, saved as a comma-separated list. */
+function ClassPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [names, setNames] = useState<string[] | null>(null);
+  useEffect(() => {
+    apiFetch<unknown>("/academics/classes?page_size=200&page=1")
+      .then((r) => {
+        const rows = Array.isArray(r) ? r : ((r as { results?: unknown[] })?.results ?? []);
+        setNames((rows as { name: string }[]).map((c) => c.name));
+      })
+      .catch(() => setNames([]));
+  }, []);
+  const picked = value.split(",").map((x) => x.trim()).filter(Boolean);
+  const toggle = (n: string) => onChange((picked.includes(n) ? picked.filter((x) => x !== n) : [...picked, n]).join(", "));
+  const all = [...(names ?? []), ...picked.filter((p) => !(names ?? []).includes(p))];
+  return (
+    <div className="qp-f">Class <span className="qp-muted qp-small">(one or more)</span>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6, maxHeight: 130, overflowY: "auto" }}>
+        {names === null && <span className="qp-muted qp-small">Loading classes…</span>}
+        {all.map((n) => (
+          <button type="button" key={n} onClick={() => toggle(n)} className={`qp-badge ${picked.includes(n) ? "qp-blue" : ""}`} style={{ cursor: "pointer" }}>
+            {picked.includes(n) ? "✓ " : ""}{n}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 const KEY = "qp.new";
 interface Draft {
@@ -224,7 +253,7 @@ function Details({ draft, update, back }: { draft: Draft; update: (d: Draft) => 
         <label className="qp-f">Paper name<input id="qp-d-name" value={d.name} placeholder="e.g. Weekly Test 5" onChange={(e) => setDetails({ name: e.target.value })} /></label>
         <label className="qp-f">Date<DateInput  value={d.date} onChange={(e) => setDetails({ date: e.target.value })} /></label>
         <label className="qp-f">Duration (minutes)<input type="number" min={5} max={600} value={d.duration} onChange={(e) => setDetails({ duration: Number(e.target.value) || d.duration })} /></label>
-        <label className="qp-f">Class<input value={d.klass} placeholder="e.g. II PUC PCMB" onChange={(e) => setDetails({ klass: e.target.value })} /></label>
+        <ClassPicker value={d.klass} onChange={(v) => setDetails({ klass: v })} />
         <label className="qp-f">Institute name (printed at the top)<input value={d.institute} placeholder="Optional" onChange={(e) => setDetails({ institute: e.target.value })} /></label>
       </div></div>
       {st.subjects.map((sub, si) => (

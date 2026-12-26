@@ -261,3 +261,28 @@ def test_every_student_gets_a_parent_login_by_mobile_number_and_brothers_share_i
     c = APIClient()
     assert c.post("/api/auth/login", {"username": "9845012345", "password": "123456"}, format="json").status_code == 200
     assert APIClient().post("/api/auth/login", {"username": "98450 12345", "password": "123456"}, format="json").status_code == 200  # typed with a space
+
+
+def test_class_teacher_is_one_per_section_and_hidden_once_taken(admin, sections):
+    from apps.academics.models import TeacherProfile
+
+    a, b = sections
+    t1 = TeacherProfile.objects.create(user=make_user("t1", Role.TEACHER, first_name="Asha"), employee_code="T1")
+    t2 = TeacherProfile.objects.create(user=make_user("t2", Role.TEACHER, first_name="Ravi"), employee_code="T2")
+    # adding a section with a class teacher
+    r = admin.post("/api/classes/11/sections", {"name": "GTB", "class_teacher_id": t1.id}, format="json")
+    assert r.status_code == 201, r.content
+    # t1 is no longer offered; t2 is
+    ids = [t["id"] for t in admin.get("/api/classes/class-teacher-options").json()["teachers"]]
+    assert str(t1.id) not in ids and str(t2.id) in ids
+    # and cannot be class teacher of a second section
+    assert admin.post("/api/classes/11/sections", {"name": "X", "class_teacher_id": t1.id}, format="json").status_code == 409
+    # the section's own teacher stays in its own list; the cards carry the name
+    new = SchoolClass.objects.get(code="11-GTB")
+    own = [t["id"] for t in admin.get(f"/api/classes/class-teacher-options?section_id={new.id}").json()["teachers"]]
+    assert str(t1.id) in own
+    sec = next(s for c in admin.get("/api/classes").json()["classes"] for s in c["sections"] if s["id"] == str(new.id))
+    assert sec["class_teacher_name"] == "Asha"
+    # change and clear
+    assert admin.put(f"/api/classes/sections/{new.id}/class-teacher", {"teacher_id": t2.id}, format="json").json()["class_teacher_name"] == "Ravi"
+    assert admin.put(f"/api/classes/sections/{new.id}/class-teacher", {"teacher_id": None}, format="json").json()["class_teacher_name"] is None
