@@ -302,12 +302,14 @@ def _make_section(standard: str, label: str, room: Room | None, year: str, strea
 
 
 class ClassCreateView(APIView):
-    """Add a class (a standard). A standard exists through its sections, so it starts with section A."""
+    """Add a class (a standard). A standard exists through its sections, so it starts with section A,
+    optionally with its class teacher (class_teacher_id)."""
 
     permission_classes = [CanManageClasses]
 
     def post(self, request):
-        name = ((request.data or {}).get("name") or "").strip()
+        data = request.data or {}
+        name = (data.get("name") or "").strip()
         if not name:
             return _error("Enter a class name.")
         standard = _standard_key(name)
@@ -315,7 +317,12 @@ class ClassCreateView(APIView):
             return _error("Use a short class name such as 11, 12 or LT.")
         if SchoolClass.objects.filter(standard=standard).exists():
             return _error("This class already exists.", status.HTTP_409_CONFLICT)
-        section = _make_section(standard, "A", None, _academic_year())
+        teacher = None
+        if data.get("class_teacher_id"):
+            teacher, problem = _free_class_teacher(data["class_teacher_id"])
+            if problem:
+                return problem
+        section = _make_section(standard, "A", None, _academic_year(), class_teacher=teacher)
         if not section:
             return _error("This class already exists.", status.HTTP_409_CONFLICT)
         return Response({"success": True, "id": standard, "message": "Class created successfully."}, status=status.HTTP_201_CREATED)
@@ -323,7 +330,12 @@ class ClassCreateView(APIView):
 
 def _free_class_teacher(teacher_id, section_id=None):
     """The teacher to make class teacher, or an error response when they are not found or already have another section."""
-    profile = TeacherProfile.objects.select_related("user").filter(pk=teacher_id).first() if str(teacher_id).isdigit() else None
+    # Only active teaching staff can be class teachers, the same people class-teacher-options lists.
+    profile = (
+        TeacherProfile.objects.select_related("user").filter(pk=teacher_id, staff_type=StaffType.TEACHING, user__is_active=True).first()
+        if str(teacher_id).isdigit()
+        else None
+    )
     if not profile:
         return None, _error("Teacher not found.")
     other = SchoolClass.objects.filter(class_teacher=profile).exclude(pk=section_id).first()

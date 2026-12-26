@@ -492,9 +492,8 @@ const AddClassOrSectionModal: React.FC<{
 
   // Faculty who are not already the class teacher of another section.
   useEffect(() => {
-    if (mode !== 'section') return;
     apiFetch<{ teachers: { id: string; name: string; department: string }[] }>('/classes/class-teacher-options').then((r) => setTeachers(r.teachers || [])).catch(() => setTeachers([]));
-  }, [mode]);
+  }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -503,7 +502,10 @@ const AddClassOrSectionModal: React.FC<{
     setErr('');
     try {
       if (mode === 'class') {
-        await apiFetch('/classes', { method: 'POST', body: JSON.stringify({ name: name.trim(), branch_id: branchId || undefined }) });
+        await apiFetch('/classes', {
+          method: 'POST',
+          body: JSON.stringify({ name: name.trim(), branch_id: branchId || undefined, class_teacher_id: teacherId || null }),
+        });
         showToast('Class created successfully.', 'success');
       } else {
         await apiFetch(`/classes/${classId}/sections`, {
@@ -540,16 +542,16 @@ const AddClassOrSectionModal: React.FC<{
             <span className="block text-xs font-semibold text-slate-600 mb-1">{mode === 'class' ? 'Class name *' : 'Section name *'}</span>
             <input className={inp} value={name} onChange={(e) => setName(e.target.value)} autoFocus placeholder={mode === 'class' ? 'e.g. 1 PUC' : 'e.g. A'} />
           </label>
-          {mode === 'section' && (
-            <label className="block">
-              <span className="block text-xs font-semibold text-slate-600 mb-1">Class teacher (optional)</span>
-              <select className={inp} value={teacherId} onChange={(e) => setTeacherId(e.target.value)}>
-                <option value="">Not assigned</option>
-                {teachers.map((t) => <option key={t.id} value={t.id}>{t.name}{t.department ? ` · ${t.department}` : ''}</option>)}
-              </select>
-              <span className="block text-[10px] text-slate-400 mt-1">Faculty who already are class teacher of another section are not listed.</span>
-            </label>
-          )}
+          <label className="block">
+            <span className="block text-xs font-semibold text-slate-600 mb-1">
+              {mode === 'class' ? 'Class teacher of section A (optional)' : 'Class teacher (optional)'}
+            </span>
+            <select className={inp} value={teacherId} onChange={(e) => setTeacherId(e.target.value)}>
+              <option value="">Not assigned</option>
+              {teachers.map((t) => <option key={t.id} value={t.id}>{t.name}{t.department ? ` · ${t.department}` : ''}</option>)}
+            </select>
+            <span className="block text-[10px] text-slate-400 mt-1">Faculty who already are class teacher of another section are not listed.</span>
+          </label>
           {mode === 'section' && rooms.length > 0 && (
             <label className="block">
               <span className="block text-xs font-semibold text-slate-600 mb-1">Room (optional)</span>
