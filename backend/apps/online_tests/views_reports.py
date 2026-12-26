@@ -158,12 +158,11 @@ class TestMarksView(APIView):
 
 
 def _group(test: OnlineTest) -> str:
-    """Which tab a test belongs to: the exam its question paper was made for (NEET, JEE, KCET), else the class year of PU."""
-    from .families import paper_families, title_family
-
-    exam = paper_families([test.paper_id]).get(test.paper_id or "") or title_family(test.title)
-    if exam:
-        return exam
+    """Which tab a test belongs to: its exam type if the title names one, else the class's year of PU."""
+    title = test.title.upper()
+    for exam in ("NEET", "JEE", "KCET"):
+        if exam in title:
+            return exam
     name = test.school_class.name.strip()
     words = name.replace("-", " ").split()
     return "1st PU syllabus" if "11" in words else "2nd PU syllabus" if "12" in words else "Class tests"

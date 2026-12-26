@@ -12,7 +12,6 @@ from apps.academics.models import StudentProfile
 from apps.accounts.models import Role
 from apps.common.permissions import roles
 
-from apps.online_tests.families import paper_families, title_family
 from apps.online_tests.models import OnlineTest, OnlineTestQuestion, OnlineTestSubmission
 
 from .models import StudentMark
@@ -63,12 +62,7 @@ class ExamLeaderboardView(APIView):
         subs = OnlineTestSubmission.objects.filter(marks_obtained__isnull=False).select_related("test")
         subs = subs.filter(Q(submitted_at__isnull=False) | Q(test__mode=OnlineTest.Mode.OFFLINE))
         if exam:
-            # decided by the question paper each test was made from; tests without a paper use their title
-            wanted = exam.upper()
-            candidates = list(OnlineTest.objects.values_list("id", "paper_id", "title"))
-            by_paper = paper_families(p for _, p, _ in candidates)
-            ids = [i for i, p, t in candidates if (by_paper.get(p or "") or title_family(t)) == wanted]
-            subs = subs.filter(test_id__in=ids)
+            subs = subs.filter(test__title__icontains=exam)
         if params.get("standard"):
             subs = subs.filter(student__school_class__standard=params["standard"])
         if params.get("stream"):

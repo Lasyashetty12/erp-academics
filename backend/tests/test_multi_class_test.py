@@ -61,22 +61,3 @@ def test_exam_boards_rank_only_tests_named_for_that_exam(db, school_class, stude
     assert [(r["id"], r["marks"], r["max_marks"]) for r in rows] == [(students[0].id, 60.0, 100.0)]
     assert c.get("/api/exams/leaderboard?exam=JEE").json()["students"] == []
     assert len(c.get("/api/exams/leaderboard").json()["students"]) == 2
-
-
-def test_exam_family_comes_from_the_question_paper(db, school_class, students):
-    from apps.online_tests.models import OnlineTestSubmission
-    from django.utils import timezone
-    from qpaper.models import Paper
-
-    neet_paper = Paper.objects.create(name="Paper A", exam_label="NEET (UG) 2026 pattern", structure={"exam": "neet", "subjects": []})
-    jee_paper = Paper.objects.create(name="Paper B", exam_label="JEE Main", structure={"exam": "jee-main", "subjects": []})
-    make_user("tch4", Role.ADMIN)
-    c = login("tch4")
-    # the title says nothing about the exam; the paper decides
-    t1 = OnlineTest.objects.create(title="Weekly 1", mode="ONLINE", school_class=school_class, scheduled_date=date.today(), total_marks=100, paper_id=str(neet_paper.id))
-    t2 = OnlineTest.objects.create(title="Weekly 2", mode="ONLINE", school_class=school_class, scheduled_date=date.today(), total_marks=100, paper_id=str(jee_paper.id))
-    OnlineTestSubmission.objects.create(test=t1, student=students[0], submitted_at=timezone.now(), marks_obtained=70)
-    OnlineTestSubmission.objects.create(test=t2, student=students[1], submitted_at=timezone.now(), marks_obtained=80)
-    assert [r["id"] for r in c.get("/api/exams/leaderboard?exam=NEET").json()["students"]] == [students[0].id]
-    assert [r["id"] for r in c.get("/api/exams/leaderboard?exam=JEE").json()["students"]] == [students[1].id]
-    assert c.get("/api/exams/leaderboard?exam=KCET").json()["students"] == []
