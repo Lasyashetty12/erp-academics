@@ -9,6 +9,8 @@ import { api } from '../qpaper/api/client';
 import type { PaperListItem } from '../qpaper/api/types';
 import { RichText } from './RichText';
 import { DateInput } from '../../components/DateInput';
+import { TestAnalysis } from './TestAnalysis';
+import { OmrEvaluator, useAnswerKey } from './OfflineOmr';
 
 type Mode = 'ONLINE' | 'OFFLINE';
 type Status = 'SCHEDULED' | 'LIVE' | 'COMPLETED' | 'CANCELLED';
@@ -52,6 +54,7 @@ type QuestionRow = {
 type ResultRow = {
   id: number;
   student_name: string;
+  student_id?: number;
   roll_number: number;
   marks_obtained: number | null;
   submitted_at: string | null;
@@ -156,6 +159,9 @@ function TestDetail({
     load().catch((e) => setErr(errorText(e, 'Could not load this test.')));
   }, [load]);
 
+  const [openStudent, setOpenStudent] = useState<number | null>(null);
+  const key = useAnswerKey(testId, test?.mode === 'OFFLINE' ? test.paper_id : undefined, questions.length > 0, load);
+
   const addQuestion = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -198,6 +204,10 @@ function TestDetail({
     }
   };
 
+  if (openStudent !== null) {
+    return <TestAnalysis testId={testId} studentId={openStudent} onBack={() => setOpenStudent(null)} backLabel="Back to test" />;
+  }
+
   if (!test) {
     return (
       <div className="space-y-4">
@@ -238,6 +248,43 @@ function TestDetail({
       </div>
 
       {err && <p className="text-sm text-[#a3161b]">{err}</p>}
+
+      {test.mode === 'OFFLINE' && (
+        test.paper_id ? (
+          <>
+            {key.state === 'loading' && <p className="text-sm text-slate-500">Loading the question paper and its answer key...</p>}
+            {key.state === 'error' && (
+              <p className="text-sm text-[#a3161b]">{key.msg} <button onClick={() => void key.retry()} className="font-semibold underline">Try again</button></p>
+            )}
+            {key.state === 'idle' && key.msg && <p className="text-sm text-slate-500">{key.msg}</p>}
+            {questions.length > 0 && (
+              <>
+                <OmrEvaluator testId={testId} testTitle={test.title} onGraded={() => { load().catch(() => undefined); onChanged(); }} />
+                <details className={cardCls}>
+                  <summary className="cursor-pointer font-semibold text-slate-900">Question paper and answer key ({questions.length} questions)</summary>
+                  <ol className="mt-3 space-y-3">
+                    {questions.map((item, i) => (
+                      <li key={item.id} className="rounded-xl border border-[#ded9cf] p-3">
+                        <RichText className="text-sm font-medium text-slate-900" text={`**${i + 1}.** ${item.question_text}`} images={item.images} />
+                        <ul className="mt-2 grid gap-1 text-sm text-slate-700 sm:grid-cols-2">
+                          {OPTIONS.map((o) => (
+                            <li key={o} className={item.correct_option === o ? 'font-semibold text-[#a3161b]' : ''}>
+                              <span className="flex gap-1">{o}. <RichText text={item[`option_${o.toLowerCase()}` as 'option_a']} images={item.option_images?.[OPTIONS.indexOf(o)] || []} /></span>
+                            </li>
+                          ))}
+                        </ul>
+                        <p className="mt-1 text-xs text-slate-500">{item.marks} mark(s){item.chapter ? ` · ${item.chapter}${item.concept ? ` · ${item.concept}` : ''}` : ''}</p>
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              </>
+            )}
+          </>
+        ) : (
+          <p className={`${cardCls} text-sm text-slate-500`}>This test was not made from a question paper, so there is no answer key for the OMR evaluator. Create the test from a question paper to use it.</p>
+        )
+      )}
 
       {test.mode === 'ONLINE' && (
         <div className={cardCls}>
@@ -331,6 +378,7 @@ function TestDetail({
 
       <div className={cardCls}>
         <h3 className="mb-3 font-semibold text-slate-900">Results ({results.length})</h3>
+        {results.length > 0 && questions.length > 0 && <p className="mb-2 text-xs text-slate-500">Click a student to see correct, wrong and skipped questions with subject and concept analysis.</p>}
         {results.length === 0 ? (
           <p className="text-sm text-slate-500">No submissions yet.</p>
         ) : (
@@ -347,7 +395,11 @@ function TestDetail({
               {results.map((r) => (
                 <tr key={r.id} className="border-t border-[#ded9cf]">
                   <td className="py-2">{r.roll_number}</td>
-                  <td className="py-2">{r.student_name}</td>
+                  <td className="py-2">
+                    {r.student_id && questions.length > 0 ? (
+                      <button onClick={() => setOpenStudent(r.student_id!)} className="font-semibold text-[#a3161b] hover:underline" title="Open the analysis">{r.student_name}</button>
+                    ) : r.student_name}
+                  </td>
                   <td className="py-2">
                     {r.marks_obtained ?? '—'} / {test.total_marks}
                   </td>

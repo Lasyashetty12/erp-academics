@@ -108,3 +108,31 @@ class OnlineTestSubmission(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["test", "student"], name="uq_online_test_submission"),
         ]
+
+
+class OmrSheet(models.Model):
+    """One scanned OMR answer sheet of an offline test. The scan runs in the background; once a student is known the
+    sheet is graded into an OnlineTestSubmission so the usual analysis works for offline tests too."""
+
+    class Status(models.TextChoices):
+        QUEUED = "QUEUED", "Queued"
+        SCANNING = "SCANNING", "Scanning"
+        READ = "READ", "Read"
+        FAILED = "FAILED", "Failed"
+
+    test = models.ForeignKey(OnlineTest, on_delete=models.CASCADE, related_name="omr_sheets")
+    image = models.FileField(upload_to="omr/")
+    file_name = models.CharField(max_length=200, blank=True)
+    exam = models.CharField(max_length=8, default="neet")  # sheet layout: neet, kcet or jee
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.QUEUED)
+    error = models.TextField(blank=True)
+    roll_number = models.CharField(max_length=40, blank=True)
+    series = models.CharField(max_length=10, blank=True)
+    answers = models.JSONField(default=dict, blank=True)  # {"1": "A", "2": "BLANK", ...} as read from the sheet
+    student = models.ForeignKey(StudentProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name="omr_sheets")
+    graded = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "online_tests_omr_sheet"
+        ordering = ["id"]

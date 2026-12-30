@@ -319,6 +319,9 @@ class TestDetailView(APIView):
                 _question_row(q, with_answer=with_answer)
                 for q in test.questions.all()
             ]
+        elif not profile and test.questions.exists():
+            # an offline test made from a question paper: staff see its questions and answer key
+            questions = [_question_row(q, with_answer=True) for q in test.questions.all()]
         # server_time lets the countdown ignore a wrong clock on the student's device.
         return Response({
             "test": _test_row(test),
@@ -377,12 +380,12 @@ class TestQuestionCreateView(APIView):
     permission_classes = (STAFF,)
 
     def post(self, request, test_id: int):
-        test = OnlineTest.objects.filter(id=test_id).only("id", "mode").first()
+        test = OnlineTest.objects.filter(id=test_id).only("id", "mode", "paper_id").first()
         if not test:
             return Response({"error": "Test not found."}, status=status.HTTP_404_NOT_FOUND)
-        if test.mode != OnlineTest.Mode.ONLINE:
+        if test.mode != OnlineTest.Mode.ONLINE and not test.paper_id:
             return Response(
-                {"error": "Questions can only be added to ONLINE tests."},
+                {"error": "Questions can only be added to ONLINE tests or to tests made from a question paper."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         d = request.data

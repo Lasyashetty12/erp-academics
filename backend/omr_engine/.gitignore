@@ -1,0 +1,4 @@
+*.jpg
+!references/*
+alignment_debug/
+__pycache__/

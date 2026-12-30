@@ -11,44 +11,17 @@ import { sectionMarks, TYPE_LABEL } from "../lib/rich";
 import { DateInput } from '../../../components/DateInput';
 import { apiFetch } from '../../../services/api';
 
-/** The classes of the college as a tick list: choose Class 11, 12 or LT first, then one or more of its sections.
- *  Saved as a comma-separated list. */
+/** The class of the paper: Class 11, Class 12 and/or LT. Sections are not chosen here; they are chosen when the paper is
+ *  given as a test. Saved as a comma-separated list. */
+const PAPER_CLASSES = ["Class 11", "Class 12", "LT (Long term)"];
 function ClassPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const [rows, setRows] = useState<{ name: string; standard: string }[] | null>(null);
-  const [std, setStd] = useState("All");
-  useEffect(() => {
-    apiFetch<unknown>("/academics/classes?page_size=200&page=1")
-      .then((r) => {
-        const list = Array.isArray(r) ? r : ((r as { results?: unknown[] })?.results ?? []);
-        setRows((list as { name: string; standard?: string }[]).map((c) => ({ name: c.name, standard: c.standard ?? "" })));
-      })
-      .catch(() => setRows([]));
-  }, []);
   const picked = value.split(",").map((x) => x.trim()).filter(Boolean);
-  const set = (names: string[]) => onChange(names.join(", "));
-  const toggle = (n: string) => set(picked.includes(n) ? picked.filter((x) => x !== n) : [...picked, n]);
-  const standards = [...new Set((rows ?? []).map((r) => r.standard).filter(Boolean))].sort();
-  const label = (s: string) => (s === "LT" ? "LT (Long term)" : `Class ${s}`);
-  const shown = (rows ?? []).filter((r) => std === "All" || r.standard === std).map((r) => r.name);
-  const extra = picked.filter((p) => !(rows ?? []).some((r) => r.name === p));
-  const allOn = shown.length > 0 && shown.every((n) => picked.includes(n));
-  const tab = (on: boolean): React.CSSProperties => ({ cursor: "pointer", border: 0, borderRadius: 8, padding: "4px 10px", fontSize: 12, fontWeight: 700, background: on ? "#a3161b" : "#f3efe7", color: on ? "#fff" : "#5a4448" });
+  const toggle = (n: string) => onChange((picked.includes(n) ? picked.filter((x) => x !== n) : [...picked, n]).join(", "));
+  const chip = (on: boolean): React.CSSProperties => ({ cursor: "pointer", border: 0, borderRadius: 8, padding: "6px 14px", fontSize: 13, fontWeight: 700, background: on ? "#a3161b" : "#f3efe7", color: on ? "#fff" : "#5a4448" });
   return (
-    <div className="qp-f">Class <span className="qp-muted qp-small">(choose 11, 12 or LT, then one or more)</span>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6, alignItems: "center" }}>
-        {["All", ...standards].map((s) => <button type="button" key={s} onClick={() => setStd(s)} style={tab(std === s)}>{s === "All" ? "All classes" : label(s)}</button>)}
-        <button type="button" onClick={() => set(allOn ? picked.filter((n) => !shown.includes(n)) : [...new Set([...picked, ...shown])])}
-          style={{ marginLeft: "auto", background: "none", border: 0, color: "#a3161b", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>
-          {allOn ? "Clear these" : std === "All" ? "Select all" : `Select all of ${label(std)}`}
-        </button>
-      </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6, maxHeight: 130, overflowY: "auto" }}>
-        {rows === null && <span className="qp-muted qp-small">Loading classes…</span>}
-        {[...shown, ...extra].map((n) => (
-          <button type="button" key={n} onClick={() => toggle(n)} className={`qp-badge ${picked.includes(n) ? "qp-blue" : ""}`} style={{ cursor: "pointer" }}>
-            {picked.includes(n) ? "✓ " : ""}{n}
-          </button>
-        ))}
+    <div className="qp-f">Class <span className="qp-muted qp-small">(choose 11, 12 or LT)</span>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
+        {PAPER_CLASSES.map((n) => <button type="button" key={n} onClick={() => toggle(n)} style={chip(picked.includes(n))}>{picked.includes(n) ? "✓ " : ""}{n}</button>)}
       </div>
     </div>
   );
