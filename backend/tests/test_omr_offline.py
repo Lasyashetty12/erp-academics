@@ -84,3 +84,17 @@ def test_a_scan_that_never_reported_back_is_marked_failed(db, school_class):
     OmrSheet.objects.filter(id=sheet.id).update(created_at=timezone.now() - timedelta(minutes=30))
     row = c.get(f"/api/online-tests/{t.id}/omr/").json()["sheets"][0]
     assert row["status"] == "FAILED" and "stopped" in row["error"]
+
+
+def test_offline_unanswered_counts_as_skipped_not_never_opened(db, school_class, students):
+    from django.utils import timezone
+
+    make_user("tch", Role.ADMIN)
+    c = login("tch")
+    t = _test_with_key(school_class)
+    q = list(t.questions.all())
+    OnlineTestSubmission.objects.create(test=t, student=students[0], marks_obtained=4, answers={str(q[0].id): "A"}, submitted_at=timezone.now())
+    a = c.get(f"/api/online-tests/{t.id}/my-analysis/?student_id={students[0].id}").json()
+    assert all(x["visited"] for x in a["questions"])
+    row = [r for r in c.get("/api/online-tests/").json()["tests"] if r["id"] == t.id][0]
+    assert row["question_count"] == 3

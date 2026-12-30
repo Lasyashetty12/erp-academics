@@ -613,7 +613,8 @@ class TestMyAnalysisView(APIView):
                 "key": q.correct_option, "solution": q.solution, "solution_images": q.solution_images or [],
                 "marks": q.marks, "marked": given or "-",
                 "status": "skipped" if not given else ("correct" if given == q.correct_option else "wrong"),
-                "secs": int(st.get("secs") or 0), "visited": bool(st.get("visited")) or bool(given), "flagged": bool(st.get("marked")),
+                "secs": int(st.get("secs") or 0), "visited": bool(st.get("visited")) or bool(given) or test.mode == OnlineTest.Mode.OFFLINE,
+                "flagged": bool(st.get("marked")),
                 "batch_right_pct": round(100 * right / len(everyone), 1) if everyone else 0,
                 "batch_avg_secs": round(sum(times) / len(times)) if times else 0,
             })

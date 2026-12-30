@@ -5,12 +5,13 @@ import { apiFetch } from '../../services/api';
 import { TakeTest } from './TakeTest';
 import { kind, type Analysis } from './TestAnalysis';
 
-type Row = { id: number; title: string; mode: 'ONLINE' | 'OFFLINE'; subject_name: string | null; scheduled_date: string; my_submission: { submitted_at: string | null } | null };
+type Row = { id: number; title: string; mode: 'ONLINE' | 'OFFLINE'; subject_name: string | null; scheduled_date: string; question_count?: number; my_submission: { submitted_at: string | null } | null };
 
 const card = 'rounded-2xl border border-[#ded9cf] bg-white p-5 shadow-sm';
 
 export function PracticeTests({ tests }: { tests: Row[] }) {
-  const written = tests.filter((t) => t.mode === 'ONLINE' && t.my_submission?.submitted_at);
+  // online tests the student submitted, and offline tests whose OMR sheet was marked (they have the paper's questions)
+  const written = tests.filter((t) => t.my_submission?.submitted_at && (t.mode === 'ONLINE' || (t.question_count ?? 0) > 0));
   const [data, setData] = useState<Record<number, Analysis | 'error'>>({});
   const [running, setRunning] = useState<{ id: number; set: Analysis } | null>(null);
   const [round, setRound] = useState(0);
@@ -27,7 +28,7 @@ export function PracticeTests({ tests }: { tests: Row[] }) {
   }, [tests]);
 
   if (running) return <TakeTest key={round} testId={running.id} practice={running.set} onBack={() => setRunning(null)} />;
-  if (!written.length) return <p className="text-sm text-slate-500">Nothing to practise yet. Once you submit a test, the questions you got wrong, skipped or never opened will be here to practise.</p>;
+  if (!written.length) return <p className="text-sm text-slate-500">Nothing to practise yet. Once you submit a test (or your answer sheet is marked), the questions you got wrong, skipped or never opened will be here to practise.</p>;
 
   return (
     <div className="space-y-3">
