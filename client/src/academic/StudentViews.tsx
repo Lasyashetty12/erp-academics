@@ -734,11 +734,11 @@ const TestReportCard: React.FC<{ student: Student; test: TestResult; only?: Subj
 };
 
 // ---------- test level (NEET-prep style) ----------
-// A test the student wrote online has the full analysis (same page the student sees after submitting). Other tests keep this older view.
+// A test the student wrote online, or an offline test marked from an OMR sheet, has the full analysis (same page the student sees after submitting). Other tests keep this older view.
 const TestAnalysis: React.FC<{ student: Student; testId: string; subject?: SubjectName; onBack: () => void }> = (props) => {
   const t = studentTests(props.student).find((x) => x.id === props.testId);
   const id = Number(props.testId);
-  if (isReal(props.student) && t?.kind === 'Online' && t.questions.length > 0 && Number.isInteger(id)) {
+  if (isReal(props.student) && (t?.kind === 'Online' || t?.kind === 'Offline') && t.questions.length > 0 && Number.isInteger(id)) {
     return <OnlineTestAnalysis testId={id} studentId={props.student.id} backLabel="Back" onBack={props.onBack} />;
   }
   return <LegacyTestAnalysis {...props} />;
