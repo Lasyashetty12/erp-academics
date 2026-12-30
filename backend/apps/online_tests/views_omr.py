@@ -36,6 +36,7 @@ class OmrSheetsView(APIView):
         test = OnlineTest.objects.filter(id=test_id).first()
         if not test:
             return Response({"error": "Test not found."}, status=status.HTTP_404_NOT_FOUND)
+        omr.reap_stuck(test.id)
         sheets = OmrSheet.objects.filter(test=test).select_related("student__user")
         return Response({
             "sheets": [_sheet_row(s) for s in sheets],

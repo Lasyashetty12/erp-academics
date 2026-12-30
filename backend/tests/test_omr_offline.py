@@ -70,3 +70,17 @@ def test_unmatched_sheet_waits_for_a_student(db, school_class, students, monkeyp
     r = c.patch(f"/api/online-tests/{t.id}/omr/{sheet.id}/", {"student_id": students[1].id}, format="json")
     assert r.status_code == 200
     assert OnlineTestSubmission.objects.get(test=t, student=students[1]).marks_obtained == 12  # all three match the key
+
+
+def test_a_scan_that_never_reported_back_is_marked_failed(db, school_class):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    make_user("tch", Role.ADMIN)
+    c = login("tch")
+    t = _test_with_key(school_class)
+    sheet = OmrSheet.objects.create(test=t, image="omr/x.png", status="SCANNING")
+    OmrSheet.objects.filter(id=sheet.id).update(created_at=timezone.now() - timedelta(minutes=30))
+    row = c.get(f"/api/online-tests/{t.id}/omr/").json()["sheets"][0]
+    assert row["status"] == "FAILED" and "stopped" in row["error"]

@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from datetime import timedelta
 from pathlib import Path
 
 from django.conf import settings
@@ -45,9 +46,38 @@ def guess_exam(title: str) -> str:
     return "neet"
 
 
+MAX_SIDE = 2400  # phone photos are far larger than the sheet needs; smaller means less memory and time
+STUCK_AFTER = timedelta(minutes=12)
+
+
+def _shrunk(image_path: str, scratch: str) -> str:
+    """A copy of the photo no larger than MAX_SIDE on its long side (the original when it is already small)."""
+    try:
+        import cv2
+
+        img = cv2.imread(image_path)
+        if img is None or max(img.shape[:2]) <= MAX_SIDE:
+            return image_path
+        scale = MAX_SIDE / max(img.shape[:2])
+        img = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+        out = str(Path(scratch) / "sheet.jpg")
+        cv2.imwrite(out, img, [cv2.IMWRITE_JPEG_QUALITY, 92])
+        return out
+    except Exception:
+        return image_path
+
+
+def reap_stuck(test_id: int) -> None:
+    """A scan whose worker was restarted or ran out of memory never reports back; stop showing it as running."""
+    OmrSheet.objects.filter(
+        test_id=test_id, status__in=[OmrSheet.Status.QUEUED, OmrSheet.Status.SCANNING], created_at__lt=timezone.now() - STUCK_AFTER,
+    ).update(status=OmrSheet.Status.FAILED, error="The server stopped before this sheet was read (it may be too busy or short of memory). Remove it and try again, one sheet at a time.")
+
+
 def _run_engine(image_path: str, exam: str) -> dict:
     # cwd is a scratch folder: the engine writes debug pictures next to where it runs.
     with tempfile.TemporaryDirectory(prefix="omr_") as scratch:
+        image_path = _shrunk(image_path, scratch)
         proc = subprocess.run(
             [sys.executable, str(ENGINE_DIR / "scan_cli.py"), "--image", image_path, "--exam", exam],
             cwd=scratch, capture_output=True, text=True, timeout=SCAN_TIMEOUT,
