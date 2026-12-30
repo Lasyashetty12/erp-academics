@@ -60,7 +60,7 @@ export function PaperPicker({ testId, onImported, onOpenPapers }: { testId: numb
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
-    api.papers().then(setPapers).catch((e) => {
+    api.papers().then((all) => setPapers(all.filter((p) => p.percent >= 100))).catch((e) => {
       setPapers([]);
       setMsg({ ok: false, text: e instanceof Error ? e.message : 'Could not load your question papers.' });
     });
@@ -124,7 +124,7 @@ export function PaperPicker({ testId, onImported, onOpenPapers }: { testId: numb
       {papers === null ? (
         <p className="text-sm text-slate-500">Loading your papers...</p>
       ) : papers.length === 0 ? (
-        <p className="text-sm text-slate-500">You have no papers yet. Make one in the Question Paper Generator.</p>
+        <p className="text-sm text-slate-500">No finished papers yet. A paper shows here once all its questions are chosen (100% complete).</p>
       ) : (
         <ul className="space-y-2">
           {papers.map((p) => (

@@ -20,6 +20,7 @@ type TestRow = {
   mode: Mode;
   status: Status;
   class_id: number;
+  class_ids?: number[];
   class_name: string;
   paper_id?: string;
   subject_id: number | null;
@@ -56,7 +57,7 @@ type ResultRow = {
   submitted_at: string | null;
 };
 
-type ClassRow = { id: number; name: string };
+type ClassRow = { id: number; name: string; standard?: string };
 type SubjectRow = { id: number; name: string; school_class?: number | null };
 
 const cardCls = 'rounded-2xl border border-[#ded9cf] bg-white p-5 shadow-sm';
@@ -363,6 +364,46 @@ function TestDetail({
   );
 }
 
+const STD_LABEL: Record<string, string> = { '11': 'Class 11', '12': 'Class 12', LT: 'LT (Long term)' };
+
+/** Pick classes: first the standard (11, 12 or LT), then the sections of it. "Select all" takes the whole standard. */
+function ClassChooser({ classes, value, onChange }: { classes: ClassRow[]; value: number[]; onChange: (v: number[]) => void }) {
+  const standards = [...new Set(classes.map((c) => c.standard).filter((x): x is string => !!x))].sort();
+  const [std, setStd] = useState<string>('All');
+  const shown = classes.filter((c) => std === 'All' || c.standard === std);
+  const allOn = shown.length > 0 && shown.every((c) => value.includes(c.id));
+  const chip = (on: boolean) => `rounded-full border px-3 py-1 text-xs ${on ? 'border-[#c28535] bg-[#f6efe4] font-semibold text-[#8a5a1f]' : 'border-[#ded9cf] bg-white text-slate-600'}`;
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {['All', ...standards].map((s) => (
+          <button key={s} type="button" onClick={() => setStd(s)} className={`rounded-lg px-3 py-1 text-xs font-semibold ${std === s ? 'bg-[#a3161b] text-white' : 'bg-[#f3efe7] text-slate-600'}`}>
+            {s === 'All' ? 'All classes' : STD_LABEL[s] ?? s}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => onChange(allOn ? value.filter((id) => !shown.some((c) => c.id === id)) : [...new Set([...value, ...shown.map((c) => c.id)])])}
+          className="ml-auto text-xs font-semibold text-[#a3161b] hover:underline"
+        >
+          {allOn ? 'Clear these' : std === 'All' ? 'Select all' : `Select all of ${STD_LABEL[std] ?? std}`}
+        </button>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {shown.map((c) => {
+          const on = value.includes(c.id);
+          return (
+            <button key={c.id} type="button" onClick={() => onChange(on ? value.filter((id) => id !== c.id) : [...value, c.id])} className={chip(on)}>
+              {on ? '✓ ' : ''}{c.name}
+            </button>
+          );
+        })}
+      </div>
+      {value.length > 0 && <p className="text-[11px] text-slate-500">{value.length} class{value.length === 1 ? '' : 'es'} selected</p>}
+    </div>
+  );
+}
+
 export function OnlineTestsPage({ onOpenPapers }: { onOpenPapers?: () => void } = {}) {
   const [tests, setTests] = useState<TestRow[]>([]);
   const [classes, setClasses] = useState<ClassRow[]>([]);
@@ -375,6 +416,11 @@ export function OnlineTestsPage({ onOpenPapers }: { onOpenPapers?: () => void } 
   const [papers, setPapers] = useState<PaperListItem[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [pdfBusy, setPdfBusy] = useState<string | null>(null);
+  const [view, setView] = useState<'create' | 'conducted'>('create');
+  const [q, setQ] = useState('');
+  const [fMode, setFMode] = useState<'ALL' | Mode>('ALL');
+  const [fStatus, setFStatus] = useState<'ALL' | Status>('ALL');
+  const [fStd, setFStd] = useState('All');
   const [selected, setSelected] = useState<number | null>(null);
 
   const loadTests = useCallback(async () => {
@@ -411,7 +457,9 @@ export function OnlineTestsPage({ onOpenPapers }: { onOpenPapers?: () => void } 
   }, []);
 
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-  const pickedPapers = (papers ?? []).filter((p) => form.paperIds.includes(p.id));
+  // Only finished papers (100% of the questions chosen) can be given as a test.
+  const readyPapers = (papers ?? []).filter((p) => p.percent >= 100);
+  const pickedPapers = readyPapers.filter((p) => form.paperIds.includes(p.id));
 
   const downloadPaper = async (p: PaperListItem) => {
     setPdfBusy(p.id);
@@ -514,8 +562,31 @@ export function OnlineTestsPage({ onOpenPapers }: { onOpenPapers?: () => void } 
     );
   }
 
+  const stdOf = new Map(classes.map((c) => [c.id, c.standard ?? '']));
+  const standards = [...new Set(classes.map((c) => c.standard).filter((x): x is string => !!x))].sort();
+  const needle = q.trim().toLowerCase();
+  const filtered = tests.filter((t) =>
+    (fMode === 'ALL' || t.mode === fMode) &&
+    (fStatus === 'ALL' || t.status === fStatus) &&
+    (fStd === 'All' || (t.class_ids ?? [t.class_id]).some((id) => stdOf.get(id) === fStd)) &&
+    (!needle || `${t.title} ${t.class_name} ${t.subject_name ?? ''}`.toLowerCase().includes(needle)),
+  );
+  const pill = (on: boolean) => `rounded-lg px-3 py-1.5 text-xs font-semibold transition ${on ? 'bg-[#a3161b] text-white' : 'bg-[#f3efe7] text-slate-600 hover:bg-[#ebe4d6]'}`;
+  const statusTone: Record<string, string> = {
+    SCHEDULED: 'bg-sky-50 text-sky-700', LIVE: 'bg-emerald-50 text-emerald-700', COMPLETED: 'bg-[#f6efe4] text-[#8a5a1f]', CANCELLED: 'bg-rose-50 text-rose-700',
+  };
+
   return (
     <div className="space-y-6">
+      <div className="flex gap-2 rounded-2xl border border-[#ded9cf] bg-white p-1.5 w-fit">
+        <button onClick={() => setView('create')} className={pill(view === 'create')}>Create test</button>
+        <button onClick={() => setView('conducted')} className={pill(view === 'conducted')}>
+          Conducted tests <span className="opacity-70">({tests.length})</span>
+        </button>
+      </div>
+
+      {view === 'create' && (
+        <>
       <form onSubmit={createTest} className={`${cardCls} grid gap-4 sm:grid-cols-2`}>
         <h2 className="sm:col-span-2 text-lg font-bold text-slate-900">New test</h2>
         <input
@@ -534,13 +605,13 @@ export function OnlineTestsPage({ onOpenPapers }: { onOpenPapers?: () => void } 
           <p className="mb-1.5 text-sm font-semibold text-slate-700">Question papers <span className="font-normal text-slate-500">(tick a paper, then choose the classes that get it)</span></p>
           {papers === null ? (
             <p className="text-sm text-slate-500">Loading your papers...</p>
-          ) : papers.length === 0 ? (
+          ) : readyPapers.length === 0 ? (
             <p className="text-sm text-slate-500">
-              You have no papers yet. {onOpenPapers && <button type="button" onClick={onOpenPapers} className="font-semibold text-[#a3161b] hover:underline">Open Question Paper Generator</button>}
+              {papers.length === 0 ? 'You have no papers yet.' : 'None of your papers is 100% complete yet. Finish choosing the questions of a paper to use it here.'} {onOpenPapers && <button type="button" onClick={onOpenPapers} className="font-semibold text-[#a3161b] hover:underline">Open Question Paper Generator</button>}
             </p>
           ) : (
             <ul className="space-y-2">
-              {papers.map((p) => {
+              {readyPapers.map((p) => {
                 const on = form.paperIds.includes(p.id);
                 return (
                   <li key={p.id} className={`rounded-xl border px-3 py-2 ${on ? 'border-[#c28535] bg-[#fdf8ef]' : 'border-[#ded9cf] bg-white'}`}>
@@ -561,21 +632,11 @@ export function OnlineTestsPage({ onOpenPapers }: { onOpenPapers?: () => void } 
                     {on && (
                       <div className="mt-2 border-t border-[#ece6d9] pt-2">
                         <p className="mb-1.5 text-xs font-semibold text-slate-600">Classes for this paper</p>
-                        <div className="flex flex-wrap gap-2">
-                          {classes.map((c) => {
-                            const picked = (form.paperClasses[p.id] ?? []).includes(c.id);
-                            return (
-                              <button
-                                key={c.id}
-                                type="button"
-                                onClick={() => setForm({ ...form, paperClasses: { ...form.paperClasses, [p.id]: toggle(form.paperClasses[p.id] ?? [], c.id) } })}
-                                className={`rounded-full border px-3 py-1 text-xs ${picked ? 'border-[#c28535] bg-[#f6efe4] font-semibold text-[#8a5a1f]' : 'border-[#ded9cf] bg-white text-slate-600'}`}
-                              >
-                                {c.name}
-                              </button>
-                            );
-                          })}
-                        </div>
+                        <ClassChooser
+                          classes={classes}
+                          value={form.paperClasses[p.id] ?? []}
+                          onChange={(v) => setForm({ ...form, paperClasses: { ...form.paperClasses, [p.id]: v } })}
+                        />
                       </div>
                     )}
                   </li>
@@ -602,37 +663,61 @@ export function OnlineTestsPage({ onOpenPapers }: { onOpenPapers?: () => void } 
           {err && <span className="text-sm text-[#a3161b]">{err}</span>}
         </div>
       </form>
-
       {created.map((c) => (
         <TestLink key={c.id} id={c.id} title={c.title} />
       ))}
 
-      <div className="space-y-3">
-        <h2 className="text-lg font-bold text-slate-900">Tests</h2>
-        {loading && <p className="text-sm text-slate-500">Loading...</p>}
-        {!loading && tests.length === 0 && <p className="text-sm text-slate-500">No tests yet.</p>}
-        {tests.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setSelected(t.id)}
-            className={`${cardCls} block w-full text-left transition hover:border-[#c28535]`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-semibold text-slate-900">{t.title}</span>
-              <span className="rounded-full bg-[#f6efe4] px-2.5 py-0.5 text-xs font-medium text-[#8a5a1f]">
-                {t.status}
-              </span>
+          {created.length > 0 && (
+            <button onClick={() => setView('conducted')} className="text-sm font-semibold text-[#a3161b] hover:underline">
+              See it in Conducted tests →
+            </button>
+          )}
+        </>
+      )}
+
+      {view === 'conducted' && (
+        <div className="space-y-4">
+          <div className={`${cardCls} space-y-3`}>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by test name, class or subject" className={inputCls} />
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <div className="flex flex-wrap gap-1.5">
+                {(['ALL', 'ONLINE', 'OFFLINE'] as const).map((m) => <button key={m} onClick={() => setFMode(m)} className={pill(fMode === m)}>{m === 'ALL' ? 'Online + offline' : m === 'ONLINE' ? 'Online' : 'Offline'}</button>)}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(['ALL', 'SCHEDULED', 'LIVE', 'COMPLETED'] as const).map((st) => <button key={st} onClick={() => setFStatus(st)} className={pill(fStatus === st)}>{st === 'ALL' ? 'Any status' : st === 'SCHEDULED' ? 'Upcoming' : st === 'LIVE' ? 'Live now' : 'Completed'}</button>)}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {['All', ...standards].map((s) => <button key={s} onClick={() => setFStd(s)} className={pill(fStd === s)}>{s === 'All' ? 'All classes' : STD_LABEL[s] ?? s}</button>)}
+              </div>
             </div>
-            <p className="mt-1 text-sm text-slate-500">
-              {t.class_name}
-              {t.subject_name ? ` • ${t.subject_name}` : ''} • {t.mode === 'ONLINE' ? 'Online' : 'Offline'} •{' '}
-              {t.scheduled_date}
-              {t.start_time ? ` ${t.start_time}` : ''} • {t.question_count ?? 0} questions •{' '}
-              {t.submission_count ?? 0} submissions
-            </p>
-          </button>
-        ))}
-      </div>
+            <p className="text-xs text-slate-500">{filtered.length} of {tests.length} test{tests.length === 1 ? '' : 's'}, newest first. Click a test to see its results, questions and link.</p>
+          </div>
+          {loading && <p className="text-sm text-slate-500">Loading...</p>}
+          {!loading && tests.length === 0 && <p className="text-sm text-slate-500">No tests yet. Make one in the Create test tab.</p>}
+          {!loading && tests.length > 0 && filtered.length === 0 && <p className="text-sm text-slate-500">No test matches these filters.</p>}
+          <div className="grid gap-3 lg:grid-cols-2">
+            {filtered.map((t) => (
+              <button key={t.id} onClick={() => setSelected(t.id)} className={`${cardCls} block w-full text-left transition hover:border-[#c28535]`}>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="font-semibold text-slate-900">{t.title}</span>
+                  <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusTone[t.status] ?? 'bg-slate-100 text-slate-600'}`}>{t.status === 'SCHEDULED' ? 'UPCOMING' : t.status}</span>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <span className="rounded-full bg-[#a3161b] px-2 py-0.5 text-[10px] font-bold text-white">{t.mode === 'ONLINE' ? 'ONLINE' : 'OFFLINE'}</span>
+                  {t.class_name.split(', ').map((n) => <span key={n} className="rounded-full bg-[#f3efe7] px-2 py-0.5 text-[10px] font-semibold text-slate-600">{n}</span>)}
+                  {t.subject_name && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">{t.subject_name}</span>}
+                </div>
+                <p className="mt-2 text-xs text-slate-500">
+                  {t.scheduled_date}{t.start_time ? ` · ${t.start_time}` : ''} · {t.duration_minutes} min · {t.total_marks} marks
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {t.mode === 'ONLINE' ? `${t.question_count ?? 0} questions · ` : ''}{t.submission_count ?? 0} {t.mode === 'ONLINE' ? 'submitted' : 'marks entered'}
+                </p>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
