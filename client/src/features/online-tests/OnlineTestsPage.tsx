@@ -259,8 +259,7 @@ function TestDetail({
             {key.state === 'idle' && key.msg && <p className="text-sm text-slate-500">{key.msg}</p>}
             {questions.length > 0 && (
               <>
-                <OmrEvaluator testId={testId} testTitle={test.title} onGraded={() => { load().catch(() => undefined); onChanged(); }} />
-                <details className={cardCls}>
+                <details open className={cardCls}>
                   <summary className="cursor-pointer font-semibold text-slate-900">Question paper and answer key ({questions.length} questions)</summary>
                   <ol className="mt-3 space-y-3">
                     {questions.map((item, i) => (
@@ -278,6 +277,7 @@ function TestDetail({
                     ))}
                   </ol>
                 </details>
+                <OmrEvaluator testId={testId} testTitle={test.title} onGraded={() => { load().catch(() => undefined); onChanged(); }} />
               </>
             )}
           </>
