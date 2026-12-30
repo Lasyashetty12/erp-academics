@@ -770,7 +770,7 @@ const LegacyTestAnalysis: React.FC<{ student: Student; testId: string; subject?:
       <BackButton onClick={onBack} />
       <div className="flex flex-wrap items-baseline gap-3"><h3 className="text-base font-bold font-heading text-slate-900">{test.name}{only ? ` · ${only}` : ''}</h3><span className="text-xs text-slate-500">{test.date} · {test.kind} test{only ? ` · ${only} only` : ''}</span></div>
 
-      <TabBar items={['Overview', 'Question paper', 'Key answer', 'Solution', `Correct (${scoped.filter((x) => x.status === 'correct').length})`, `Incorrect (${scoped.filter((x) => x.status === 'wrong').length})`, `Skipped (${scoped.filter((x) => x.status === 'skipped').length})`, `Practice (${missed.length})`, 'Report card']} value={ttab} onChange={(t) => { if (!t.startsWith('Practice')) setPracticeOn(null); setTtab(t); }} />
+      <TabBar items={['Overview', 'Question paper', 'Key answer', 'Solution', `Correct (${scoped.filter((x) => x.status === 'correct').length})`, `Incorrect (${scoped.filter((x) => x.status === 'wrong').length})`, `Skipped (${scoped.filter((x) => x.status === 'skipped').length})`, 'Report card']} value={ttab} onChange={(t) => { if (!t.startsWith('Practice')) setPracticeOn(null); setTtab(t); }} />
       {ttab.startsWith('Practice') && <Practice key={practiceOn ? practiceOn.join(',') : 'all'} storeKey={`mt-practice-${student.id}-${test.id}`} questions={practiceOn ? missed.filter((x) => practiceOn.includes(x.n)) : missed} />}
       {ttab === 'Report card' && <TestReportCard student={student} test={test} only={only} />}
       {ttab !== 'Overview' && !ttab.startsWith('Practice') && ttab !== 'Report card' && (() => {

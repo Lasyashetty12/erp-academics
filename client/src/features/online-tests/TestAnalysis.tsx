@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { apiFetch } from '../../services/api';
-import { AMBER, Bar, BarChart, Card, Chip, Donut, GREEN, GREY, Legend, Pill, RED, StatCard } from '../../academic/ui';
+import { AMBER, Bar, BarChart, Card, Chip, Donut, GREEN, GREY, Legend, Pill, RED, StatCard, TabBar } from '../../academic/ui';
 import { RichText } from './RichText';
 
 type Status = 'correct' | 'wrong' | 'skipped';
@@ -53,6 +53,39 @@ function Detail({ q }: { q: AQ }) {
   );
 }
 
+type Show = { key?: boolean; yours?: boolean; solution?: boolean };
+
+/** One question for the Question paper / Key answer / Solution / Correct / Incorrect / Skipped tabs. */
+function QBlock({ q, show }: { q: AQ; show: Show }) {
+  return (
+    <div className="rounded-2xl border border-[#ece4da] bg-white p-4">
+      <div className="flex items-start justify-between gap-3">
+        <RichText className="text-sm text-slate-800" text={`**Q${q.n}.** ${q.text}`} images={q.images} />
+        {show.yours && <Pill tone={q.status === 'correct' ? 'green' : q.status === 'wrong' ? 'red' : 'amber'}>{q.status === 'correct' ? 'Correct' : q.status === 'wrong' ? 'Incorrect' : 'Skipped'}</Pill>}
+      </div>
+      <p className="mt-1 text-[11px] text-slate-500">{q.subject}{q.chapter ? ` · ${q.chapter}` : ''}{q.concept ? ` · ${q.concept}` : ''} · {q.marks} mark{q.marks === 1 ? '' : 's'}</p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        {['A', 'B', 'C', 'D'].map((l, i) => {
+          const right = !!show.key && q.key === l, mine = !!show.yours && q.marked === l && q.status === 'wrong';
+          return (
+            <div key={l} className={`flex gap-2 rounded-xl border px-3 py-2 text-xs ${right ? 'border-emerald-400 bg-emerald-50 font-semibold text-emerald-800' : mine ? 'border-red-300 bg-red-50 text-red-700' : 'border-[#ece4da] text-slate-700'}`}>
+              <b>({l})</b><RichText text={q.options[l]} images={q.option_images?.[i] || []} />
+              {right && <span className="ml-auto">✓</span>}
+              {mine && <span className="ml-auto">✗ your answer</span>}
+            </div>
+          );
+        })}
+      </div>
+      {show.solution && (
+        <div className="mt-3 rounded-xl border border-[#f0dcd0] bg-[#fff8f4] p-3 text-xs text-slate-700">
+          <b>Solution.</b>{' '}
+          {q.solution || q.solution_images.length ? <RichText text={q.solution} images={q.solution_images} /> : <span className="text-slate-500">No solution was saved with this question.</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** `result` is given for a practice round: it is shown once and never saved. Otherwise the saved analysis is fetched. */
 export function TestAnalysis({ testId, onBack, result, studentId, backLabel = 'All tests' }: { testId: number; onBack: () => void; result?: Analysis; studentId?: string | number; backLabel?: string }) {
   const [data, setData] = useState<Analysis | null>(result ?? null);
@@ -61,6 +94,7 @@ export function TestAnalysis({ testId, onBack, result, studentId, backLabel = 'A
   const [chartSubject, setChartSubject] = useState('');
   const [filter, setFilter] = useState<'all' | 'wrong' | 'skipped' | 'never' | 'flagged' | 'correct'>('all');
   const [open, setOpen] = useState<number | null>(null);
+  const [tab, setTab] = useState('Overview');
 
   useEffect(() => {
     if (result) return;
@@ -106,6 +140,21 @@ export function TestAnalysis({ testId, onBack, result, studentId, backLabel = 'A
         <span className="text-xs text-slate-500">Score <b className="text-slate-900">{data.marks_obtained ?? 0} / {data.test.total_marks}</b>{!result && data.class_size > 1 ? ` · ${data.class_size} students wrote it` : ''}</span>
       </div>
 
+      <TabBar items={['Overview', 'Question paper', 'Key answer', 'Solution', `Correct (${counts.correct})`, `Incorrect (${counts.wrong})`, `Skipped (${counts.skipped + counts.never})`]} value={tab} onChange={setTab} />
+
+      {tab !== 'Overview' && (() => {
+        const list = tab === 'Question paper' || tab === 'Key answer' || tab === 'Solution' ? qs
+          : qs.filter((q) => (tab.startsWith('Correct') ? q.status === 'correct' : tab.startsWith('Incorrect') ? q.status === 'wrong' : q.status === 'skipped'));
+        const show: Show = tab === 'Question paper' ? {} : tab === 'Key answer' ? { key: true } : tab === 'Solution' ? { key: true, solution: true } : { key: true, yours: true, solution: tab.startsWith('Incorrect') };
+        return (
+          <div className="space-y-3">
+            {tab === 'Key answer' && <Card title="Answer key"><div className="flex flex-wrap gap-2">{qs.map((x) => <span key={x.n} className="rounded-lg border border-[#ece4da] bg-[#faf6ee] px-2.5 py-1 text-xs"><b>{x.n}</b> · <b className="text-emerald-700">{x.key}</b></span>)}</div></Card>}
+            {list.length === 0 ? <Card><p className="py-6 text-center text-sm text-slate-500">No questions here.</p></Card> : list.map((q) => <QBlock key={q.id} q={q} show={show} />)}
+          </div>
+        );
+      })()}
+
+      {tab === 'Overview' && <>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard label="Accuracy" value={`${accuracy.toFixed(1)}%`} suffix={`${counts.correct} right of ${attempted} answered`} tone="gold" />
         <StatCard label="Time used" value={spent(data.time_used_secs)} suffix={`about ${spent(Math.round(data.time_used_secs / Math.max(1, qs.length)))} per question`} tone="slate" />
@@ -182,6 +231,7 @@ export function TestAnalysis({ testId, onBack, result, studentId, backLabel = 'A
           </table>
         </div>
       </Card>
+      </>}
     </div>
   );
 }
