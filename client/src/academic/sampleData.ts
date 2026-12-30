@@ -172,7 +172,7 @@ export const findStudent = (id: string): Student | null => store.students.find((
 export const standardStudents = (stdId: string) => allSections().filter((s) => s.std === stdId).flatMap((s) => getStudents(s.id));
 
 // ---------- tests ----------
-export interface QResult { n: number; subject: SubjectName; chapter: string; status: 'correct' | 'wrong' | 'skipped'; marked: string; key: string; secs: number; text?: string; opts?: { l: string; text: string }[] }
+export interface QResult { n: number; subject: SubjectName; chapter: string; status: 'correct' | 'wrong' | 'skipped'; marked: string; key: string; secs: number; text?: string; opts?: { l: string; text: string }[]; concept?: string; images?: string[]; optionImages?: string[][]; solution?: string; solutionImages?: string[] }
 export interface SubjectResult { subject: SubjectName; total: number; correct: number; wrong: number; skipped: number; marks: number; max: number; mins: number }
 export interface TestResult {
   id: string; name: string; date: string; kind: string; group: string; marks: number; max: number; percent: number; rank: number; classSize: number;
@@ -286,6 +286,7 @@ export const loadRealStudent = (sec: SectionDef, st: Student, api: ApiAnalysisTe
     const questions: QResult[] = t.subjects.flatMap((sub) => sub.questions.map((q) => ({
       n: ++n, subject: sub.subject as SubjectName, chapter: q.chapter || t.name, status: q.status, marked: q.marked, key: q.key, secs: q.secs ?? 0,
       text: q.text, opts: ['A', 'B', 'C', 'D'].map((l) => ({ l, text: q.options[l] ?? '' })),
+      concept: q.concept, images: q.images, optionImages: q.option_images, solution: q.solution, solutionImages: q.solution_images,
     })));
     const subjects: SubjectResult[] = t.subjects.map((sub) => {
       const qs = questions.filter((q) => q.subject === (sub.subject as SubjectName));

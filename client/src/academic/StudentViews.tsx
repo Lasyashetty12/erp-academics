@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { apiFetch } from '../services/api';
 import { TestAnalysis as OnlineTestAnalysis } from '../features/online-tests/TestAnalysis';
+import { RichText } from '../features/online-tests/RichText';
 import { DbReportCard } from './DbReportCard';
 import { ArrowLeft, Award, ClipboardCheck, Crosshair, Download, FileText, Pencil, Phone, XCircle } from 'lucide-react';
 import {
@@ -442,7 +443,7 @@ const optionsFor = (q: { n: number; chapter: string; key: string }) => {
 const paperQ = (q: QResult) => {
   if (q.text) {
     const o = q.opts || [];
-    return { text: q.text, opts: o, solution: `The correct answer is option ${q.key}${o.find((x) => x.l === q.key) ? ` (${o.find((x) => x.l === q.key)?.text})` : ''}.` };
+    return { text: q.text, opts: o, solution: q.solution || `The correct answer is option ${q.key}${o.find((x) => x.l === q.key) ? ` (${o.find((x) => x.l === q.key)?.text})` : ''}.` };
   }
   const opts = optionsFor(q);
   return {
@@ -457,22 +458,22 @@ const QCard: React.FC<{ q: QResult; show: { opts?: boolean; key?: boolean; yours
   return (
     <div className="rounded-2xl border border-[#ece4da] bg-white p-4">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-sm text-slate-800"><b className="mr-1">Q{q.n}.</b>{p.text}</p>
+        <RichText className="text-sm text-slate-800" text={`**Q${q.n}.** ${p.text}`} images={q.images} />
         {show.yours && <Pill tone={tone}>{q.status === 'correct' ? 'Correct' : q.status === 'wrong' ? 'Incorrect' : 'Skipped'}</Pill>}
       </div>
-      <p className="text-[11px] text-slate-500 mt-1">{q.subject} · {q.chapter}</p>
+      <p className="text-[11px] text-slate-500 mt-1">{q.subject} · {q.chapter}{q.concept ? ` · ${q.concept}` : ''}</p>
       {show.opts && (
         <div className="grid sm:grid-cols-2 gap-2 mt-3">
           {p.opts.map((o) => {
             const isKey = show.key && o.l === q.key; const isMine = show.yours && o.l === q.marked && q.status === 'wrong';
-            return <div key={o.l} className={`rounded-xl border px-3 py-2 text-xs ${isKey ? 'border-emerald-400 bg-emerald-50 text-emerald-800 font-semibold' : isMine ? 'border-red-300 bg-red-50 text-red-700' : 'border-[#ece4da] text-slate-700'}`}>({o.l}) {o.text}{isKey ? '  ✓' : isMine ? '  ✗ your answer' : ''}</div>;
+            return <div key={o.l} className={`rounded-xl border px-3 py-2 text-xs ${isKey ? 'border-emerald-400 bg-emerald-50 text-emerald-800 font-semibold' : isMine ? 'border-red-300 bg-red-50 text-red-700' : 'border-[#ece4da] text-slate-700'}`}><span className="flex gap-1">({o.l}) <RichText text={o.text} images={q.optionImages?.[o.l.charCodeAt(0) - 65] || []} /></span>{isKey ? '  ✓' : isMine ? '  ✗ your answer' : ''}</div>;
           })}
         </div>
       )}
       {(show.yours || show.key) && !show.opts && (
         <p className="text-xs text-slate-600 mt-2">{show.yours && <>Your answer <b className={q.status === 'correct' ? 'text-emerald-700' : q.status === 'wrong' ? 'text-red-600' : 'text-amber-600'}>{q.marked === '-' ? 'not attempted' : q.marked}</b> · </>}{show.key && <>Correct answer <b className="text-emerald-700">{q.key}</b></>}</p>
       )}
-      {show.solution && <p className="mt-3 rounded-xl bg-[#fff8f4] border border-[#f0dcd0] p-3 text-xs text-slate-700"><b>Solution.</b> {p.solution}</p>}
+      {show.solution && <div className="mt-3 rounded-xl bg-[#fff8f4] border border-[#f0dcd0] p-3 text-xs text-slate-700"><b>Solution.</b> <RichText text={p.solution} images={q.solutionImages} /></div>}
     </div>
   );
 };
@@ -734,11 +735,11 @@ const TestReportCard: React.FC<{ student: Student; test: TestResult; only?: Subj
 };
 
 // ---------- test level (NEET-prep style) ----------
-// A test the student wrote online, or an offline test marked from an OMR sheet, has the full analysis (same page the student sees after submitting). Other tests keep this older view.
+// A test the student wrote online has the full analysis (same page the student sees after submitting). Other tests keep this older view.
 const TestAnalysis: React.FC<{ student: Student; testId: string; subject?: SubjectName; onBack: () => void }> = (props) => {
   const t = studentTests(props.student).find((x) => x.id === props.testId);
   const id = Number(props.testId);
-  if (isReal(props.student) && (t?.kind === 'Online' || t?.kind === 'Offline') && t.questions.length > 0 && Number.isInteger(id)) {
+  if (isReal(props.student) && t?.kind === 'Online' && t.questions.length > 0 && Number.isInteger(id)) {
     return <OnlineTestAnalysis testId={id} studentId={props.student.id} backLabel="Back" onBack={props.onBack} />;
   }
   return <LegacyTestAnalysis {...props} />;
