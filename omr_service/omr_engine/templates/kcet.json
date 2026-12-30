@@ -1,0 +1,272 @@
+{
+  "template_name": "kcet",
+  "exam_name": "KCET",
+  "version": 10,
+  "reference_image": "neet_kcet_generated.png",
+  "sheet_width": 1600,
+  "sheet_height": 2263,
+  "total_questions": 240,
+  "questions_per_column": 60,
+  "options": [
+    "A",
+    "B",
+    "C",
+    "D"
+  ],
+  "bubble_radius": 11,
+  "ml_crop_radius": 12,
+  "grid_max_initial_match_distance": 12,
+  "grid_max_direct_pin_dy": 6,
+  "grid_max_final_dy_from_input": 6,
+  "dark_pixel_threshold": 120,
+  "blank_threshold": 0.18,
+  "filled_threshold": 0.42,
+  "multiple_threshold": 0.42,
+  "columns": [
+    {
+      "A": 574,
+      "B": 616,
+      "C": 658,
+      "D": 699
+    },
+    {
+      "A": 828,
+      "B": 871,
+      "C": 912,
+      "D": 954
+    },
+    {
+      "A": 1090,
+      "B": 1132,
+      "C": 1174,
+      "D": 1216
+    },
+    {
+      "A": 1350,
+      "B": 1392,
+      "C": 1434,
+      "D": 1476
+    }
+  ],
+  "question_y_positions": [
+    326,
+    354,
+    383,
+    410,
+    438,
+    467,
+    494,
+    522,
+    551,
+    578,
+    606,
+    635,
+    662,
+    690,
+    719,
+    746,
+    774,
+    803,
+    830,
+    858,
+    887,
+    914,
+    942,
+    971,
+    998,
+    1026,
+    1055,
+    1082,
+    1110,
+    1139,
+    1166,
+    1194,
+    1223,
+    1250,
+    1278,
+    1307,
+    1334,
+    1362,
+    1391,
+    1418,
+    1446,
+    1475,
+    1502,
+    1530,
+    1559,
+    1586,
+    1614,
+    1643,
+    1670,
+    1698,
+    1727,
+    1754,
+    1782,
+    1811,
+    1838,
+    1866,
+    1895,
+    1922,
+    1950,
+    1979
+  ],
+  "paper_code": {
+    "enabled": false,
+    "characters": []
+  },
+  "series": {
+    "enabled": true,
+    "filled_threshold": 0.35,
+    "minimum_confidence_gap": 0.03,
+    "coordinates": {
+      "P": [
+        132,
+        1610
+      ],
+      "Q": [
+        226,
+        1610
+      ],
+      "R": [
+        336,
+        1610
+      ],
+      "S": [
+        428,
+        1610
+      ]
+    }
+  },
+  "identity": {
+    "roll_number": {
+      "x_positions": [
+        110,
+        154,
+        199,
+        244,
+        290,
+        334,
+        380,
+        424
+      ],
+      "y_positions": [
+        964,
+        1009,
+        1054,
+        1099,
+        1143,
+        1187,
+        1233,
+        1277,
+        1322,
+        1368
+      ],
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9"
+      ],
+      "hough_margin": 20,
+      "max_calibration_delta": 22,
+      "core_radius": 6,
+      "dark_threshold": 140,
+      "filled_threshold": 0.76,
+      "minimum_confidence_gap": 0.12
+    },
+    "class": {
+      "choices": {
+        "I": [
+          178,
+          1499
+        ],
+        "II": [
+          279,
+          1499
+        ],
+        "LT": [
+          389,
+          1499
+        ]
+      },
+      "hough_margin": 22,
+      "max_calibration_delta": 24,
+      "core_radius": 6,
+      "dark_threshold": 140,
+      "filled_threshold": 0.68,
+      "minimum_confidence_gap": 0.12,
+      "cv_geometry_margin": 10,
+      "cv_hough_match_distance": 36,
+      "cv_search_radius": 8,
+      "cv_search_step": 1,
+      "cv_search_penalty": 0.002,
+      "cv_core_radius": 5,
+      "cv_disk_radius": 8,
+      "cv_ring_inner_radius": 11,
+      "cv_ring_outer_radius": 16,
+      "cv_paper_percentile": 75.0,
+      "cv_dark_offset": 25.0,
+      "cv_min_dark_threshold": 55.0,
+      "cv_max_dark_threshold": 205.0,
+      "cv_solid_kernel": 3,
+      "cv_darkness_scale": 105.0,
+      "cv_solid_weight": 0.45,
+      "cv_core_weight": 0.25,
+      "cv_disk_weight": 0.2,
+      "cv_darkness_weight": 0.1,
+      "cv_filled_threshold": 0.34,
+      "cv_minimum_confidence_gap": 0.12,
+      "cv_min_solid_ratio": 0.16,
+      "cv_min_core_ratio": 0.52,
+      "cv_min_disk_ratio": 0.45
+    },
+    "exam": {
+      "choices": {
+        "NEET": [
+          217,
+          1716
+        ],
+        "KCET": [
+          388,
+          1716
+        ]
+      },
+      "hough_margin": 24,
+      "max_calibration_delta": 26,
+      "core_radius": 6,
+      "dark_threshold": 140,
+      "filled_threshold": 0.68,
+      "minimum_confidence_gap": 0.12,
+      "cv_geometry_margin": 10,
+      "cv_hough_match_distance": 36,
+      "cv_search_radius": 8,
+      "cv_search_step": 1,
+      "cv_search_penalty": 0.002,
+      "cv_core_radius": 5,
+      "cv_disk_radius": 8,
+      "cv_ring_inner_radius": 11,
+      "cv_ring_outer_radius": 16,
+      "cv_paper_percentile": 75.0,
+      "cv_dark_offset": 25.0,
+      "cv_min_dark_threshold": 55.0,
+      "cv_max_dark_threshold": 205.0,
+      "cv_solid_kernel": 3,
+      "cv_darkness_scale": 105.0,
+      "cv_solid_weight": 0.45,
+      "cv_core_weight": 0.25,
+      "cv_disk_weight": 0.2,
+      "cv_darkness_weight": 0.1,
+      "cv_filled_threshold": 0.34,
+      "cv_minimum_confidence_gap": 0.12,
+      "cv_min_solid_ratio": 0.16,
+      "cv_min_core_ratio": 0.52,
+      "cv_min_disk_ratio": 0.45
+    }
+  }
+}

@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from datetime import timedelta
 from pathlib import Path
 
@@ -74,10 +75,47 @@ def reap_stuck(test_id: int) -> None:
     ).update(status=OmrSheet.Status.FAILED, error="The server stopped before this sheet was read (it may be too busy or short of memory). Remove it and try again, one sheet at a time.")
 
 
+def _run_remote(image_path: str, exam: str) -> dict:
+    """Scan on the separate OMR service (a Gradio app). A sleeping free host answers 502/503/504 while it wakes, so try again."""
+    import base64
+    import urllib.error
+    import urllib.request
+
+    base = settings.OMR_SERVICE_URL.rstrip("/") + "/gradio_api/call/scan"
+    payload = json.dumps({"data": [base64.b64encode(Path(image_path).read_bytes()).decode(), exam, settings.OMR_SERVICE_KEY]}).encode()
+    last = "The scanner service could not be reached."
+    for _ in range(6):
+        try:
+            req = urllib.request.Request(base, data=payload, method="POST", headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=120) as res:
+                event_id = json.loads(res.read())["event_id"]
+            # the answer comes back as a stream of events; the last "complete" one carries the result
+            with urllib.request.urlopen(f"{base}/{event_id}", timeout=420) as res:
+                event = ""
+                for raw in res:
+                    line = raw.decode("utf-8", "replace").strip()
+                    if line.startswith("event:"):
+                        event = line[6:].strip()
+                    elif line.startswith("data:") and event == "complete":
+                        data = json.loads(line[5:])
+                        return data[0] if isinstance(data, list) and data else {"success": False, "error": "The scanner gave no answer."}
+                    elif line.startswith("data:") and event == "error":
+                        return {"success": False, "error": "The scanner service reported an error."}
+            last = "The scanner service closed the connection."
+        except urllib.error.HTTPError as exc:
+            last = f"The scanner service said {exc.code}."
+            time.sleep(15)
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError):
+            time.sleep(10)
+    return {"success": False, "error": last}
+
+
 def _run_engine(image_path: str, exam: str) -> dict:
     # cwd is a scratch folder: the engine writes debug pictures next to where it runs.
     with tempfile.TemporaryDirectory(prefix="omr_") as scratch:
         image_path = _shrunk(image_path, scratch)
+        if getattr(settings, "OMR_SERVICE_URL", ""):
+            return _run_remote(image_path, exam)
         proc = subprocess.run(
             [sys.executable, str(ENGINE_DIR / "scan_cli.py"), "--image", image_path, "--exam", exam],
             cwd=scratch, capture_output=True, text=True, timeout=SCAN_TIMEOUT,

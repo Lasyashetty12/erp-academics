@@ -242,3 +242,8 @@ USE_TZ = True
 # OTP service used for hostel pickups (see apps/campus/otp.py). The key is set on the server only.
 OTP_API_URL = env("OTP_API_URL") or env("HUB_URL") or "http://localhost:18089"
 OTP_API_KEY = env("OTP_API_KEY") or env("HUB_API_KEY") or ""
+
+# Separate OMR scanner service (omr_service/, hosted on Hugging Face Spaces). When the address is set, sheets are scanned there
+# instead of on this server, which is too small for the image engine.
+OMR_SERVICE_URL = env("OMR_SERVICE_URL") or ""
+OMR_SERVICE_KEY = env("OMR_SERVICE_KEY") or ""
